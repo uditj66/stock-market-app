@@ -22,29 +22,17 @@ export async function GET(request: NextRequest) {
           justifyContent: "space-between",
           padding: "60px 80px",
           fontFamily: "sans-serif",
-          position: "relative",
         }}
       >
-        {/* Grid lines decoration */}
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            backgroundImage:
-              "linear-gradient(rgba(99,102,241,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(99,102,241,0.08) 1px, transparent 1px)",
-            backgroundSize: "60px 60px",
-          }}
-        />
-
         {/* Top bar */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          {/* Logo */}
           <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-            {/* Logo mark */}
             <div
               style={{
                 width: "52px",
                 height: "52px",
-                background: "linear-gradient(135deg, #6366f1, #8b5cf6)",
+                background: "#6366f1",
                 borderRadius: "14px",
                 display: "flex",
                 alignItems: "center",
@@ -56,16 +44,18 @@ export async function GET(request: NextRequest) {
             >
               S
             </div>
-            <span style={{ fontSize: "32px", fontWeight: 700, color: "#e2e8f0" }}>Stox</span>
+            <span style={{ fontSize: "36px", fontWeight: 700, color: "#e2e8f0" }}>Stox</span>
           </div>
+
+          {/* Badge */}
           <div
             style={{
               fontSize: "18px",
-              color: "#64748b",
-              background: "rgba(99,102,241,0.1)",
-              border: "1px solid rgba(99,102,241,0.2)",
+              color: "#94a3b8",
+              background: "rgba(99,102,241,0.15)",
               borderRadius: "8px",
-              padding: "8px 20px",
+              padding: "10px 24px",
+              border: "1px solid rgba(99,102,241,0.3)",
             }}
           >
             Real-Time Stock Market Tracker
@@ -74,57 +64,68 @@ export async function GET(request: NextRequest) {
 
         {/* Center content */}
         {ticker ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            <div style={{ fontSize: "22px", color: "#64748b", fontWeight: 500, letterSpacing: "0.1em" }}>
-              LIVE STOCK PRICE
-            </div>
-            <div style={{ fontSize: "96px", fontWeight: 900, color: "#f1f5f9", lineHeight: 1 }}>
-              {ticker}
-            </div>
-            {price && (
-              <div style={{ display: "flex", alignItems: "center", gap: "24px", marginTop: "8px" }}>
-                <span style={{ fontSize: "52px", fontWeight: 700, color: "#f1f5f9" }}>₹{price}</span>
-                {change && (
-                  <span
-                    style={{
-                      fontSize: "32px",
-                      fontWeight: 600,
-                      color: isPositive ? "#4ade80" : "#f87171",
-                      background: isPositive ? "rgba(74,222,128,0.1)" : "rgba(248,113,113,0.1)",
-                      borderRadius: "8px",
-                      padding: "8px 20px",
-                    }}
-                  >
-                    {isPositive ? "▲" : "▼"} {change}%
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-        ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
             <div
               style={{
-                fontSize: "72px",
+                fontSize: "18px",
+                color: "#64748b",
+                fontWeight: 500,
+                letterSpacing: "3px",
+                textTransform: "uppercase",
+              }}
+            >
+              LIVE STOCK PRICE
+            </div>
+            <div style={{ fontSize: "100px", fontWeight: 900, color: "#f1f5f9", lineHeight: "1" }}>
+              {ticker}
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
+              {price && (
+                <span style={{ fontSize: "52px", fontWeight: 700, color: "#f1f5f9" }}>
+                  Rs. {price}
+                </span>
+              )}
+              {change && (
+                <span
+                  style={{
+                    fontSize: "30px",
+                    fontWeight: 600,
+                    color: isPositive ? "#4ade80" : "#f87171",
+                    background: isPositive ? "rgba(74,222,128,0.12)" : "rgba(248,113,113,0.12)",
+                    borderRadius: "8px",
+                    padding: "8px 20px",
+                  }}
+                >
+                  {isPositive ? "+" : ""}{change}%
+                </span>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+            <div
+              style={{
+                fontSize: "76px",
                 fontWeight: 900,
                 color: "#f1f5f9",
-                lineHeight: 1.1,
+                lineHeight: "1.1",
               }}
             >
               Track Markets
-              <br />
-              <span
-                style={{
-                  background: "linear-gradient(90deg, #6366f1, #8b5cf6, #06b6d4)",
-                  backgroundClip: "text",
-                  color: "transparent",
-                }}
-              >
-                In Real-Time
-              </span>
             </div>
-            <div style={{ fontSize: "28px", color: "#94a3b8", maxWidth: "700px" }}>
-              Live NSE & BSE prices · Portfolio tracking · Market analysis
+            <div
+              style={{
+                fontSize: "76px",
+                fontWeight: 900,
+                color: "#6366f1",
+                lineHeight: "1.1",
+                marginTop: "-12px",
+              }}
+            >
+              In Real-Time
+            </div>
+            <div style={{ fontSize: "26px", color: "#94a3b8", marginTop: "8px" }}>
+              Live NSE and BSE prices  |  Portfolio tracking  |  Market analysis
             </div>
           </div>
         )}
@@ -135,19 +136,28 @@ export async function GET(request: NextRequest) {
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
-            borderTop: "1px solid rgba(99,102,241,0.2)",
+            borderTop: "1px solid rgba(99,102,241,0.25)",
             paddingTop: "24px",
           }}
         >
-          <div style={{ display: "flex", gap: "32px" }}>
+          <div style={{ display: "flex", gap: "40px" }}>
             {["NIFTY 50", "SENSEX", "BANK NIFTY"].map((idx) => (
-              <div key={idx} style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                <span style={{ fontSize: "13px", color: "#64748b", letterSpacing: "0.05em" }}>{idx}</span>
-                <span style={{ fontSize: "20px", color: "#4ade80", fontWeight: 600 }}>▲ Live</span>
+              <div
+                key={idx}
+                style={{ display: "flex", flexDirection: "column", gap: "4px" }}
+              >
+                <span style={{ fontSize: "13px", color: "#64748b", letterSpacing: "1px" }}>
+                  {idx}
+                </span>
+                <span style={{ fontSize: "18px", color: "#4ade80", fontWeight: 600 }}>
+                  LIVE
+                </span>
               </div>
             ))}
           </div>
-          <span style={{ fontSize: "18px", color: "#475569" }}>stock-market-app-lyart-chi.vercel.app</span>
+          <span style={{ fontSize: "16px", color: "#475569" }}>
+            stock-market-app-lyart-chi.vercel.app
+          </span>
         </div>
       </div>
     ),
