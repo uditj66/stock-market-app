@@ -9,6 +9,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ["/api/", "/private/", "/_next/"],
       },
     ],
-    sitemap: "https://stox-app.vercel.app/sitemap.xml",
+    sitemap: "https://stock-market-app-lyart-chi.vercel.app/sitemap.xml",
   }
 }

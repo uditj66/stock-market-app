@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next"
 
-const BASE_URL = "https://stox-app.vercel.app"
+const BASE_URL = "https://stock-market-app-lyart-chi.vercel.app"
 
 /**
  * Static routes for the sitemap.

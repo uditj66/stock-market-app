@@ -13,7 +13,7 @@ const fontMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://stox-app.vercel.app"),
+  metadataBase: new URL("https://stock-market-app-lyart-chi.vercel.app"),
   title: {
     default: "Stox — Real-Time Stock Market Tracker",
     template: "%s | Stox",
@@ -31,12 +31,12 @@ export const metadata: Metadata = {
     "Nifty 50",
     "Sensex",
   ],
-  authors: [{ name: "Stox", url: "https://stox-app.vercel.app" }],
+  authors: [{ name: "Stox", url: "https://stock-market-app-lyart-chi.vercel.app" }],
   creator: "Stox",
   openGraph: {
     type: "website",
     locale: "en_IN",
-    url: "https://stox-app.vercel.app",
+    url: "https://stock-market-app-lyart-chi.vercel.app",
     siteName: "Stox",
     title: "Stox — Real-Time Stock Market Tracker",
     description:
@@ -69,7 +69,7 @@ export const metadata: Metadata = {
     },
   },
   alternates: {
-    canonical: "https://stox-app.vercel.app",
+    canonical: "https://stock-market-app-lyart-chi.vercel.app",
   },
 }
 
