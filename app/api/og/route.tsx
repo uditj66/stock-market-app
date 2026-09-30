@@ -147,7 +147,7 @@ export async function GET(request: NextRequest) {
               </div>
             ))}
           </div>
-          <span style={{ fontSize: "18px", color: "#475569" }}>stox-app.vercel.app</span>
+          <span style={{ fontSize: "18px", color: "#475569" }}>stock-market-app-lyart-chi.vercel.app</span>
         </div>
       </div>
     ),
