@@ -43,7 +43,7 @@ export const metadata: Metadata = {
       "Track live stock prices, analyze market trends, and manage your portfolio in real-time.",
     images: [
       {
-        url: "/api/og",
+        url: "/og-image.png",
         width: 1200,
         height: 630,
         alt: "Stox — Real-Time Stock Market Tracker",
@@ -55,7 +55,7 @@ export const metadata: Metadata = {
     title: "Stox — Real-Time Stock Market Tracker",
     description:
       "Track live stock prices, analyze market trends, and manage your portfolio in real-time.",
-    images: ["/api/og"],
+    images: ["/og-image.png"],
   },
   robots: {
     index: true,
