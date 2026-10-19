@@ -4,22 +4,26 @@ import { SpeedInsights } from "@vercel/speed-insights/next"
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { cn } from "@/lib/utils"
+import { StoxProvider } from "@/components/stox/provider"
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-sans" })
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist-sans" })
 
 const fontMono = Geist_Mono({
   subsets: ["latin"],
-  variable: "--font-mono",
+  variable: "--font-geist-mono",
 })
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://stock-market-app-lyart-chi.vercel.app"),
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ??
+      "https://stock-market-app-lyart-chi.vercel.app"
+  ),
   title: {
-    default: "Stox — Real-Time Stock Market Tracker",
+    default: "Stox — Explore. Practise. Understand.",
     template: "%s | Stox",
   },
   description:
-    "Track live stock prices, analyze market trends, and manage your portfolio in real-time. NSE & BSE stocks, indices, and more.",
+    "Discover Indian businesses, practise investing with virtual capital, and understand your decisions through portfolio analytics.",
   keywords: [
     "stock market",
     "live stock prices",
@@ -31,7 +35,9 @@ export const metadata: Metadata = {
     "Nifty 50",
     "Sensex",
   ],
-  authors: [{ name: "Stox", url: "https://stock-market-app-lyart-chi.vercel.app" }],
+  authors: [
+    { name: "Stox", url: "https://stock-market-app-lyart-chi.vercel.app" },
+  ],
   creator: "Stox",
   openGraph: {
     type: "website",
@@ -68,9 +74,6 @@ export const metadata: Metadata = {
       "max-snippet": -1,
     },
   },
-  alternates: {
-    canonical: "https://stock-market-app-lyart-chi.vercel.app",
-  },
 }
 
 export default function RootLayout({
@@ -82,10 +85,17 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn("dark", "antialiased", fontMono.variable, "font-sans", geist.variable)}
+      className={cn(
+        "antialiased",
+        fontMono.variable,
+        "font-sans",
+        geist.variable
+      )}
     >
       <body>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider defaultTheme="light">
+          <StoxProvider>{children}</StoxProvider>
+        </ThemeProvider>
         <SpeedInsights />
       </body>
     </html>

@@ -6,9 +6,17 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/api/", "/private/", "/_next/"],
+        disallow: [
+          "/api/",
+          "/auth",
+          "/settings",
+          "/portfolio",
+          "/activity",
+          "/watchlists",
+          "/_next/",
+        ],
       },
     ],
-    sitemap: "https://stock-market-app-lyart-chi.vercel.app/sitemap.xml",
+    sitemap: `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://stock-market-app-lyart-chi.vercel.app"}/sitemap.xml`,
   }
 }

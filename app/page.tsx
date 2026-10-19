@@ -1,9 +1,5 @@
-import React from 'react'
+import { Workspace } from "@/components/stox/workspace"
 
-const page = () => {
-  return (
-    <div>page</div>
-  )
+export default function Home() {
+  return <Workspace />
 }
-
-export default page

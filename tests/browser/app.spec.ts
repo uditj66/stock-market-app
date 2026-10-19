@@ -1,0 +1,324 @@
+import { expect, test } from "@playwright/test"
+import {
+  listings,
+  listing,
+  bseListing,
+  fixtureQuote,
+  fixtureCoverage,
+  company,
+  emptyAccount,
+} from "../fixtures"
+import type { Account } from "../../lib/stox/domain"
+import type { Page } from "@playwright/test"
+
+async function mockMarket(page: Page) {
+  await page.route("**/api/market*", async (route) => {
+    const p = new URL(route.request().url()).searchParams,
+      type = p.get("type") ?? "quotes"
+    if (type === "instrument") {
+      const i = listings.find((i) => i.key === p.get("key"))
+      return route.fulfill({
+        status: i ? 200 : 404,
+        json: i
+          ? { data: i, fundamentals: i.kind === "equity" ? company : null }
+          : { error: { message: "Listing not found." } },
+      })
+    }
+    if (type === "history")
+      return route.fulfill({
+        json: {
+          data: [
+            { time: "2026-10-18T09:00:00Z", value: 98 },
+            { time: "2026-10-19T09:00:00Z", value: 100 },
+          ],
+        },
+      })
+    if (type === "search" || type === "screen") {
+      let items = listings.filter(
+        (i) =>
+          (type === "search" || i.kind !== "index") &&
+          (!p.get("q") ||
+            `${i.name} ${i.symbol} ${i.isin}`
+              .toLowerCase()
+              .includes(p.get("q")!.toLowerCase())) &&
+          (!p.get("exchange") || i.exchange === p.get("exchange")) &&
+          (!p.get("kind") || i.kind === p.get("kind"))
+      )
+      if (p.get("priceMin") && Number(p.get("priceMin")) > 100) items = []
+      const n = Number(p.get("page") ?? 1)
+      return route.fulfill({
+        json: {
+          data: items.slice((n - 1) * 20, n * 20).map((i) =>
+            type === "screen"
+              ? {
+                  ...i,
+                  price: 100,
+                  changePct: 2,
+                  volume: 12345,
+                  pe: 8,
+                  pb: 0.9,
+                  roe: 15,
+                  roce: 12,
+                  asOf: new Date().toISOString(),
+                  ratiosAt: company.ratiosAt,
+                }
+              : i
+          ),
+          total: items.length,
+          page: n,
+          pageSize: 20,
+          coverage: fixtureCoverage,
+        },
+      })
+    }
+    const keys = (p.get("keys") ?? "").split(","),
+      selected = listings.filter((i) => keys.includes(i.key))
+    return route.fulfill({
+      json: {
+        data: Object.fromEntries(
+          selected.map((i) => [i.key, fixtureQuote(i.key)])
+        ),
+        instruments: selected,
+        sessions: {
+          NSE: { status: "NORMAL_OPEN", asOf: new Date().toISOString() },
+          BSE: { status: "NORMAL_OPEN", asOf: new Date().toISOString() },
+        },
+      },
+    })
+  })
+}
+async function mockAccount(page: Page) {
+  const user = {
+    id: "00000000-0000-4000-8000-000000000099",
+    aud: "authenticated",
+    role: "authenticated",
+    email: "evaluator@example.test",
+    app_metadata: {},
+    user_metadata: {},
+    created_at: "2026-10-19T00:00:00Z",
+  }
+  const jwt = [
+    Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString(
+      "base64url"
+    ),
+    Buffer.from(
+      JSON.stringify({
+        sub: user.id,
+        exp: Math.floor(Date.now() / 1000) + 3600,
+        role: "authenticated",
+      })
+    ).toString("base64url"),
+    "fixture-signature",
+  ].join(".")
+  await page.route("**/auth/v1/token?grant_type=password", (route) =>
+    route.fulfill({
+      json: {
+        access_token: jwt,
+        token_type: "bearer",
+        expires_in: 3600,
+        refresh_token: "fixture-refresh",
+        user,
+      },
+    })
+  )
+  await page.route("**/auth/v1/user", (route) => route.fulfill({ json: user }))
+  const account: Account = emptyAccount()
+  await page.route("**/api/account", async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON()
+      if (body.action === "watchlist") {
+        account.watchlist = body.saved
+          ? [...account.watchlist, body.key]
+          : account.watchlist.filter((k) => k !== body.key)
+      } else {
+        const h = account.holdings.find((h) => h.key === body.key)
+        if (body.side === "buy") {
+          account.cashPaise -= body.quantity * 10000
+          if (h) {
+            h.quantity += body.quantity
+            h.costPaise += body.quantity * 10000
+          } else
+            account.holdings.push({
+              key: body.key,
+              quantity: body.quantity,
+              costPaise: body.quantity * 10000,
+            })
+        } else if (h) {
+          account.cashPaise += body.quantity * 10000
+          h.quantity -= body.quantity
+          h.costPaise -= body.quantity * 10000
+          account.holdings = account.holdings.filter((h) => h.quantity > 0)
+        }
+        account.trades.unshift({
+          id: body.id,
+          key: body.key,
+          side: body.side,
+          quantity: body.quantity,
+          pricePaise: 10000,
+          realisedPaise: 0,
+          createdAt: new Date().toISOString(),
+        })
+      }
+      return route.fulfill({ json: { ok: true } })
+    }
+    return route.fulfill({ json: { data: account, instruments: listings } })
+  })
+}
+test.beforeEach(async ({ page }) => {
+  await mockMarket(page)
+})
+
+test("theme shortcut ignores keyless events and still toggles with D", async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on("pageerror", (error) => errors.push(error.message))
+  await page.addInitScript(() => localStorage.setItem("theme", "light"))
+  await page.goto("/screener")
+  await page.getByRole("button", { name: "Toggle theme", exact: true }).click()
+  await expect(page.locator("html")).toHaveClass(/dark/)
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("keydown"))
+    const malformed = new Event("keydown")
+    Object.defineProperty(malformed, "key", { value: null })
+    window.dispatchEvent(malformed)
+  })
+  await expect(page.locator("html")).toHaveClass(/dark/)
+  await page.keyboard.press("d")
+  await expect(page.locator("html")).toHaveClass(/light/)
+  await page.keyboard.press("Shift+D")
+  await expect(page.locator("html")).toHaveClass(/dark/)
+  expect(errors).toEqual([])
+})
+test("full-universe search, exchange distinction and a stock outside the old catalogue", async ({
+  page,
+}, info) => {
+  await page.goto("/")
+  await expect(
+    page.getByRole("heading", { name: "Your next idea is out there." })
+  ).toBeVisible()
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1
+    )
+  ).toBe(true)
+  await expect(page.getByRole("button", { name: /demo/i })).toHaveCount(0)
+  await page.getByRole("button", { name: "Search stocks", exact: true }).click()
+  await page.getByLabel("Search instruments").fill("CANBK")
+  await expect(
+    page.getByRole("button", { name: /CANARA BANK CANBK · NSE/ })
+  ).toBeVisible()
+  await expect(
+    page.getByRole("button", { name: /CANARA BANK CANBK · BSE/ })
+  ).toBeVisible()
+  await page.getByRole("button", { name: /CANARA BANK CANBK · BSE/ }).click()
+  await expect(page).toHaveURL(
+    new RegExp(encodeURIComponent(bseListing.key).replaceAll("%", "%"))
+  )
+  await expect(
+    page.getByRole("heading", { name: "CANARA BANK", exact: true })
+  ).toBeVisible()
+  await expect(
+    page.getByText("Canara Bank is an Indian banking company.")
+  ).toBeVisible()
+  await expect(page.locator("body")).not.toContainText("NaN")
+  await page.screenshot({
+    path: `test-results/stock-${info.project.name}.png`,
+    fullPage: true,
+  })
+})
+test("shareable screener filters, pagination, and empty results", async ({
+  page,
+}, info) => {
+  await page.goto("/screener?exchange=NSE&sort=volume")
+  await expect(
+    page.getByRole("heading", { name: "Stock screener" })
+  ).toBeVisible()
+  await expect(page.getByLabel("Exchange", { exact: true })).toHaveValue("NSE")
+  await page.getByRole("button", { name: "Next", exact: true }).click()
+  await expect(page).toHaveURL(/page=2/)
+  await page.getByRole("button", { name: "Clear filters" }).click()
+  await page.getByLabel("Listing type").selectOption("etf")
+  await page.getByRole("button", { name: "Apply filters" }).click()
+  await expect(page).toHaveURL(/kind=etf/)
+  await expect(
+    page.getByRole("link", { name: /NIPPON GOLD ETF/ })
+  ).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel("Listing type")).toHaveValue("etf")
+  await page
+    .getByRole("button", { name: "Show numeric & sector filters" })
+    .click()
+  await page.getByLabel("Min price ₹", { exact: true }).fill("10000")
+  await page.getByRole("button", { name: "Apply filters" }).click()
+  await expect(
+    page.getByText("No matching listings", { exact: true })
+  ).toBeVisible()
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1
+    )
+  ).toBe(true)
+  await page.screenshot({
+    path: `test-results/screener-${info.project.name}.png`,
+    fullPage: true,
+  })
+})
+test("new account is empty; saving and paper trading work outside the old catalogue", async ({
+  page,
+}) => {
+  await mockAccount(page)
+  await page.goto("/auth")
+  await page.getByLabel("Email address").fill("evaluator@example.test")
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("fixture-password-123")
+  await page.getByRole("button", { name: "Sign in", exact: true }).click()
+  await expect(
+    page.getByRole("heading", { name: "Your portfolio" })
+  ).toBeVisible()
+  await expect(
+    page.getByText("Your first investment starts with research")
+  ).toBeVisible()
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  await page
+    .getByRole("button", { name: "Add to watchlist", exact: true })
+    .click()
+  await expect(
+    page.getByRole("button", { name: "Watching", exact: true })
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Paper buy", exact: true }).click()
+  await page.getByLabel("Number of shares").fill("2")
+  await page.getByRole("button", { name: "Confirm paper buy" }).click()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await page.getByRole("button", { name: "Paper sell", exact: true }).click()
+  await page.getByLabel("Number of shares").fill("1")
+  await page.getByRole("button", { name: "Confirm paper sell" }).click()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await page.goto("/portfolio")
+  await expect(page.getByRole("link", { name: /CANBK/ })).toBeVisible()
+  await expect(
+    page.getByText("Unrealised profit / loss", { exact: true })
+  ).toBeVisible()
+  await page.goto("/watchlists")
+  await expect(
+    page.getByRole("link", { name: "CANARA BANK CANBK NSE", exact: true })
+  ).toBeVisible()
+  await page.goto("/activity")
+  await expect(page.getByText("Paper buy", { exact: true })).toBeVisible()
+  await expect(page.getByText("Paper sell", { exact: true })).toBeVisible()
+})
+test("guest access protections and recovery UI", async ({ page, request }) => {
+  await page.goto("/auth")
+  await page.getByRole("button", { name: "Forgot password?" }).click()
+  await expect(
+    page.getByRole("heading", { name: "Reset your password" })
+  ).toBeVisible()
+  expect((await request.get("/api/account")).status()).toBe(401)
+  expect((await request.get("/api/health")).status()).toBe(401)
+  expect(
+    (
+      await request.get("/api/market?type=screen&priceMin=200&priceMax=100")
+    ).status()
+  ).toBe(400)
+})
