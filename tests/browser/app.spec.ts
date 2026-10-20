@@ -281,6 +281,51 @@ test("stock groups persist in URLs and chart controls work", async ({
   await expect(page.getByLabel("Candle interval")).toHaveCount(0)
 })
 
+test("quote refreshes keep status visible and price column steady", async ({
+  page,
+}) => {
+  await page.clock.install()
+  let requests = 0
+  const observedAt = new Date().toISOString()
+  await page.route("**/api/market*", async (route) => {
+    const p = new URL(route.request().url()).searchParams
+    if (p.get("type")) return route.fallback()
+    requests++
+    const keys = (p.get("keys") ?? "").split(","),
+      selected = listings.filter((i) => keys.includes(i.key))
+    await route.fulfill({
+      json: {
+        data: Object.fromEntries(
+          selected.map((i) => [
+            i.key,
+            {
+              ...fixtureQuote(i.key),
+              asOf: observedAt,
+              ...(requests === 1 ? { delivery: "live" } : {}),
+            },
+          ])
+        ),
+        instruments: selected,
+        sessions: {
+          NSE: { status: "NORMAL_OPEN", asOf: observedAt },
+          BSE: { status: "NORMAL_OPEN", asOf: observedAt },
+        },
+      },
+    })
+  })
+  await page.goto("/")
+  const status = page.getByTestId("quote-status").first()
+  await expect(status).toHaveText("Latest quote")
+  const before = await status.boundingBox()
+  const initialRequests = requests
+  await page.clock.fastForward(16000)
+  await expect.poll(() => requests).toBeGreaterThan(initialRequests)
+  await expect(status).toHaveText("Latest quote")
+  const after = await status.boundingBox()
+  expect(after!.x).toBeCloseTo(before!.x, 0)
+  expect(after!.width).toBe(before!.width)
+})
+
 test("shareable screener filters, pagination, and empty results", async ({
   page,
 }, info) => {

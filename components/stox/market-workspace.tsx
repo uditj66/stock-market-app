@@ -84,6 +84,7 @@ import type { Candle } from "@/lib/stox/candles"
 import { mergeMinuteCandles } from "@/lib/stox/candles"
 import { UNIVERSES, isUniverse } from "@/lib/stox/universes"
 import { useLiveFeed } from "@/hooks/use-live-feed"
+import { quoteStatus } from "@/lib/stox/quote-state"
 import { PriceChart } from "./charts"
 
 const nav = [
@@ -840,8 +841,7 @@ function StockTable({
   list: (Instrument | ScreenRow)[]
   ratios?: boolean
 }) {
-  const { quotes, account, watch, notify } = useStox()
-  const now = useClock()
+  const { quotes, account, watch, notify, feedState } = useStox()
   return !list.length ? (
     <Blank
       title="No matching listings"
@@ -899,13 +899,14 @@ function StockTable({
               </TableCell>
               <TableCell className="text-right font-medium tabular-nums">
                 {money(ratios ? row.price : (q?.price ?? row.price))}
-                {!ratios &&
-                  q?.delivery === "live" &&
-                  now - Date.parse(q.receivedAt) < 15000 && (
-                    <span className="ml-2 text-[10px] text-muted-foreground">
-                      Live price
-                    </span>
-                  )}
+                {!ratios && (
+                  <span
+                    className="ml-2 inline-block w-24 text-left text-[10px] text-muted-foreground"
+                    data-testid="quote-status"
+                  >
+                    {quoteStatus(q, feedState)}
+                  </span>
+                )}
               </TableCell>
               <TableCell className="text-right">
                 <Change

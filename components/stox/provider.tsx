@@ -9,6 +9,8 @@ import {
 } from "react"
 import type { User } from "@supabase/supabase-js"
 import { useLiveFeed } from "@/hooks/use-live-feed"
+import { mergeQuotes } from "@/lib/stox/quote-state"
+import type { FeedState } from "@/lib/stox/live"
 import { browserDatabase } from "@/lib/stox/supabase-browser"
 import type { Account, Quote } from "@/lib/stox/domain"
 import { INDEX_KEYS, type Instrument } from "@/lib/stox/catalogue"
@@ -19,6 +21,7 @@ type Store = {
   ready: boolean
   account: Account | null
   quotes: Record<string, Quote>
+  feedState: FeedState
   instruments: Record<string, Instrument>
   sessions: Record<string, Session>
   loading: boolean
@@ -137,7 +140,7 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
     streaming.current = live.state === "Live"
   }, [live.state])
   useEffect(() => {
-    if (live.quotes) setQuotes((prev) => ({ ...prev, ...live.quotes }))
+    if (live.quotes) setQuotes((prev) => mergeQuotes(prev, live.quotes!))
   }, [live.quotes])
   const refresh = useCallback(async () => {
     abort.current?.abort()
@@ -163,16 +166,7 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
         latest = j.sessions ?? latest
       }
       if (controller.signal.aborted) return
-      setQuotes((prev) => {
-        const next = { ...prev }
-        for (const [key, quote] of Object.entries(fresh))
-          if (
-            !prev[key] ||
-            Date.parse(quote.asOf) >= Date.parse(prev[key].asOf)
-          )
-            next[key] = quote
-        return next
-      })
+      setQuotes((prev) => mergeQuotes(prev, fresh))
       mergeInstruments(metadata)
       setSessions(latest)
       setError(null)
@@ -251,6 +245,7 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
         ready,
         account,
         quotes,
+        feedState: live.state,
         instruments,
         sessions,
         loading,
