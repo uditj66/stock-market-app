@@ -6,6 +6,12 @@
       "sourceType": "github",
       "skillPath": "skills/shadcn/SKILL.md",
       "computedHash": "d04e43ec01e921558b93bb8046c14a42a22556689a2827243df900825a4e1604"
+    },
+    "upstox": {
+      "source": "upstox/upstox-skills",
+      "sourceType": "github",
+      "skillPath": "skills/upstox/SKILL.md",
+      "computedHash": "81f204139a6f52d33e87b95bd5ad2acbd408856c1446c5b85e38dfdb2329c75f"
     }
   }
 }

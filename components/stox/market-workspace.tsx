@@ -9,6 +9,7 @@ import {
   ArrowDownLeft,
   Bookmark,
   ChartNoAxesCombined,
+  CandlestickChart,
   Check,
   ChevronRight,
   Compass,
@@ -78,6 +79,11 @@ import {
 import { analytics, money, percent } from "@/lib/stox/domain"
 import { isCurrentQuote } from "@/lib/stox/quote-freshness"
 import { MARKET } from "@/lib/stox/market-config"
+import {
+  CHART_RANGES,
+  marketDate,
+  type ChartRange,
+} from "@/lib/stox/chart-history"
 import { browserDatabase } from "@/lib/stox/supabase-browser"
 import { cn } from "@/lib/utils"
 import { useStox, useMarketKeys } from "./provider"
@@ -1619,13 +1625,19 @@ function StockPage({ instrument: i }: { instrument: Instrument }) {
   const { quotes, watch, account, notify } = useStox(),
     q = quotes[i.key],
     now = useClock()
-  const [range, setRange] = useState("1D"),
+  const [range, setRange] = useState<ChartRange>("1D"),
     [interval, setIntervalValue] = useState("5"),
-    [line, setLine] = useState(false),
+    [line, setLine] = useState(true),
+    [showVolume, setShowVolume] = useState(false),
     [side, setSide] = useState<"buy" | "sell" | null>(null)
   const live = useLiveFeed([i.key])
-  const chart = useRemote<{ data: Candle[]; sessions?: TradingSession[] }>(
-    `/api/market?type=history&key=${encodeURIComponent(i.key)}&range=${range}&format=candles&interval=${range === "1D" ? interval : "day"}&reconnect=${live.epoch}`,
+  const resolution = range === "1D" ? (line ? "1" : interval) : "day"
+  const chart = useRemote<{
+    data: Candle[]
+    sessions?: TradingSession[]
+    sessionDate?: string | null
+  }>(
+    `/api/market?type=history&key=${encodeURIComponent(i.key)}&range=${range}&format=candles&interval=${resolution}&reconnect=${live.epoch}`,
     0,
     range === "1D" ? MARKET.candlePollMs : 0
   )
@@ -1638,6 +1650,26 @@ function StockPage({ instrument: i }: { instrument: Instrument }) {
     saved = account?.watchlist.includes(i.key),
     researchOnly =
       i.kind === "index" || i.lotSize !== 1 || i.status !== "active"
+  const candles =
+    range === "1D"
+      ? mergeMinuteCandles(
+          chart.data?.data ?? [],
+          live.candles?.[i.key] ?? [],
+          Number(resolution),
+          chart.data?.sessions ?? []
+        )
+      : (chart.data?.data ?? [])
+  const sessionDate =
+    range === "1D" && candles.length
+      ? marketDate(candles.at(-1)!.time)
+      : chart.data?.sessionDate
+  const today = marketDate(new Date())
+  const previousClose =
+    range === "1D" && sessionDate === today ? q?.close : null
+  const rangeStart = previousClose ?? candles[0]?.close
+  const rangeEnd = candles.at(-1)?.close
+  const rangeChange =
+    rangeStart != null && rangeEnd != null ? rangeEnd - rangeStart : null
   return (
     <div className="flex flex-col gap-7">
       <Link
@@ -1680,11 +1712,11 @@ function StockPage({ instrument: i }: { instrument: Instrument }) {
       )}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-6">
-          <Card>
+          <Card className="stock-chart-panel">
             <CardHeader>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-3xl font-semibold tabular-nums">
+                  <p className="text-4xl font-semibold tracking-tight tabular-nums">
                     {money(q?.price)}
                   </p>
                   <div className="mt-2 flex items-center gap-2">
@@ -1693,6 +1725,21 @@ function StockPage({ instrument: i }: { instrument: Instrument }) {
                       {money(q?.change)} today
                     </span>
                   </div>
+                  {rangeChange != null &&
+                    rangeStart != null &&
+                    rangeStart !== 0 && (
+                      <p
+                        className={cn(
+                          "mt-2 text-xs tabular-nums",
+                          rangeChange >= 0 ? "chart-gain" : "chart-loss"
+                        )}
+                      >
+                        {rangeChange >= 0 ? "+" : ""}
+                        {money(rangeChange)} (
+                        {((rangeChange / rangeStart) * 100).toFixed(2)}%) ·{" "}
+                        {range === "1D" ? "Session" : range}
+                      </p>
+                    )}
                 </div>
                 <Badge variant="outline">
                   {live.state === "Live"
@@ -1705,67 +1752,113 @@ function StockPage({ instrument: i }: { instrument: Instrument }) {
                 </Badge>
               </div>
               <CardDescription>
-                Observed {stamp(q?.asOf)} · received {stamp(q?.receivedAt)}
+                <span title={`Received ${stamp(q?.receivedAt)}`}>
+                  Updated {stamp(q?.asOf)}
+                </span>
+                {sessionDate && sessionDate !== today && (
+                  <span className="mt-1 block">
+                    Showing last available session ·{" "}
+                    {new Date(
+                      `${sessionDate}T12:00:00+05:30`
+                    ).toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </span>
+                )}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <ErrorBox message={chart.error} retry={chart.retry} />
               {chart.loading ? (
-                <Skeleton className="h-[280px] w-full" />
-              ) : (
+                <Skeleton className="h-[360px] w-full sm:h-[500px]" />
+              ) : candles.length ? (
                 <CandleChart
-                  candles={
-                    range === "1D"
-                      ? mergeMinuteCandles(
-                          chart.data?.data ?? [],
-                          live.candles?.[i.key] ?? [],
-                          Number(interval),
-                          chart.data?.sessions ?? []
-                        )
-                      : (chart.data?.data ?? [])
-                  }
+                  key={`${i.key}:${range}:${resolution}:${line}:${showVolume}`}
+                  candles={candles}
                   line={line}
-                  index={i.kind === "index"}
+                  volume={showVolume && i.kind !== "index"}
+                  previousClose={previousClose}
+                  intraday={range === "1D"}
                 />
-              )}
+              ) : !chart.error ? (
+                <Empty className="min-h-[300px] sm:min-h-[440px]">
+                  <EmptyHeader>
+                    <EmptyTitle>Price history unavailable</EmptyTitle>
+                    <EmptyDescription>
+                      No trading data was returned for this listing and range.
+                      Try another range or retry.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                  <Button variant="outline" onClick={chart.retry}>
+                    Retry chart
+                  </Button>
+                </Empty>
+              ) : null}
             </CardContent>
-            <CardFooter className="flex flex-wrap gap-3">
-              <ToggleGroup
-                value={[line ? "line" : "candles"]}
-                onValueChange={(v) => {
-                  if (v[0]) setLine(v[0] === "line")
-                }}
-                aria-label="Chart type"
-              >
-                <ToggleGroupItem value="candles">Candles</ToggleGroupItem>
-                <ToggleGroupItem value="line">Line</ToggleGroupItem>
-              </ToggleGroup>
-              {range === "1D" && (
-                <NativeSelect
-                  aria-label="Candle interval"
-                  value={interval}
-                  onChange={(e) => setIntervalValue(e.target.value)}
+            <CardFooter className="flex flex-wrap items-center justify-between gap-4">
+              <div className="w-full overflow-x-auto pb-1">
+                <ToggleGroup
+                  className="chart-ranges"
+                  value={[range]}
+                  onValueChange={(v) => {
+                    if (v[0]) setRange(v[0] as ChartRange)
+                  }}
+                  aria-label="Chart time range"
+                  variant="outline"
+                  spacing={2}
                 >
-                  {["1", "5", "15", "60"].map((v) => (
-                    <NativeSelectOption key={v} value={v}>
-                      {v} min
-                    </NativeSelectOption>
+                  {CHART_RANGES.map((r) => (
+                    <ToggleGroupItem key={r} value={r} className="rounded-full">
+                      {r}
+                    </ToggleGroupItem>
                   ))}
-                </NativeSelect>
-              )}
-              <ToggleGroup
-                value={[range]}
-                onValueChange={(v) => {
-                  if (v[0]) setRange(String(v[0]))
-                }}
-                aria-label="Chart time range"
-              >
-                {["1D", "1W", "1M", "1Y"].map((r) => (
-                  <ToggleGroupItem key={r} value={r}>
-                    {r}
+                </ToggleGroup>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <ToggleGroup
+                  value={[line ? "line" : "candles"]}
+                  onValueChange={(v) => {
+                    if (v[0]) setLine(v[0] === "line")
+                  }}
+                  aria-label="Chart type"
+                >
+                  <ToggleGroupItem value="line">
+                    <ChartNoAxesCombined />
+                    Line
                   </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
+                  <ToggleGroupItem value="candles">
+                    <CandlestickChart />
+                    Candles
+                  </ToggleGroupItem>
+                </ToggleGroup>
+                {range === "1D" && !line && (
+                  <NativeSelect
+                    aria-label="Candle interval"
+                    value={interval}
+                    onChange={(e) => setIntervalValue(e.target.value)}
+                  >
+                    {["1", "5", "15", "60"].map((v) => (
+                      <NativeSelectOption key={v} value={v}>
+                        {v} min
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                )}
+              </div>
+              {i.kind !== "index" && (
+                <Field orientation="horizontal" className="w-auto">
+                  <input
+                    id="chart-volume"
+                    type="checkbox"
+                    checked={showVolume}
+                    onChange={(e) => setShowVolume(e.target.checked)}
+                    className="size-4 accent-primary"
+                  />
+                  <FieldLabel htmlFor="chart-volume">Volume</FieldLabel>
+                </Field>
+              )}
             </CardFooter>
           </Card>
           <Card>
