@@ -520,7 +520,29 @@ test("shareable screener filters, pagination, and empty results", async ({
   await expect(page.getByLabel("Exchange", { exact: true })).toHaveValue("NSE")
   await page.getByRole("button", { name: "Next", exact: true }).click()
   await expect(page).toHaveURL(/page=2/)
-  await page.getByRole("button", { name: "Clear filters" }).click()
+  // Hold the clear navigation open to exercise edits racing its URL update.
+  let finishClear!: () => void
+  const clearNavigation = new Promise<void>((resolve) => {
+    finishClear = resolve
+  })
+  await page.route("**/screener?*", async (route) => {
+    const request = route.request()
+    const params = new URL(request.url()).searchParams
+    if (request.headers().rsc === "1" && !params.has("exchange")) {
+      await clearNavigation
+    }
+    await route.continue()
+  })
+  try {
+    await page.getByRole("button", { name: "Clear filters" }).click()
+    await expect(page.getByLabel("Listing type")).toBeDisabled()
+    await expect(
+      page.getByRole("button", { name: "Apply filters" })
+    ).toBeDisabled()
+  } finally {
+    finishClear()
+  }
+  await expect(page).toHaveURL(/\/screener$/)
   await page.getByLabel("Listing type").selectOption("etf")
   await page.getByRole("button", { name: "Apply filters" }).click()
   await expect(page).toHaveURL(/kind=etf/)

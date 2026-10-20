@@ -1,7 +1,7 @@
 "use client"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { Suspense, useEffect, useRef, useState } from "react"
+import { Suspense, useEffect, useRef, useState, useTransition } from "react"
 import { useTheme } from "next-themes"
 import {
   ArrowRight,
@@ -205,11 +205,13 @@ function Pagination({
   total,
   pageSize,
   change,
+  disabled = false,
 }: {
   page: number
   total: number
   pageSize: number
   change: (p: number) => void
+  disabled?: boolean
 }) {
   return (
     <div className="mt-5 flex items-center justify-between gap-3 text-xs text-muted-foreground">
@@ -221,7 +223,7 @@ function Pagination({
         <Button
           variant="outline"
           size="sm"
-          disabled={page <= 1}
+          disabled={disabled || page <= 1}
           onClick={() => change(page - 1)}
         >
           Previous
@@ -229,7 +231,7 @@ function Pagination({
         <Button
           variant="outline"
           size="sm"
-          disabled={page * pageSize >= total}
+          disabled={disabled || page * pageSize >= total}
           onClick={() => change(page + 1)}
         >
           Next
@@ -944,6 +946,10 @@ function ScreenerPage() {
   const params = useSearchParams(),
     router = useRouter(),
     token = params.toString()
+  const [pending, startTransition] = useTransition()
+  function navigate(url: string) {
+    startTransition(() => router.replace(url, { scroll: false }))
+  }
   const remote = useRemote<PageResult<ScreenRow>>(
     `/api/market?type=screen&${token}`,
     150,
@@ -967,21 +973,19 @@ function ScreenerPage() {
     }
     const p = new URLSearchParams(token)
     p.set(key, value)
-    router.replace(`/screener?${p}`, { scroll: false })
+    navigate(`/screener?${p}`)
   }
   function apply() {
     const p = new URLSearchParams(
       Object.entries(draft).filter(([k, v]) => k !== "page" && v !== "")
     )
-    router.replace(`/screener?${p}`, { scroll: false })
+    navigate(`/screener?${p}`)
   }
   function preset(values: Record<string, string>) {
-    router.replace(`/screener?${new URLSearchParams(values)}`, {
-      scroll: false,
-    })
+    navigate(`/screener?${new URLSearchParams(values)}`)
   }
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-7" aria-busy={pending}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <Heading
           eyebrow="Find the businesses behind the numbers"
@@ -989,6 +993,7 @@ function ScreenerPage() {
           description="Explore NSE and BSE with price, activity and financial-ratio filters. Results use a published snapshot, not a continuous market feed."
         />
         <Button
+          disabled={pending}
           variant="outline"
           onClick={() => {
             void navigator.clipboard.writeText(window.location.href).then(
@@ -1005,24 +1010,28 @@ function ScreenerPage() {
       </div>
       <div className="flex flex-wrap gap-2">
         <Button
+          disabled={pending}
           variant="outline"
           onClick={() => preset({ sort: "gainers", changeMin: "0.01" })}
         >
           Gainers
         </Button>
         <Button
+          disabled={pending}
           variant="outline"
           onClick={() => preset({ sort: "losers", changeMax: "-0.01" })}
         >
           Losers
         </Button>
         <Button
+          disabled={pending}
           variant="outline"
           onClick={() => preset({ sort: "volume", volumeMin: "1" })}
         >
           High volume
         </Button>
         <Button
+          disabled={pending}
           variant="outline"
           onClick={() =>
             preset({
@@ -1053,6 +1062,7 @@ function ScreenerPage() {
             <Field>
               <FieldLabel htmlFor="universe">Stock group</FieldLabel>
               <NativeSelect
+                disabled={pending}
                 id="universe"
                 value={draft.universe ?? "all"}
                 onChange={(e) => change("universe", e.target.value)}
@@ -1067,6 +1077,7 @@ function ScreenerPage() {
             <Field>
               <FieldLabel htmlFor="screen-query">Company or symbol</FieldLabel>
               <Input
+                disabled={pending}
                 id="screen-query"
                 value={draft.q ?? ""}
                 placeholder="Search the market…"
@@ -1076,6 +1087,7 @@ function ScreenerPage() {
             <Field>
               <FieldLabel htmlFor="screen-exchange">Exchange</FieldLabel>
               <NativeSelect
+                disabled={pending}
                 id="screen-exchange"
                 value={draft.exchange ?? ""}
                 onChange={(e) => change("exchange", e.target.value)}
@@ -1088,6 +1100,7 @@ function ScreenerPage() {
             <Field>
               <FieldLabel htmlFor="screen-kind">Listing type</FieldLabel>
               <NativeSelect
+                disabled={pending}
                 id="screen-kind"
                 value={draft.kind ?? ""}
                 onChange={(e) => change("kind", e.target.value)}
@@ -1100,6 +1113,7 @@ function ScreenerPage() {
             <Field>
               <FieldLabel htmlFor="screen-sort">Sort results</FieldLabel>
               <NativeSelect
+                disabled={pending}
                 id="screen-sort"
                 value={draft.sort ?? "name"}
                 onChange={(e) => change("sort", e.target.value)}
@@ -1121,16 +1135,23 @@ function ScreenerPage() {
             </Field>
           </FieldGroup>
           <div className="mt-4 flex flex-wrap gap-3">
-            <Button onClick={apply}>Apply filters</Button>
-            <Button variant="outline" onClick={() => setAdvanced((v) => !v)}>
+            <Button disabled={pending} onClick={apply}>
+              Apply filters
+            </Button>
+            <Button
+              disabled={pending}
+              variant="outline"
+              onClick={() => setAdvanced((v) => !v)}
+            >
               <SlidersHorizontal data-icon="inline-start" />
               {advanced ? "Hide" : "Show"} numeric & sector filters
             </Button>
             <Button
+              disabled={pending}
               variant="ghost"
               onClick={() => {
                 setDraft({})
-                router.replace("/screener", { scroll: false })
+                navigate("/screener")
               }}
             >
               Clear filters
@@ -1141,6 +1162,7 @@ function ScreenerPage() {
               <Field>
                 <FieldLabel htmlFor="sector">Sector</FieldLabel>
                 <Input
+                  disabled={pending}
                   id="sector"
                   list="sector-list"
                   placeholder="Exact sector name"
@@ -1157,6 +1179,7 @@ function ScreenerPage() {
                 <Field key={key}>
                   <FieldLabel htmlFor={key}>{label}</FieldLabel>
                   <Input
+                    disabled={pending}
                     id={key}
                     type="number"
                     step="any"
@@ -1181,6 +1204,7 @@ function ScreenerPage() {
               page={page}
               total={remote.data.total}
               pageSize={remote.data.pageSize}
+              disabled={pending}
               change={(p) => change("page", String(p))}
             />
           </>
