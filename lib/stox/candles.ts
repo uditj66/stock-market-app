@@ -5,7 +5,9 @@ export type Candle = {
   low: number
   close: number
   volume: number | null
+  observedAt?: string
 }
+export type TradingSession = { start: string; end: string }
 export function normalizeCandles(rows: unknown[]): Candle[] {
   const result = new Map<string, Candle>()
   for (const r of rows) {
@@ -13,9 +15,9 @@ export function normalizeCandles(rows: unknown[]): Candle[] {
       !Array.isArray(r) ||
       typeof r[0] !== "string" ||
       !Number.isFinite(Date.parse(r[0])) ||
-      !r
-        .slice(1, 5)
-        .every((v) => typeof v === "number" && Number.isFinite(v)) ||
+      ![r[1], r[2], r[3], r[4]].every(
+        (v) => typeof v === "number" && Number.isFinite(v)
+      ) ||
       r.length < 5
     )
       continue
@@ -41,25 +43,23 @@ export function normalizeCandles(rows: unknown[]): Candle[] {
   }
   return [...result.values()].sort((a, b) => a.time.localeCompare(b.time))
 }
-// Intraday buckets are anchored at the Indian cash-market open (09:15 IST).
-export function candleBucket(time: string, minutes: number): string | null {
+export function candleBucket(
+  time: string,
+  minutes: number,
+  sessions: TradingSession[] = []
+): string | null {
   const ms = Date.parse(time),
-    day = new Date(ms + 330 * 60000)
-  const minute = day.getUTCHours() * 60 + day.getUTCMinutes()
+    session = sessions.find(
+      (s) => ms >= Date.parse(s.start) && ms < Date.parse(s.end)
+    )
   if (
     !Number.isFinite(ms) ||
-    [0, 6].includes(day.getUTCDay()) ||
-    minute < 555 ||
-    minute >= 930
+    !Number.isInteger(minutes) ||
+    minutes < 1 ||
+    !session
   )
     return null
-  const start = Date.UTC(
-    day.getUTCFullYear(),
-    day.getUTCMonth(),
-    day.getUTCDate(),
-    3,
-    45
-  )
+  const start = Date.parse(session.start)
   return new Date(
     start + Math.floor((ms - start) / (minutes * 60000)) * minutes * 60000
   ).toISOString()
@@ -67,12 +67,13 @@ export function candleBucket(time: string, minutes: number): string | null {
 export function mergeMinuteCandles(
   history: Candle[],
   minutes: Candle[],
-  interval: number
+  interval: number,
+  sessions: TradingSession[] = []
 ): Candle[] {
   const result = new Map(history.map((c) => [c.time, { ...c }]))
   const groups = new Map<string, Candle[]>()
-  for (const c of minutes) {
-    const time = candleBucket(c.time, interval)
+  for (const c of new Map(minutes.map((c) => [c.time, c])).values()) {
+    const time = candleBucket(c.time, interval, sessions)
     if (time) groups.set(time, [...(groups.get(time) ?? []), c])
   }
   for (const [time, rows] of groups) {
@@ -81,6 +82,17 @@ export function mergeMinuteCandles(
       first = rows[0],
       last = rows.at(-1)!
     if (!prior && first.time !== time) continue
+    const baseline = prior?.observedAt ? Date.parse(prior.observedAt) : null
+    if (baseline != null && Date.parse(time) + interval * 60000 <= baseline)
+      continue
+    if (
+      baseline != null &&
+      (!last.observedAt || Date.parse(last.observedAt) <= baseline)
+    )
+      continue
+    const contiguous =
+      first.time === time &&
+      rows.every((c, n) => Date.parse(c.time) === Date.parse(time) + n * 60000)
     result.set(time, {
       time,
       open: prior?.open ?? first.open,
@@ -88,9 +100,10 @@ export function mergeMinuteCandles(
       low: Math.min(prior?.low ?? Infinity, ...rows.map((c) => c.low)),
       close: last.close,
       volume:
-        first.time === time && rows.every((c) => c.volume != null)
+        contiguous && rows.every((c) => c.volume != null)
           ? rows.reduce((v, c) => v + c.volume!, 0)
           : null,
+      observedAt: last.observedAt ?? prior?.observedAt,
     })
   }
   return [...result.values()].sort((a, b) => a.time.localeCompare(b.time))

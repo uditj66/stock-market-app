@@ -4,38 +4,9 @@
 export const UPSTOX_BASE_URL = "https://api.upstox.com"
 export const UPSTOX_API_VERSION = "v2"
 
-// ── Default Watchlist (Upstox instrument_key format) ────────
-// Format: EXCHANGE|ISIN  or  EXCHANGE_SEGMENT|symbol
-export const DEFAULT_WATCHLIST = [
-  "NSE_INDEX|Nifty 50",
-  "BSE_INDEX|SENSEX",
-  "NSE_EQ|INE002A01018", // Reliance Industries
-  "NSE_EQ|INE467B01029", // TCS
-  "NSE_EQ|INE009A01021", // Infosys
-  "NSE_EQ|INE040A01034", // HDFC Bank
-  "NSE_EQ|INE090A01021", // ICICI Bank
-  "NSE_EQ|INE397D01024", // Bharti Airtel
-  "NSE_EQ|INE154A01025", // ITC
-  "NSE_EQ|INE062A01020", // SBI
-  "NSE_EQ|INE075A01022", // Wipro
-  "NSE_EQ|INE018A01030", // L&T
-] as const
-
-// ── Display names mapping ────────────────────────────────────
-export const SYMBOL_DISPLAY_NAMES: Record<string, string> = {
-  "NSE_INDEX|Nifty 50": "Nifty 50",
-  "BSE_INDEX|SENSEX": "Sensex",
-  "NSE_EQ|INE002A01018": "Reliance Industries",
-  "NSE_EQ|INE467B01029": "Tata Consultancy Services",
-  "NSE_EQ|INE009A01021": "Infosys",
-  "NSE_EQ|INE040A01034": "HDFC Bank",
-  "NSE_EQ|INE090A01021": "ICICI Bank",
-  "NSE_EQ|INE397D01024": "Bharti Airtel",
-  "NSE_EQ|INE154A01025": "ITC Limited",
-  "NSE_EQ|INE062A01020": "State Bank of India",
-  "NSE_EQ|INE075A01022": "Wipro",
-  "NSE_EQ|INE018A01030": "Larsen & Toubro",
-}
+// Deprecated compatibility exports. User watchlists and display names come from the database.
+export const DEFAULT_WATCHLIST: readonly string[] = []
+export const SYMBOL_DISPLAY_NAMES: Record<string, string> = {}
 
 // ── Auth Types ───────────────────────────────────────────────
 export interface UpstoxTokenResponse {

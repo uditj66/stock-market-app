@@ -14,6 +14,7 @@ import type { FeedState } from "@/lib/stox/live"
 import { browserDatabase } from "@/lib/stox/supabase-browser"
 import type { Account, Quote } from "@/lib/stox/domain"
 import { INDEX_KEYS, type Instrument } from "@/lib/stox/catalogue"
+import { MARKET } from "@/lib/stox/market-config"
 
 type Session = { status: string; asOf: string } | null
 type Store = {
@@ -52,9 +53,12 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
     [notice, setNotice] = useState<string | null>(null),
     [visibleKeys, setVisibleKeysState] = useState<string[]>(INDEX_KEYS)
   const abort = useRef<AbortController | null>(null),
-    delay = useRef(10000),
+    delay = useRef<number>(MARKET.quotePollMs),
     generation = useRef(0),
     tradeLock = useRef(false)
+  const owner = useRef<string | null>(null),
+    accountInFlight = useRef<Promise<void> | null>(null),
+    watchLocks = useRef(new Set<string>())
   const notify = useCallback((message: string) => setNotice(message), [])
   const setVisibleKeys = useCallback(
     (keys: string[]) => setVisibleKeysState(keys),
@@ -73,9 +77,14 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
     const db = browserDatabase()
     if (!db) return
     const { data } = db.auth.onAuthStateChange((_event, session) => {
-      generation.current++
-      setUser(session?.user ?? null)
-      setAccount(null)
+      const nextOwner = session?.user.id ?? null
+      if (owner.current !== nextOwner) {
+        generation.current++
+        owner.current = nextOwner
+        accountInFlight.current = null
+        setAccount(null)
+        setUser(session?.user ?? null)
+      }
     })
     return () => data.subscription.unsubscribe()
   }, [])
@@ -85,10 +94,13 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(t)
   }, [notice])
   const accountRequest = useCallback(async (body?: unknown) => {
+    const expectedOwner = owner.current
     const session = await browserDatabase()?.auth.getSession(),
       token = session?.data.session?.access_token
     if (!token)
       throw new Error("Sign in to save watchlists and practise investing.")
+    if (session?.data.session?.user.id !== expectedOwner)
+      throw new Error("Your account changed. Please retry.")
     const r = await fetch("/api/account", {
       method: body ? "POST" : "GET",
       headers: {
@@ -102,13 +114,28 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
       throw new Error(j.error?.message ?? "Your account could not be updated.")
     return j
   }, [])
-  const loadAccount = useCallback(async () => {
-    const current = generation.current
-    const j = await accountRequest()
-    if (current !== generation.current) return
-    setAccount(j.data)
-    mergeInstruments(j.instruments ?? [])
-  }, [accountRequest, mergeInstruments])
+  const loadAccount = useCallback(
+    async (force = false) => {
+      if (accountInFlight.current) {
+        await accountInFlight.current
+        if (!force) return
+      }
+      const current = generation.current
+      const task = (async () => {
+        const j = await accountRequest()
+        if (current !== generation.current) return
+        setAccount(j.data)
+        mergeInstruments(j.instruments ?? [])
+      })()
+      accountInFlight.current = task
+      try {
+        await task
+      } finally {
+        if (accountInFlight.current === task) accountInFlight.current = null
+      }
+    },
+    [accountRequest, mergeInstruments]
+  )
   useEffect(() => {
     if (!user) return
     let active = true
@@ -118,7 +145,7 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
     const timer = setInterval(() => {
       if (document.visibilityState === "visible")
         void loadAccount().catch(() => {})
-    }, 300000)
+    }, MARKET.accountPollMs)
     return () => {
       active = false
       clearInterval(timer)
@@ -137,11 +164,14 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
   const live = useLiveFeed(keyToken.split(","))
   const streaming = useRef(false)
   useEffect(() => {
-    streaming.current = live.state === "Live"
-  }, [live.state])
+    streaming.current = (live.priceState ?? live.state) === "Live"
+  }, [live.state, live.priceState])
   useEffect(() => {
     if (live.quotes) setQuotes((prev) => mergeQuotes(prev, live.quotes!))
   }, [live.quotes])
+  useEffect(() => {
+    if (live.sessions) setSessions(live.sessions)
+  }, [live.sessions])
   const refresh = useCallback(async () => {
     abort.current?.abort()
     const controller = new AbortController()
@@ -151,9 +181,9 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
         fresh: Record<string, Quote> = {},
         metadata: Instrument[] = []
       let latest: Record<string, Session> = {}
-      for (let n = 0; n < keys.length; n += 100) {
+      for (let n = 0; n < keys.length; n += MARKET.quoteBatch) {
         const r = await fetch(
-          `/api/market?keys=${encodeURIComponent(keys.slice(n, n + 100).join(","))}`,
+          `/api/market?keys=${encodeURIComponent(keys.slice(n, n + MARKET.quoteBatch).join(","))}`,
           { signal: controller.signal }
         )
         const j = await r.json()
@@ -170,13 +200,13 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
       mergeInstruments(metadata)
       setSessions(latest)
       setError(null)
-      delay.current = 10000
+      delay.current = MARKET.quotePollMs
     } catch (e) {
       if (!controller.signal.aborted) {
         setError(
           e instanceof Error ? e.message : "Prices could not be refreshed."
         )
-        delay.current = Math.min(delay.current * 2, 120000)
+        delay.current = Math.min(delay.current * 2, MARKET.retryPollMaxMs)
       }
     } finally {
       if (!controller.signal.aborted) setLoading(false)
@@ -185,11 +215,15 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!ready) return
     let active = true
+    let running = false
     let timer: ReturnType<typeof setTimeout>
     async function poll() {
       if (!active) return
+      if (running) return
+      running = true
       if (document.visibilityState === "visible" && !streaming.current)
         await refresh()
+      running = false
       if (active) timer = setTimeout(poll, delay.current)
     }
     function visible() {
@@ -209,10 +243,18 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
   }, [refresh, ready])
   async function watch(key: string) {
     if (!account) throw new Error("Sign in to save your watchlist.")
-    const saved = !account.watchlist.includes(key)
-    await accountRequest({ action: "watchlist", key, saved })
-    await loadAccount()
-    notify(saved ? "Added to watchlist." : "Removed from watchlist.")
+    if (watchLocks.current.has(key)) return
+    watchLocks.current.add(key)
+    const saved = !account.watchlist.includes(key),
+      current = generation.current
+    try {
+      await accountRequest({ action: "watchlist", key, saved })
+      await loadAccount(true)
+      if (current === generation.current)
+        notify(saved ? "Added to watchlist." : "Removed from watchlist.")
+    } finally {
+      watchLocks.current.delete(key)
+    }
   }
   async function trade(
     key: string,
@@ -224,7 +266,7 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
     tradeLock.current = true
     try {
       await accountRequest({ action: "trade", key, side, quantity, id })
-      await loadAccount()
+      await loadAccount(true)
       await refresh()
       notify(`Paper ${side} completed.`)
     } finally {
@@ -232,8 +274,11 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
     }
   }
   async function signOut() {
+    const result = await browserDatabase()?.auth.signOut()
+    if (result?.error) throw new Error("Could not sign out. Please retry.")
     generation.current++
-    await browserDatabase()?.auth.signOut()
+    owner.current = null
+    accountInFlight.current = null
     setAccount(null)
     setUser(null)
     notify("Signed out.")
@@ -245,7 +290,7 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
         ready,
         account,
         quotes,
-        feedState: live.state,
+        feedState: live.priceState ?? live.state,
         instruments,
         sessions,
         loading,

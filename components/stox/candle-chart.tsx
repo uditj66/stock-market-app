@@ -11,6 +11,7 @@ import {
 } from "lightweight-charts"
 import { money } from "@/lib/stox/domain"
 import type { Candle } from "@/lib/stox/candles"
+import { chartUpdate } from "@/lib/stox/chart-update"
 
 export function CandleChart({
   candles,
@@ -104,22 +105,45 @@ export function CandleChart({
       )
     })
     let fitted = false
+    let previous: Candle[] = []
     update.current = (next) => {
+      const change = chartUpdate(previous, next)
+      previous = next
       rows = next.map((c) => ({
         ...c,
         time: Math.floor(Date.parse(c.time) / 1000) as UTCTimestamp,
         value: c.close,
       }))
-      series.setData(rows)
-      volume?.setData(
-        rows
-          .filter((c) => c.volume != null)
-          .map((c) => ({
-            time: c.time,
-            value: c.volume!,
-            color: c.close >= c.open ? positive : negative,
-          }))
-      )
+      if (change.replace) {
+        series.setData(rows)
+        volume?.setData(
+          rows
+            .filter((c) => c.volume != null)
+            .map((c) => ({
+              time: c.time,
+              value: c.volume!,
+              color: c.close >= c.open ? positive : negative,
+            }))
+        )
+      } else {
+        for (const candle of change.changed) {
+          const row = {
+            ...candle,
+            time: Math.floor(Date.parse(candle.time) / 1000) as UTCTimestamp,
+            value: candle.close,
+          }
+          series.update(row)
+          volume?.update(
+            row.volume == null
+              ? { time: row.time }
+              : {
+                  time: row.time,
+                  value: row.volume,
+                  color: row.close >= row.open ? positive : negative,
+                }
+          )
+        }
+      }
       if (!fitted && rows.length) {
         chart.timeScale().fitContent()
         fitted = true

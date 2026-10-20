@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto"
 import { database, provider, AppError } from "./data-provider"
 import { normalizeQuotes, normalizeHistory, type Quote } from "./domain"
-import { normalizeCandles } from "./candles"
+import { normalizeCandles, type TradingSession } from "./candles"
+import { MARKET } from "./market-config"
 import type {
   Instrument,
   Fundamentals,
@@ -212,8 +213,10 @@ export async function fundamentals(isin: string): Promise<Fundamentals | null> {
 }
 export async function marketSession(exchange: "NSE" | "BSE" = "NSE") {
   const db = database(),
-    cacheKey = `session:${exchange}`
-  const { data, error } = await db.rpc("claim_market_cache", {
+    cacheKey = `session:v2:${exchange}`,
+    owner = randomUUID()
+  const { data, error } = await db.rpc("claim_market_cache_owned", {
+    p_owner: owner,
     p_key: cacheKey,
     p_ttl_seconds: 15,
   })
@@ -228,10 +231,17 @@ export async function marketSession(exchange: "NSE" | "BSE" = "NSE") {
       status: String(raw.data?.status ?? "UNKNOWN"),
       asOf: new Date().toISOString(),
     }
-    await db.rpc("finish_market_cache", { p_key: cacheKey, p_payload: result })
+    await db.rpc("finish_market_cache_owned", {
+      p_owner: owner,
+      p_key: cacheKey,
+      p_payload: result,
+    })
     return result
   } catch {
-    await db.rpc("release_market_cache", { p_key: cacheKey })
+    await db.rpc("release_market_cache_owned", {
+      p_key: cacheKey,
+      p_owner: owner,
+    })
     return null
   }
 }
@@ -305,12 +315,15 @@ export async function history(
   const path =
     range === "1D"
       ? `/v3/historical-candle/intraday/${encoded}/minutes/${interval}`
-      : `/v3/historical-candle/${encoded}/days/1/${date(end)}/${date(new Date(end.getTime() - ({ "1W": 7, "1M": 31, "1Y": 366 }[range] ?? 31) * 86400000))}`
+      : `/v3/historical-candle/${encoded}/days/1/${date(end)}/${date(new Date(end.getTime() - (MARKET.ranges[range as keyof typeof MARKET.ranges] ?? 31) * 86400000))}`
   const db = database(),
-    cacheKey = `history:v2:${key}:${range}:${format}:${interval}`
-  const { data, error } = await db.rpc("claim_market_cache", {
+    cacheKey = `history:v3:${key}:${range}:${format}:${interval}`,
+    owner = randomUUID()
+  const { data, error } = await db.rpc("claim_market_cache_owned", {
+    p_owner: owner,
     p_key: cacheKey,
-    p_ttl_seconds: range === "1D" ? 60 : 3600,
+    p_ttl_seconds:
+      range === "1D" ? MARKET.candlePollMs / 1000 : MARKET.historyTtlSeconds,
   })
   if (error)
     throw new AppError("CACHE_ERROR", "Chart cache is unavailable.", 503)
@@ -321,15 +334,58 @@ export async function history(
   try {
     const rows = (await provider(path)).data?.candles ?? []
     const points =
-      format === "candles" ? normalizeCandles(rows) : normalizeHistory(rows)
-    const { error } = await db.rpc("finish_market_cache", {
+      format === "candles"
+        ? normalizeCandles(rows).map((c) => ({
+            ...c,
+            observedAt: new Date().toISOString(),
+          }))
+        : normalizeHistory(rows)
+    const { error, data: saved } = await db.rpc("finish_market_cache_owned", {
+      p_owner: owner,
       p_key: cacheKey,
       p_payload: points,
     })
-    if (error)
+    if (error || !saved)
       throw new AppError("CACHE_ERROR", "Chart cache is unavailable.", 503)
     return points
   } finally {
-    await db.rpc("release_market_cache", { p_key: cacheKey })
+    await db.rpc("release_market_cache_owned", {
+      p_key: cacheKey,
+      p_owner: owner,
+    })
+  }
+}
+const timingCache = new Map<
+  string,
+  { at: number; sessions: TradingSession[] }
+>()
+export async function tradingSessions(
+  exchange: "NSE" | "BSE",
+  date = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })
+): Promise<TradingSession[]> {
+  const key = `${exchange}:${date}`,
+    cached = timingCache.get(key)
+  if (cached && Date.now() - cached.at < MARKET.membershipTtlMs)
+    return cached.sessions
+  try {
+    const raw = await provider(`/v2/market/timings/${date}`)
+    if (!Array.isArray(raw.data)) return []
+    const sessions = raw.data
+      .filter(
+        (r: { exchange: string; start_time: number; end_time: number }) =>
+          r.exchange === exchange &&
+          Number.isFinite(r.start_time) &&
+          Number.isFinite(r.end_time) &&
+          r.end_time > r.start_time
+      )
+      .map((r: { start_time: number; end_time: number }) => ({
+        start: new Date(r.start_time).toISOString(),
+        end: new Date(r.end_time).toISOString(),
+      }))
+    if (timingCache.size > 10) timingCache.clear()
+    timingCache.set(key, { at: Date.now(), sessions })
+    return sessions
+  } catch {
+    return []
   }
 }

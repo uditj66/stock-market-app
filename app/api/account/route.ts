@@ -3,6 +3,7 @@ import { authenticated, AppError, failure } from "@/lib/stox/server"
 import { analytics, type Account } from "@/lib/stox/domain"
 import { quotes } from "@/lib/stox/market-server"
 import { resolveInstrument, instrumentsByKeys } from "@/lib/stox/market-server"
+import { isCurrentQuote } from "@/lib/stox/quote-freshness"
 
 export async function GET(request: Request) {
   try {
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
         data as Account,
         await quotes((data as Account).holdings.map((h) => h.key))
       )
-      if (result.total != null) {
+      if (result.total != null && result.fresh) {
         const { data: snapshot } = await db.rpc("record_valuation", {
           p_user: user.id,
           p_value: result.total / 100,
@@ -60,6 +61,8 @@ export async function POST(request: Request) {
   try {
     const { db, user } = await authenticated(request)
     const body = await request.json()
+    if (!body || typeof body !== "object" || Array.isArray(body))
+      throw new AppError("INVALID_INPUT", "Invalid request body.")
     if (body.action === "watchlist") {
       const parsed = watchSchema.safeParse(body)
       if (!parsed.success || !(await resolveInstrument(parsed.data.key)))
@@ -137,15 +140,7 @@ export async function POST(request: Request) {
         409
       )
     const quote = (await quotes([order.key]))[order.key]
-    if (
-      !quote ||
-      !quote.verifiedTime ||
-      quote.price == null ||
-      quote.price <= 0 ||
-      Date.now() - Date.parse(quote.receivedAt) > 15000 ||
-      Date.now() - Date.parse(quote.asOf) > 60000 ||
-      Date.parse(quote.asOf) > Date.now() + 10000
-    )
+    if (!isCurrentQuote(quote))
       throw new AppError(
         "STALE_QUOTE",
         "A current market quote is required. Refresh and retry.",

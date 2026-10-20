@@ -1,3 +1,4 @@
+import { tradingSessions } from "../lib/stox/market-data"
 import { randomUUID } from "node:crypto"
 import { gunzipSync } from "node:zlib"
 import { database, provider, AppError } from "../lib/stox/data-provider"
@@ -111,29 +112,20 @@ async function quoteBatch(
 }
 async function snapshot() {
   if (!force) {
-    const day = new Date().toLocaleString("en-US", {
-      timeZone: "Asia/Kolkata",
-      weekday: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    })
-    const time = day.match(/(\d\d):(\d\d)/),
-      minutes = time ? Number(time[1]) * 60 + Number(time[2]) : 0
+    const windows = (
+      await Promise.all([tradingSessions("NSE"), tradingSessions("BSE")])
+    ).flat()
+    const now = Date.now()
     if (
-      /Sat|Sun/.test(day) ||
-      minutes < 9 * 60 + 15 ||
-      minutes > 16 * 60 + 15
+      !windows.some(
+        (window) =>
+          now >= Date.parse(window.start) &&
+          now <= Date.parse(window.end) + 45 * 60000
+      )
     ) {
-      console.log("Market snapshot skipped outside collection window.")
-      return
-    }
-    const status = await provider("/v2/market/status/NSE", {
-      background: true,
-      wait: true,
-    })
-    if (status.data?.status !== "NORMAL_OPEN" && minutes < 15 * 60 + 30) {
-      console.log("Exchange is closed; snapshot skipped.")
+      console.log(
+        "Market snapshot skipped: outside provider session or timings unavailable."
+      )
       return
     }
   }

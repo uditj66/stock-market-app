@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest"
-import { listing, indices, fixtureQuote } from "./fixtures"
+import { listing, indices, fixtureQuote, emptyAccount } from "./fixtures"
 
 const fixtures = vi.hoisted(() => ({
   rpc: vi.fn(),
@@ -36,7 +36,7 @@ vi.mock("../lib/stox/market-server", () => ({
         },
   instrumentsByKeys: async () => [],
 }))
-import { POST } from "../app/api/account/route"
+import { POST, GET } from "../app/api/account/route"
 
 const key = listing.key
 const order = {
@@ -81,6 +81,35 @@ afterEach(() => {
 })
 
 describe("server-side paper execution", () => {
+  it("rejects malformed account actions", async () => {
+    expect((await POST(request(null))).status).toBe(400)
+    expect((await POST(request([]))).status).toBe(400)
+  })
+  it("does not record cached stale holdings as a current valuation", async () => {
+    const account = {
+      ...emptyAccount(),
+      holdings: [{ key, quantity: 1, costPaise: 10000 }],
+    }
+    fixtures.rpc.mockImplementation(async (name: string) => ({
+      data: name === "read_paper_account" ? account : true,
+      error: null,
+    }))
+    fixtures.quotes.mockResolvedValue({
+      [key]: {
+        ...fixtureQuote(key),
+        asOf: new Date(Date.now() - 120000).toISOString(),
+      },
+    })
+    const response = await GET(
+      new Request("http://localhost/api/account", {
+        headers: { Authorization: "Bearer fixture" },
+      })
+    )
+    expect(response.status).toBe(200)
+    expect(
+      fixtures.rpc.mock.calls.some((call) => call[0] === "record_valuation")
+    ).toBe(false)
+  })
   it("requires authentication and whole-share orders", async () => {
     expect((await POST(request(order, false))).status).toBe(401)
     expect((await POST(request({ ...order, quantity: 0.5 }))).status).toBe(400)

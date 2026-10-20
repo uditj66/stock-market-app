@@ -23,6 +23,8 @@ export default defineConfig({
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_fixture",
       SUPABASE_SERVICE_ROLE_KEY: "",
       UPSTOX_ACCESS_TOKEN: "",
+      NEXT_PUBLIC_LIVE_FEED_ENABLED: "true",
+      NEXT_PUBLIC_LIVE_FEED_URL: "wss://stox-feed.example/test",
     },
   },
 })

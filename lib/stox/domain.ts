@@ -1,4 +1,5 @@
 import { parseTimestamp } from "./instrument-data"
+import { isCurrentQuote } from "./quote-freshness"
 
 export type Quote = {
   delivery?: "live"
@@ -50,11 +51,21 @@ export const percent = (value: number | null | undefined) =>
 export const finite = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) ? value : null
 
-export function analytics(account: Account, quotes: Record<string, Quote>) {
+export function analytics(
+  account: Account,
+  quotes: Record<string, Quote>,
+  now = Date.now()
+) {
   let value = 0
   let complete = true
+  let fresh = true
+  let valuationAt: string | null = null
   const rows = account.holdings.map((h) => {
     const price = quotes[h.key]?.price
+    const quote = quotes[h.key]
+    if (!isCurrentQuote(quote, now)) fresh = false
+    if (quote?.asOf && (!valuationAt || quote.asOf < valuationAt))
+      valuationAt = quote.asOf
     if (price == null) complete = false
     const marketValue =
       price == null ? null : Math.round(price * 100) * h.quantity
@@ -68,6 +79,8 @@ export function analytics(account: Account, quotes: Record<string, Quote>) {
   const cost = account.holdings.reduce((sum, h) => sum + h.costPaise, 0)
   return {
     rows,
+    fresh,
+    valuationAt,
     complete,
     invested: cost,
     value: complete ? value : null,

@@ -31,6 +31,30 @@ afterAll(async () => {
 })
 
 describe.sequential("database migration and security", () => {
+  it("allocates rounded remaining cost correctly through partial and complete sales", async () => {
+    const owner = "00000000-0000-4000-8000-000000000003"
+    await db.query("insert into auth.users(id)values($1)", [owner])
+    await buy(owner, orderId(), 3, 1.23)
+    await buy(owner, orderId(), 1, 2, "sell")
+    const holding = await db.query<{ quantity: number; cost: string }>(
+      "select quantity,cost from public.paper_holdings where user_id=$1",
+      [owner]
+    )
+    expect(holding.rows[0]).toEqual({ quantity: 2, cost: "2.46" })
+    await buy(owner, orderId(), 2, 2, "sell")
+    const account = await db.query<{ cash: string }>(
+      "select cash from public.paper_accounts where user_id=$1",
+      [owner]
+    )
+    expect(account.rows[0].cash).toBe("100002.31")
+    expect(
+      (
+        await db.query("select * from public.paper_holdings where user_id=$1", [
+          owner,
+        ])
+      ).rows
+    ).toHaveLength(0)
+  })
   it("initializes capital and persists idempotent trades atomically", async () => {
     await db.query("select public.read_paper_account($1)", [first])
     const id = orderId()

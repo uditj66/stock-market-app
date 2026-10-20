@@ -48,6 +48,15 @@ describe("live service coverage policy", () => {
       "2026-10-20T10:00:00Z"
     )!
     expect(feedState({ ...base, quotes: { [key]: q } })).toBe("Live")
+    expect(
+      feedState({
+        ...base,
+        quotes: { [key]: q },
+        now: 50000,
+        heartbeatAt: 50000,
+        marketMessageAt: 1000,
+      })
+    ).toBe("Reconnecting")
     expect(feedState({ ...base, quotes: { [key]: q }, connected: false })).toBe(
       "Reconnecting"
     )

@@ -20,16 +20,41 @@ export class UpstoxAPIError extends Error {
 
 /**
  * Internal fetch wrapper that attaches Upstox auth headers.
- * Automatically retries once on 401 by invalidating the cached token.
+ * Uses the same validated provider transport and shared budget as the app.
  */
 async function upstoxFetch<T>(
   path: string,
   params?: Record<string, string>
 ): Promise<T> {
   try {
+    if (params?.instrument_key) {
+      const keys = params.instrument_key.split(",")
+      if (
+        keys.length > 500 ||
+        keys.some((key) => !/^(NSE|BSE)_(EQ|INDEX)\|[^|\r\n]{1,120}$/.test(key))
+      )
+        throw new UpstoxAPIError(
+          400,
+          "Choose at most 500 supported instrument keys."
+        )
+    }
+    const keys = params?.instrument_key?.split(",")
+    if (keys && keys.length > 100) {
+      let first: Record<string, unknown> | undefined
+      const data: Record<string, unknown> = {}
+      for (let offset = 0; offset < keys.length; offset += 100) {
+        const result = await provider(
+          `${path}?${new URLSearchParams({ ...params, instrument_key: keys.slice(offset, offset + 100).join(",") })}`
+        )
+        first ??= result
+        Object.assign(data, result.data ?? {})
+      }
+      return { ...first, data } as T
+    }
     const query = params ? `?${new URLSearchParams(params)}` : ""
     return await provider(path + query)
   } catch (error) {
+    if (error instanceof UpstoxAPIError) throw error
     if (error instanceof AppError)
       throw new UpstoxAPIError(error.status, error.message)
     throw new UpstoxAPIError(502, "Market data is temporarily unavailable.")
@@ -114,7 +139,26 @@ export async function getHistoricalCandles(
 ): Promise<UpstoxHistoricalResponse> {
   // Upstox uses path params, not query params for this endpoint
   const encodedKey = encodeURIComponent(instrumentKey)
-  const path = `/v2/historical-candle/${encodedKey}/${interval}/${toDate}/${fromDate}`
+  if (
+    !/^(NSE|BSE)_(EQ|INDEX)\|[^|\r\n]{1,120}$/.test(instrumentKey) ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(toDate) ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(fromDate) ||
+    !Number.isFinite(Date.parse(toDate)) ||
+    !Number.isFinite(Date.parse(fromDate)) ||
+    fromDate > toDate
+  )
+    throw new UpstoxAPIError(400, "Choose valid chart dates and instrument.")
+  const mapping: Record<string, [string, number]> = {
+    "1minute": ["minutes", 1],
+    "30minute": ["minutes", 30],
+    day: ["days", 1],
+    week: ["weeks", 1],
+    month: ["months", 1],
+  }
+  if (!mapping[interval])
+    throw new UpstoxAPIError(400, "Invalid candle interval.")
+  const [unit, count] = mapping[interval]
+  const path = `/v3/historical-candle/${encodedKey}/${unit}/${count}/${toDate}/${fromDate}`
   return upstoxFetch<UpstoxHistoricalResponse>(path)
 }
 
@@ -131,7 +175,12 @@ export async function getIntradayCandles(
   interval: string
 ): Promise<UpstoxHistoricalResponse> {
   const encodedKey = encodeURIComponent(instrumentKey)
-  const path = `/v2/historical-candle/intraday/${encodedKey}/${interval}`
+  if (
+    !/^(NSE|BSE)_(EQ|INDEX)\|[^|\r\n]{1,120}$/.test(instrumentKey) ||
+    !["1minute", "30minute"].includes(interval)
+  )
+    throw new UpstoxAPIError(400, "Invalid intraday instrument or interval.")
+  const path = `/v3/historical-candle/intraday/${encodedKey}/minutes/${interval === "1minute" ? 1 : 30}`
   return upstoxFetch<UpstoxHistoricalResponse>(path)
 }
 

@@ -10,6 +10,10 @@ import {
 } from "../fixtures"
 import type { Account } from "../../lib/stox/domain"
 import type { Page } from "@playwright/test"
+const feeds = new WeakMap<
+  Page,
+  { connections: number; updates: number; live: boolean }
+>()
 
 async function mockMarket(page: Page) {
   await page.route("**/api/market*", async (route) => {
@@ -181,7 +185,83 @@ async function mockAccount(page: Page) {
   })
 }
 test.beforeEach(async ({ page }) => {
+  const stats = { connections: 0, updates: 0, live: false }
+  feeds.set(page, stats)
+  await page.routeWebSocket("wss://stox-feed.example/test", (socket) => {
+    stats.connections++
+    socket.onMessage((bytes) => {
+      const request = JSON.parse(String(bytes))
+      if (request.type === "ping") {
+        socket.send(
+          JSON.stringify({
+            state: stats.live ? "Live" : "Snapshot",
+            priceState: stats.live ? "Live" : "Snapshot",
+            heartbeatAt: new Date().toISOString(),
+          })
+        )
+        return
+      }
+      if (request.type === "update") stats.updates++
+      const keys = [...new Set<string>([...(request.keys ?? []), listing.key])]
+      socket.send(
+        JSON.stringify({
+          state: stats.live ? "Live" : "Snapshot",
+          priceState: stats.live ? "Live" : "Snapshot",
+          quotes: stats.live
+            ? Object.fromEntries(
+                keys.map((key) => [
+                  key,
+                  { ...fixtureQuote(key), delivery: "live" },
+                ])
+              )
+            : undefined,
+          rankings: stats.live && request.universe ? [listing] : undefined,
+          total: 1,
+          covered: 1,
+          asOf: new Date().toISOString(),
+          sessions: {
+            NSE: { status: "NORMAL_OPEN", asOf: new Date().toISOString() },
+            BSE: { status: "NORMAL_OPEN", asOf: new Date().toISOString() },
+          },
+        })
+      )
+    })
+  })
   await mockMarket(page)
+})
+
+test("shared feed uses one socket through navigation and subscription changes", async ({
+  page,
+}) => {
+  await mockAccount(page)
+  const stats = feeds.get(page)!
+  stats.live = true
+  await page.goto("/auth")
+  await page.getByLabel("Email address").fill("evaluator@example.test")
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("fixture-password-123")
+  await page.getByRole("button", { name: "Sign in", exact: true }).click()
+  await expect(
+    page.getByRole("heading", { name: "Your portfolio" })
+  ).toBeVisible()
+  await expect.poll(() => stats.connections).toBe(1)
+  await page.getByRole("link", { name: "Explore", exact: true }).first().click()
+  await expect(page.getByText(/Live rankings/)).toBeVisible()
+  await page
+    .getByLabel("Stock group", { exact: true })
+    .selectOption("banknifty")
+  await expect(page).toHaveURL(/universe=banknifty/)
+  await page
+    .getByRole("link", { name: "CANARA BANK CANBK NSE", exact: true })
+    .click()
+  await expect(
+    page.getByRole("heading", { name: "CANARA BANK", exact: true })
+  ).toBeVisible()
+  await page.getByRole("button", { name: "1M", exact: true }).click()
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+  expect(stats.connections).toBe(1)
+  expect(stats.updates).toBeGreaterThan(1)
 })
 
 test("theme shortcut ignores keyless events and still toggles with D", async ({

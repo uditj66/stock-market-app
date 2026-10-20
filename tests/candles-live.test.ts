@@ -8,6 +8,9 @@ import { normalizeFeed, feedCandles } from "../lib/stox/feed-normalizer"
 import { constituentIsins } from "../lib/stox/membership-import"
 import { rankLive } from "../lib/stox/live"
 const at = "2026-10-20T04:00:00.000Z"
+const sessions = [
+  { start: "2026-10-20T03:45:00.000Z", end: "2026-10-20T10:00:00.000Z" },
+]
 describe("market candle integrity", () => {
   it("preserves OHLCV, zero volume, chronological ordering and deduplication", () => {
     const rows = normalizeCandles([
@@ -27,19 +30,19 @@ describe("market candle integrity", () => {
     })
   })
   it("anchors 60-minute bars at 09:15 IST and excludes closed-session timestamps", () => {
-    expect(candleBucket(at, 60)).toBe("2026-10-20T03:45:00.000Z")
-    expect(candleBucket("2026-10-20T10:00:00Z", 5)).toBeNull()
-    expect(candleBucket("2026-10-18T04:00:00Z", 5)).toBeNull()
+    expect(candleBucket(at, 60, sessions)).toBe("2026-10-20T03:45:00.000Z")
+    expect(candleBucket("2026-10-20T10:00:00Z", 5, sessions)).toBeNull()
+    expect(candleBucket("2026-10-18T04:00:00Z", 5, sessions)).toBeNull()
   })
   it("does not invent an opening price when live data begins mid-bucket", () => {
     const minute = normalizeCandles([
       ["2026-10-20T03:47:00Z", 101, 104, 100, 103, 10],
     ])
-    expect(mergeMinuteCandles([], minute, 5)).toEqual([])
+    expect(mergeMinuteCandles([], minute, 5, sessions)).toEqual([])
     const history = normalizeCandles([
       ["2026-10-20T03:45:00Z", 98, 102, 97, 101, 30],
     ])
-    expect(mergeMinuteCandles(history, minute, 5)[0]).toMatchObject({
+    expect(mergeMinuteCandles(history, minute, 5, sessions)[0]).toMatchObject({
       open: 98,
       high: 104,
       low: 97,

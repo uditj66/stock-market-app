@@ -7,6 +7,7 @@ export {
   coverage,
   fundamentals,
   marketSession,
+  tradingSessions,
   quotes,
   history,
 } from "./market-data"

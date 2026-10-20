@@ -9,6 +9,7 @@ import {
   quotes,
   history,
   marketSession,
+  tradingSessions,
 } from "@/lib/stox/market-server"
 import { AppError, failure } from "@/lib/stox/server"
 import { pageSchema, queryFilters } from "@/lib/stox/query"
@@ -78,6 +79,13 @@ export async function GET(request: Request) {
         )
       return Response.json({
         data: await history(key, range, format, interval),
+        ...(format === "candles" && range === "1D"
+          ? {
+              sessions: await tradingSessions(
+                key.startsWith("BSE") ? "BSE" : "NSE"
+              ),
+            }
+          : {}),
       })
     }
     if (type !== "quotes")

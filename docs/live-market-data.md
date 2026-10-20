@@ -1,5 +1,19 @@
 # Live market data deployment
 
+## Reliability update
+
+The browser now shares one authenticated socket across page components. The initial token handshake is unchanged; authenticated `type: "update"` messages replace keys/universe/sort without reconnecting. Deploy the compatible feed server before the browser code. `/health` reports `protocol: 2` when that server is ready.
+
+The service has one upstream reconnect timer, stops retrying missing/expired provider credentials, caches membership resolution for five minutes, recalculates rankings only when relevant values change, and sends unchanged-status heartbeats every 15 seconds instead of a full result every second. It distinguishes transport heartbeat, market-message time and quote observation time. Health counters report upstream connections, outgoing messages and ranking calculations without exposing credentials.
+
+Provider session timings determine intraday buckets and snapshot collection windows, including special sessions. Missing timings disable live aggregation rather than guessing market hours. Completed historical bars are protected from older live observations; interval volume requires contiguous, deduplicated minutes. Ordinary latest-bar changes use the chart library's incremental update API.
+
+The additive `market_reliability` migration introduces owner-scoped cache leases and a combined conservative API budget (50 requests/minute, of which at most 40 are background work). Old cache interfaces remain available during rollout. Account token refreshes preserve same-user state; stale/incomplete quotes do not create new current-valued portfolio snapshots.
+
+Verification evidence: shared-client tests combine provider, ranking and chart consumers into one socket and change subscriptions without reconnecting; ten unchanged heartbeat frames produce zero subscriber notifications. Desktop/mobile tests navigate between Explore and a stock chart on one socket. Chart tests require incremental updates for a changed last bar and a replacement for an earlier-bar correction. These are controlled test measurements, not production latency guarantees.
+
+Existing Supabase advisory: leaked-password protection is disabled. This update does not change account-wide password policy. See https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection . Backend-only market tables intentionally have RLS enabled without client policies.
+
 The chart and stock-group filters work without the live service. Snapshot rankings retain their publication time. Live mode defaults off; enabling it requires rebuilding the web app with the public flags below.
 
 ## Already applied

@@ -6,8 +6,17 @@ export function mergeQuotes(
   current: Record<string, Quote>,
   incoming: Record<string, Quote>
 ): Record<string, Quote> {
+  if (!Object.keys(incoming).length) return current
   const result = { ...current }
   for (const [key, next] of Object.entries(incoming)) {
+    if (
+      next.key !== key ||
+      !Number.isFinite(Date.parse(next.asOf)) ||
+      !Number.isFinite(Date.parse(next.receivedAt)) ||
+      (next.price !== null &&
+        (typeof next.price !== "number" || !Number.isFinite(next.price)))
+    )
+      continue
     const previous = current[key]
     if (!previous) {
       result[key] = next
@@ -23,9 +32,12 @@ export function mergeQuotes(
       )
         continue
     }
-    result[key] = next
+    if (JSON.stringify(previous) !== JSON.stringify(next)) result[key] = next
   }
-  return result
+  return Object.keys(result).length === Object.keys(current).length &&
+    Object.keys(result).every((key) => result[key] === current[key])
+    ? current
+    : result
 }
 
 export function quoteStatus(

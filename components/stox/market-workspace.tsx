@@ -76,13 +76,16 @@ import {
   type ScreenRow,
 } from "@/lib/stox/catalogue"
 import { analytics, money, percent } from "@/lib/stox/domain"
+import { isCurrentQuote } from "@/lib/stox/quote-freshness"
+import { MARKET } from "@/lib/stox/market-config"
 import { browserDatabase } from "@/lib/stox/supabase-browser"
 import { cn } from "@/lib/utils"
 import { useStox, useMarketKeys } from "./provider"
 import { CandleChart } from "./candle-chart"
-import type { Candle } from "@/lib/stox/candles"
+import type { Candle, TradingSession } from "@/lib/stox/candles"
 import { mergeMinuteCandles } from "@/lib/stox/candles"
 import { UNIVERSES, isUniverse } from "@/lib/stox/universes"
+import { useRemote } from "@/hooks/use-remote"
 import { useLiveFeed } from "@/hooks/use-live-feed"
 import { quoteStatus } from "@/lib/stox/quote-state"
 import { PriceChart } from "./charts"
@@ -93,53 +96,6 @@ const nav = [
   { href: "/watchlists", name: "Watchlist", icon: Bookmark },
   { href: "/portfolio", name: "Portfolio", icon: Wallet },
 ]
-function useRemote<T>(url: string | null, delay = 0, interval = 0) {
-  const [data, setData] = useState<T | null>(null),
-    [loading, setLoading] = useState(!!url),
-    [error, setError] = useState("")
-  const [retry, setRetry] = useState(0)
-  useEffect(() => {
-    if (!url) {
-      setLoading(false)
-      return
-    }
-    const abort = new AbortController()
-    setLoading(true)
-    setData(null)
-    setError("")
-    async function load() {
-      try {
-        const r = await fetch(url!, { signal: abort.signal })
-        const j = await r.json()
-        if (!r.ok)
-          throw new Error(
-            j.error?.message ?? "This data is currently unavailable."
-          )
-        if (!abort.signal.aborted) {
-          setData(j)
-          setError("")
-        }
-      } catch (e) {
-        if (!abort.signal.aborted)
-          setError(e instanceof Error ? e.message : "Update failed.")
-      } finally {
-        if (!abort.signal.aborted) setLoading(false)
-      }
-    }
-    const timer = setTimeout(() => void load(), delay)
-    const poll = interval
-      ? setInterval(() => {
-          if (document.visibilityState === "visible") void load()
-        }, interval)
-      : null
-    return () => {
-      clearTimeout(timer)
-      if (poll) clearInterval(poll)
-      abort.abort()
-    }
-  }, [url, delay, interval, retry])
-  return { data, loading, error, retry: () => setRetry((v) => v + 1) }
-}
 function useClock() {
   const [now, setNow] = useState(0)
   useEffect(() => {
@@ -432,6 +388,15 @@ export function Workspace({
         </div>
       </div>
       <main id="main" className="app-width min-h-[75vh] py-9 md:py-12">
+        {store.feedState === "Provider authentication required" && (
+          <Alert className="mb-6">
+            <AlertTitle>Market-data credentials need updating</AlertTitle>
+            <AlertDescription>
+              Update the Upstox token in the live-feed service and restart it.
+              Your account remains signed in; snapshot data is still available.
+            </AlertDescription>
+          </Alert>
+        )}
         {store.error && (
           <div className="mb-6">
             <ErrorBox
@@ -656,7 +621,7 @@ function ExplorePage({ openSearch }: { openSearch: () => void }) {
   const screen = useRemote<PageResult<ScreenRow>>(
     `/api/market?type=screen&companies=true&universe=${universe}&sort=${preset}${preset === "gainers" ? "&changeMin=0.01" : preset === "losers" ? "&changeMax=-0.01" : ""}`,
     0,
-    60000
+    MARKET.snapshotPollMs
   )
   useMarketKeys(screen.data?.data.map((i) => i.key) ?? INDEX_KEYS)
   return (
@@ -976,7 +941,7 @@ function ScreenerPage() {
   const remote = useRemote<PageResult<ScreenRow>>(
     `/api/market?type=screen&${token}`,
     150,
-    60000
+    MARKET.snapshotPollMs
   )
   const [advanced, setAdvanced] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>(() =>
@@ -1378,6 +1343,14 @@ function PortfolioPage() {
       <AccountGate>
         {account && a && (
           <>
+            {account.holdings.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                Valued using quotes observed {stamp(a.valuationAt)}
+                {!a.fresh
+                  ? " · Some quotes are stale; this is not a current valuation."
+                  : ""}
+              </p>
+            )}
             {!a.complete && (
               <Alert>
                 <AlertTitle>Valuation is incomplete</AlertTitle>
@@ -1651,10 +1624,10 @@ function StockPage({ instrument: i }: { instrument: Instrument }) {
     [line, setLine] = useState(false),
     [side, setSide] = useState<"buy" | "sell" | null>(null)
   const live = useLiveFeed([i.key])
-  const chart = useRemote<{ data: Candle[] }>(
+  const chart = useRemote<{ data: Candle[]; sessions?: TradingSession[] }>(
     `/api/market?type=history&key=${encodeURIComponent(i.key)}&range=${range}&format=candles&interval=${range === "1D" ? interval : "day"}&reconnect=${live.epoch}`,
     0,
-    range === "1D" ? 60000 : 0
+    range === "1D" ? MARKET.candlePollMs : 0
   )
   const research = useRemote<{
     data: Instrument
@@ -1746,7 +1719,8 @@ function StockPage({ instrument: i }: { instrument: Instrument }) {
                       ? mergeMinuteCandles(
                           chart.data?.data ?? [],
                           live.candles?.[i.key] ?? [],
-                          Number(interval)
+                          Number(interval),
+                          chart.data?.sessions ?? []
                         )
                       : (chart.data?.data ?? [])
                   }
@@ -1952,10 +1926,7 @@ function TradeDialog({
   const id = useRef<string | null>(null)
   const qty = Number(quantity),
     open = sessions[i.exchange]?.status === "NORMAL_OPEN",
-    fresh =
-      q?.verifiedTime &&
-      now - Date.parse(q.receivedAt) <= 15000 &&
-      now - Date.parse(q.asOf) <= 60000,
+    fresh = isCurrentQuote(q, now),
     canExecute = open && fresh
   async function submit(e: React.FormEvent) {
     e.preventDefault()
