@@ -14,6 +14,11 @@ import {
 import { AppError, failure } from "@/lib/stox/server"
 import { pageSchema, queryFilters } from "@/lib/stox/query"
 import { ZodError } from "zod"
+import {
+  CHART_RANGES,
+  marketDate,
+  type ChartRange,
+} from "@/lib/stox/chart-history"
 export async function GET(request: Request) {
   try {
     const p = new URL(request.url).searchParams,
@@ -70,19 +75,24 @@ export async function GET(request: Request) {
       const key = p.get("key") ?? "",
         range = p.get("range") ?? "1M"
       if (
-        !["1D", "1W", "1M", "1Y"].includes(range) ||
+        !CHART_RANGES.includes(range as ChartRange) ||
         !(await resolveInstrument(key))
       )
         throw new AppError(
           "INVALID_INPUT",
           "Choose a valid listing and chart range."
         )
+      const data = await history(key, range, format, interval)
+      const sessionDate =
+        range === "1D" && data.length ? marketDate(data.at(-1).time) : null
       return Response.json({
-        data: await history(key, range, format, interval),
+        data,
+        sessionDate,
         ...(format === "candles" && range === "1D"
           ? {
               sessions: await tradingSessions(
-                key.startsWith("BSE") ? "BSE" : "NSE"
+                key.startsWith("BSE") ? "BSE" : "NSE",
+                sessionDate ?? undefined
               ),
             }
           : {}),

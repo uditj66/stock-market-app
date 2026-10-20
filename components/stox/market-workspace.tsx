@@ -1,7 +1,7 @@
 "use client"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { Suspense, useEffect, useRef, useState } from "react"
+import { Suspense, useEffect, useRef, useState, useTransition } from "react"
 import { useTheme } from "next-themes"
 import {
   ArrowRight,
@@ -9,6 +9,7 @@ import {
   ArrowDownLeft,
   Bookmark,
   ChartNoAxesCombined,
+  CandlestickChart,
   Check,
   ChevronRight,
   Compass,
@@ -78,6 +79,11 @@ import {
 import { analytics, money, percent } from "@/lib/stox/domain"
 import { isCurrentQuote } from "@/lib/stox/quote-freshness"
 import { MARKET } from "@/lib/stox/market-config"
+import {
+  CHART_RANGES,
+  marketDate,
+  type ChartRange,
+} from "@/lib/stox/chart-history"
 import { browserDatabase } from "@/lib/stox/supabase-browser"
 import { cn } from "@/lib/utils"
 import { useStox, useMarketKeys } from "./provider"
@@ -199,11 +205,13 @@ function Pagination({
   total,
   pageSize,
   change,
+  disabled = false,
 }: {
   page: number
   total: number
   pageSize: number
   change: (p: number) => void
+  disabled?: boolean
 }) {
   return (
     <div className="mt-5 flex items-center justify-between gap-3 text-xs text-muted-foreground">
@@ -215,7 +223,7 @@ function Pagination({
         <Button
           variant="outline"
           size="sm"
-          disabled={page <= 1}
+          disabled={disabled || page <= 1}
           onClick={() => change(page - 1)}
         >
           Previous
@@ -223,7 +231,7 @@ function Pagination({
         <Button
           variant="outline"
           size="sm"
-          disabled={page * pageSize >= total}
+          disabled={disabled || page * pageSize >= total}
           onClick={() => change(page + 1)}
         >
           Next
@@ -938,6 +946,10 @@ function ScreenerPage() {
   const params = useSearchParams(),
     router = useRouter(),
     token = params.toString()
+  const [pending, startTransition] = useTransition()
+  function navigate(url: string) {
+    startTransition(() => router.replace(url, { scroll: false }))
+  }
   const remote = useRemote<PageResult<ScreenRow>>(
     `/api/market?type=screen&${token}`,
     150,
@@ -961,21 +973,19 @@ function ScreenerPage() {
     }
     const p = new URLSearchParams(token)
     p.set(key, value)
-    router.replace(`/screener?${p}`, { scroll: false })
+    navigate(`/screener?${p}`)
   }
   function apply() {
     const p = new URLSearchParams(
       Object.entries(draft).filter(([k, v]) => k !== "page" && v !== "")
     )
-    router.replace(`/screener?${p}`, { scroll: false })
+    navigate(`/screener?${p}`)
   }
   function preset(values: Record<string, string>) {
-    router.replace(`/screener?${new URLSearchParams(values)}`, {
-      scroll: false,
-    })
+    navigate(`/screener?${new URLSearchParams(values)}`)
   }
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-7" aria-busy={pending}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <Heading
           eyebrow="Find the businesses behind the numbers"
@@ -983,6 +993,7 @@ function ScreenerPage() {
           description="Explore NSE and BSE with price, activity and financial-ratio filters. Results use a published snapshot, not a continuous market feed."
         />
         <Button
+          disabled={pending}
           variant="outline"
           onClick={() => {
             void navigator.clipboard.writeText(window.location.href).then(
@@ -999,24 +1010,28 @@ function ScreenerPage() {
       </div>
       <div className="flex flex-wrap gap-2">
         <Button
+          disabled={pending}
           variant="outline"
           onClick={() => preset({ sort: "gainers", changeMin: "0.01" })}
         >
           Gainers
         </Button>
         <Button
+          disabled={pending}
           variant="outline"
           onClick={() => preset({ sort: "losers", changeMax: "-0.01" })}
         >
           Losers
         </Button>
         <Button
+          disabled={pending}
           variant="outline"
           onClick={() => preset({ sort: "volume", volumeMin: "1" })}
         >
           High volume
         </Button>
         <Button
+          disabled={pending}
           variant="outline"
           onClick={() =>
             preset({
@@ -1047,6 +1062,7 @@ function ScreenerPage() {
             <Field>
               <FieldLabel htmlFor="universe">Stock group</FieldLabel>
               <NativeSelect
+                disabled={pending}
                 id="universe"
                 value={draft.universe ?? "all"}
                 onChange={(e) => change("universe", e.target.value)}
@@ -1061,6 +1077,7 @@ function ScreenerPage() {
             <Field>
               <FieldLabel htmlFor="screen-query">Company or symbol</FieldLabel>
               <Input
+                disabled={pending}
                 id="screen-query"
                 value={draft.q ?? ""}
                 placeholder="Search the market…"
@@ -1070,6 +1087,7 @@ function ScreenerPage() {
             <Field>
               <FieldLabel htmlFor="screen-exchange">Exchange</FieldLabel>
               <NativeSelect
+                disabled={pending}
                 id="screen-exchange"
                 value={draft.exchange ?? ""}
                 onChange={(e) => change("exchange", e.target.value)}
@@ -1082,6 +1100,7 @@ function ScreenerPage() {
             <Field>
               <FieldLabel htmlFor="screen-kind">Listing type</FieldLabel>
               <NativeSelect
+                disabled={pending}
                 id="screen-kind"
                 value={draft.kind ?? ""}
                 onChange={(e) => change("kind", e.target.value)}
@@ -1094,6 +1113,7 @@ function ScreenerPage() {
             <Field>
               <FieldLabel htmlFor="screen-sort">Sort results</FieldLabel>
               <NativeSelect
+                disabled={pending}
                 id="screen-sort"
                 value={draft.sort ?? "name"}
                 onChange={(e) => change("sort", e.target.value)}
@@ -1115,16 +1135,23 @@ function ScreenerPage() {
             </Field>
           </FieldGroup>
           <div className="mt-4 flex flex-wrap gap-3">
-            <Button onClick={apply}>Apply filters</Button>
-            <Button variant="outline" onClick={() => setAdvanced((v) => !v)}>
+            <Button disabled={pending} onClick={apply}>
+              Apply filters
+            </Button>
+            <Button
+              disabled={pending}
+              variant="outline"
+              onClick={() => setAdvanced((v) => !v)}
+            >
               <SlidersHorizontal data-icon="inline-start" />
               {advanced ? "Hide" : "Show"} numeric & sector filters
             </Button>
             <Button
+              disabled={pending}
               variant="ghost"
               onClick={() => {
                 setDraft({})
-                router.replace("/screener", { scroll: false })
+                navigate("/screener")
               }}
             >
               Clear filters
@@ -1135,6 +1162,7 @@ function ScreenerPage() {
               <Field>
                 <FieldLabel htmlFor="sector">Sector</FieldLabel>
                 <Input
+                  disabled={pending}
                   id="sector"
                   list="sector-list"
                   placeholder="Exact sector name"
@@ -1151,6 +1179,7 @@ function ScreenerPage() {
                 <Field key={key}>
                   <FieldLabel htmlFor={key}>{label}</FieldLabel>
                   <Input
+                    disabled={pending}
                     id={key}
                     type="number"
                     step="any"
@@ -1175,6 +1204,7 @@ function ScreenerPage() {
               page={page}
               total={remote.data.total}
               pageSize={remote.data.pageSize}
+              disabled={pending}
               change={(p) => change("page", String(p))}
             />
           </>
@@ -1619,13 +1649,19 @@ function StockPage({ instrument: i }: { instrument: Instrument }) {
   const { quotes, watch, account, notify } = useStox(),
     q = quotes[i.key],
     now = useClock()
-  const [range, setRange] = useState("1D"),
+  const [range, setRange] = useState<ChartRange>("1D"),
     [interval, setIntervalValue] = useState("5"),
-    [line, setLine] = useState(false),
+    [line, setLine] = useState(true),
+    [showVolume, setShowVolume] = useState(false),
     [side, setSide] = useState<"buy" | "sell" | null>(null)
   const live = useLiveFeed([i.key])
-  const chart = useRemote<{ data: Candle[]; sessions?: TradingSession[] }>(
-    `/api/market?type=history&key=${encodeURIComponent(i.key)}&range=${range}&format=candles&interval=${range === "1D" ? interval : "day"}&reconnect=${live.epoch}`,
+  const resolution = range === "1D" ? (line ? "1" : interval) : "day"
+  const chart = useRemote<{
+    data: Candle[]
+    sessions?: TradingSession[]
+    sessionDate?: string | null
+  }>(
+    `/api/market?type=history&key=${encodeURIComponent(i.key)}&range=${range}&format=candles&interval=${resolution}&reconnect=${live.epoch}`,
     0,
     range === "1D" ? MARKET.candlePollMs : 0
   )
@@ -1638,6 +1674,26 @@ function StockPage({ instrument: i }: { instrument: Instrument }) {
     saved = account?.watchlist.includes(i.key),
     researchOnly =
       i.kind === "index" || i.lotSize !== 1 || i.status !== "active"
+  const candles =
+    range === "1D"
+      ? mergeMinuteCandles(
+          chart.data?.data ?? [],
+          live.candles?.[i.key] ?? [],
+          Number(resolution),
+          chart.data?.sessions ?? []
+        )
+      : (chart.data?.data ?? [])
+  const sessionDate =
+    range === "1D" && candles.length
+      ? marketDate(candles.at(-1)!.time)
+      : chart.data?.sessionDate
+  const today = marketDate(new Date())
+  const previousClose =
+    range === "1D" && sessionDate === today ? q?.close : null
+  const rangeStart = previousClose ?? candles[0]?.close
+  const rangeEnd = candles.at(-1)?.close
+  const rangeChange =
+    rangeStart != null && rangeEnd != null ? rangeEnd - rangeStart : null
   return (
     <div className="flex flex-col gap-7">
       <Link
@@ -1680,11 +1736,11 @@ function StockPage({ instrument: i }: { instrument: Instrument }) {
       )}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-6">
-          <Card>
+          <Card className="stock-chart-panel">
             <CardHeader>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-3xl font-semibold tabular-nums">
+                  <p className="text-4xl font-semibold tracking-tight tabular-nums">
                     {money(q?.price)}
                   </p>
                   <div className="mt-2 flex items-center gap-2">
@@ -1693,6 +1749,21 @@ function StockPage({ instrument: i }: { instrument: Instrument }) {
                       {money(q?.change)} today
                     </span>
                   </div>
+                  {rangeChange != null &&
+                    rangeStart != null &&
+                    rangeStart !== 0 && (
+                      <p
+                        className={cn(
+                          "mt-2 text-xs tabular-nums",
+                          rangeChange >= 0 ? "chart-gain" : "chart-loss"
+                        )}
+                      >
+                        {rangeChange >= 0 ? "+" : ""}
+                        {money(rangeChange)} (
+                        {((rangeChange / rangeStart) * 100).toFixed(2)}%) ·{" "}
+                        {range === "1D" ? "Session" : range}
+                      </p>
+                    )}
                 </div>
                 <Badge variant="outline">
                   {live.state === "Live"
@@ -1705,67 +1776,113 @@ function StockPage({ instrument: i }: { instrument: Instrument }) {
                 </Badge>
               </div>
               <CardDescription>
-                Observed {stamp(q?.asOf)} · received {stamp(q?.receivedAt)}
+                <span title={`Received ${stamp(q?.receivedAt)}`}>
+                  Updated {stamp(q?.asOf)}
+                </span>
+                {sessionDate && sessionDate !== today && (
+                  <span className="mt-1 block">
+                    Showing last available session ·{" "}
+                    {new Date(
+                      `${sessionDate}T12:00:00+05:30`
+                    ).toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </span>
+                )}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <ErrorBox message={chart.error} retry={chart.retry} />
               {chart.loading ? (
-                <Skeleton className="h-[280px] w-full" />
-              ) : (
+                <Skeleton className="h-[360px] w-full sm:h-[500px]" />
+              ) : candles.length ? (
                 <CandleChart
-                  candles={
-                    range === "1D"
-                      ? mergeMinuteCandles(
-                          chart.data?.data ?? [],
-                          live.candles?.[i.key] ?? [],
-                          Number(interval),
-                          chart.data?.sessions ?? []
-                        )
-                      : (chart.data?.data ?? [])
-                  }
+                  key={`${i.key}:${range}:${resolution}:${line}:${showVolume}`}
+                  candles={candles}
                   line={line}
-                  index={i.kind === "index"}
+                  volume={showVolume && i.kind !== "index"}
+                  previousClose={previousClose}
+                  intraday={range === "1D"}
                 />
-              )}
+              ) : !chart.error ? (
+                <Empty className="min-h-[300px] sm:min-h-[440px]">
+                  <EmptyHeader>
+                    <EmptyTitle>Price history unavailable</EmptyTitle>
+                    <EmptyDescription>
+                      No trading data was returned for this listing and range.
+                      Try another range or retry.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                  <Button variant="outline" onClick={chart.retry}>
+                    Retry chart
+                  </Button>
+                </Empty>
+              ) : null}
             </CardContent>
-            <CardFooter className="flex flex-wrap gap-3">
-              <ToggleGroup
-                value={[line ? "line" : "candles"]}
-                onValueChange={(v) => {
-                  if (v[0]) setLine(v[0] === "line")
-                }}
-                aria-label="Chart type"
-              >
-                <ToggleGroupItem value="candles">Candles</ToggleGroupItem>
-                <ToggleGroupItem value="line">Line</ToggleGroupItem>
-              </ToggleGroup>
-              {range === "1D" && (
-                <NativeSelect
-                  aria-label="Candle interval"
-                  value={interval}
-                  onChange={(e) => setIntervalValue(e.target.value)}
+            <CardFooter className="flex flex-wrap items-center justify-between gap-4">
+              <div className="w-full overflow-x-auto pb-1">
+                <ToggleGroup
+                  className="chart-ranges"
+                  value={[range]}
+                  onValueChange={(v) => {
+                    if (v[0]) setRange(v[0] as ChartRange)
+                  }}
+                  aria-label="Chart time range"
+                  variant="outline"
+                  spacing={2}
                 >
-                  {["1", "5", "15", "60"].map((v) => (
-                    <NativeSelectOption key={v} value={v}>
-                      {v} min
-                    </NativeSelectOption>
+                  {CHART_RANGES.map((r) => (
+                    <ToggleGroupItem key={r} value={r} className="rounded-full">
+                      {r}
+                    </ToggleGroupItem>
                   ))}
-                </NativeSelect>
-              )}
-              <ToggleGroup
-                value={[range]}
-                onValueChange={(v) => {
-                  if (v[0]) setRange(String(v[0]))
-                }}
-                aria-label="Chart time range"
-              >
-                {["1D", "1W", "1M", "1Y"].map((r) => (
-                  <ToggleGroupItem key={r} value={r}>
-                    {r}
+                </ToggleGroup>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <ToggleGroup
+                  value={[line ? "line" : "candles"]}
+                  onValueChange={(v) => {
+                    if (v[0]) setLine(v[0] === "line")
+                  }}
+                  aria-label="Chart type"
+                >
+                  <ToggleGroupItem value="line">
+                    <ChartNoAxesCombined />
+                    Line
                   </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
+                  <ToggleGroupItem value="candles">
+                    <CandlestickChart />
+                    Candles
+                  </ToggleGroupItem>
+                </ToggleGroup>
+                {range === "1D" && !line && (
+                  <NativeSelect
+                    aria-label="Candle interval"
+                    value={interval}
+                    onChange={(e) => setIntervalValue(e.target.value)}
+                  >
+                    {["1", "5", "15", "60"].map((v) => (
+                      <NativeSelectOption key={v} value={v}>
+                        {v} min
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                )}
+              </div>
+              {i.kind !== "index" && (
+                <Field orientation="horizontal" className="w-auto">
+                  <input
+                    id="chart-volume"
+                    type="checkbox"
+                    checked={showVolume}
+                    onChange={(e) => setShowVolume(e.target.checked)}
+                    className="size-4 accent-primary"
+                  />
+                  <FieldLabel htmlFor="chart-volume">Volume</FieldLabel>
+                </Field>
+              )}
             </CardFooter>
           </Card>
           <Card>

@@ -28,6 +28,11 @@
   ::selection { background: var(--accent); }
 }
 @layer components {
+  .stock-chart-panel { --chart-up: #00b386; --chart-down: #ff5937; background: var(--background); border-color: transparent; box-shadow: none; }
+  .chart-gain { color: var(--chart-up, var(--positive)); }
+  .chart-loss { color: var(--chart-down, var(--negative)); }
+  .chart-ranges [data-slot=toggle-group-item] { min-width: 42px; height: 36px; border-radius: 999px; }
+  .chart-ranges [aria-pressed=true] { border-color: var(--foreground); }
   .app-width { width: min(1280px, calc(100% - 64px)); margin-inline: auto; }
   .page-heading { font-size: clamp(1.7rem, 3vw, 2.2rem); font-weight: 600; letter-spacing: -.045em; line-height: 1.2; }
   .section-heading { font-size: 1.12rem; font-weight: 600; letter-spacing: -.025em; }

@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto"
 import { database, provider, AppError } from "./data-provider"
-import { normalizeQuotes, normalizeHistory, type Quote } from "./domain"
-import { normalizeCandles, type TradingSession } from "./candles"
+import { normalizeQuotes, type Quote } from "./domain"
+import { type TradingSession } from "./candles"
+import { fetchChartHistory, marketDate, type ChartRange } from "./chart-history"
 import { MARKET } from "./market-config"
 import type {
   Instrument,
@@ -308,16 +309,9 @@ export async function history(
   format = "line",
   interval = "5"
 ) {
-  const end = new Date(),
-    date = (d: Date) =>
-      d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })
-  const encoded = encodeURIComponent(key)
-  const path =
-    range === "1D"
-      ? `/v3/historical-candle/intraday/${encoded}/minutes/${interval}`
-      : `/v3/historical-candle/${encoded}/days/1/${date(end)}/${date(new Date(end.getTime() - (MARKET.ranges[range as keyof typeof MARKET.ranges] ?? 31) * 86400000))}`
+  const end = new Date()
   const db = database(),
-    cacheKey = `history:v3:${key}:${range}:${format}:${interval}`,
+    cacheKey = `history:v4:${key}:${marketDate(end)}:${range}:${format}:${interval}`,
     owner = randomUUID()
   const { data, error } = await db.rpc("claim_market_cache_owned", {
     p_owner: owner,
@@ -332,14 +326,20 @@ export async function history(
     throw new AppError("RATE_LIMIT", "Chart is updating. Please retry.", 429)
   }
   try {
-    const rows = (await provider(path)).data?.candles ?? []
+    const rows = await fetchChartHistory(
+      provider,
+      key,
+      range as ChartRange,
+      interval,
+      end
+    )
     const points =
       format === "candles"
-        ? normalizeCandles(rows).map((c) => ({
+        ? rows.map((c) => ({
             ...c,
             observedAt: new Date().toISOString(),
           }))
-        : normalizeHistory(rows)
+        : rows.map((c) => ({ time: c.time, value: c.close }))
     const { error, data: saved } = await db.rpc("finish_market_cache_owned", {
       p_owner: owner,
       p_key: cacheKey,
