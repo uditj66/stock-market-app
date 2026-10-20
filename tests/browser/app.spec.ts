@@ -7,6 +7,7 @@ import {
   fixtureCoverage,
   company,
   emptyAccount,
+  indices,
 } from "../fixtures"
 import type { Account } from "../../lib/stox/domain"
 import type { Page } from "@playwright/test"
@@ -349,6 +350,11 @@ test("stock groups persist in URLs and chart controls work", async ({
   )
   await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
   await expect(
+    page.getByRole("img", { name: /Line price chart, 2 candles/ })
+  ).toBeVisible()
+  await expect(page.getByLabel("Candle interval")).toHaveCount(0)
+  await page.getByRole("button", { name: "Candles", exact: true }).click()
+  await expect(
     page.getByRole("img", { name: /Candlestick price chart, 2 candles/ })
   ).toBeVisible()
   await expect(page.getByLabel("Candle interval")).toHaveValue("5")
@@ -359,6 +365,104 @@ test("stock groups persist in URLs and chart controls work", async ({
   ).toBeVisible()
   await page.getByRole("button", { name: "1M", exact: true }).click()
   await expect(page.getByLabel("Candle interval")).toHaveCount(0)
+})
+
+test("chart ranges, hover, volume and unavailable states", async ({
+  page,
+}, info) => {
+  const errors: string[] = []
+  page.on("pageerror", (e) => errors.push(e.message))
+  await page.addInitScript(() => localStorage.setItem("theme", "dark"))
+  await page.route("**/api/market*", async (route) => {
+    const p = new URL(route.request().url()).searchParams
+    if (p.get("type") !== "history") return route.fallback()
+    const step = Number(p.get("interval")) || 5
+    const data = Array.from({ length: Math.floor(375 / step) }, (_, n) => {
+      const open = 105 - n * 0.08 + Math.sin(n * 1.7) * 0.6
+      const close = open + Math.sin(n * 2.3) * 0.4
+      return {
+        time: new Date(
+          Date.parse("2026-10-19T03:45:00Z") + n * step * 60000
+        ).toISOString(),
+        open,
+        close,
+        high: Math.max(open, close) + 0.3,
+        low: Math.min(open, close) - 0.3,
+        volume: n % 5 === 0 ? 0 : 1000 + n * 40,
+      }
+    })
+    return route.fulfill({ json: { data, sessionDate: "2026-10-19" } })
+  })
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  const plot = page.getByRole("img", { name: /Line price chart/ })
+  await expect(plot).toBeVisible()
+  await expect(page.getByText(/Showing last available session/)).toBeVisible()
+  const box = await plot.boundingBox()
+  expect(box?.height).toBe(info.project.name === "mobile" ? 300 : 440)
+  await page.screenshot({
+    path: `test-results/chart-line-${info.project.name}.png`,
+    fullPage: true,
+  })
+  await page.getByRole("button", { name: "Candles", exact: true }).click()
+  await page.getByLabel("Volume", { exact: true }).check()
+  await expect(page.getByLabel("Chart values")).toContainText("Vol")
+  await page.getByRole("button", { name: "Toggle theme", exact: true }).click()
+  await expect(page.locator("html")).toHaveClass(/light/)
+  const candles = page.getByRole("img", { name: /Candlestick price chart/ })
+  await candles.scrollIntoViewIfNeeded()
+  const bounds = await candles.boundingBox()
+  await page.mouse.move(
+    bounds!.x + bounds!.width * 0.25,
+    bounds!.y + bounds!.height * 0.5
+  )
+  await expect(page.getByLabel("Chart values")).toContainText("O")
+  await page.screenshot({
+    path: `test-results/chart-candles-${info.project.name}.png`,
+    fullPage: true,
+  })
+  for (const range of ["1W", "1M", "3M", "6M", "1Y", "3Y", "5Y", "All"]) {
+    const response = page.waitForResponse(
+      (r) =>
+        r.url().includes("type=history") &&
+        new URL(r.url()).searchParams.get("range") === range
+    )
+    await page.getByRole("button", { name: range, exact: true }).click()
+    await response
+    await expect(candles).toBeVisible()
+    await expect(page.getByLabel("Candle interval")).toHaveCount(0)
+  }
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1
+    )
+  ).toBe(true)
+  await page.goto(`/stocks/${encodeURIComponent(indices[0].key)}`)
+  await expect(
+    page.getByRole("img", { name: /Line price chart/ })
+  ).toBeVisible()
+  await expect(page.getByLabel("Volume", { exact: true })).toHaveCount(0)
+  await page.route("**/api/market*", async (route) => {
+    if (new URL(route.request().url()).searchParams.get("type") !== "history")
+      return route.fallback()
+    return route.fulfill({ json: { data: [] } })
+  })
+  await page.reload()
+  await expect(
+    page.getByText("Price history unavailable", { exact: true })
+  ).toBeVisible()
+  await expect(page.getByRole("img", { name: /price chart/ })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Retry chart" })).toBeVisible()
+  await page.route("**/api/market*", async (route) => {
+    if (new URL(route.request().url()).searchParams.get("type") !== "history")
+      return route.fallback()
+    return route.fulfill({
+      status: 503,
+      json: { error: { message: "History temporarily unavailable" } },
+    })
+  })
+  await page.getByRole("button", { name: "Retry chart" }).click()
+  await expect(page.getByText("History temporarily unavailable")).toBeVisible()
+  expect(errors).toEqual([])
 })
 
 test("quote refreshes keep status visible and price column steady", async ({
@@ -416,7 +520,29 @@ test("shareable screener filters, pagination, and empty results", async ({
   await expect(page.getByLabel("Exchange", { exact: true })).toHaveValue("NSE")
   await page.getByRole("button", { name: "Next", exact: true }).click()
   await expect(page).toHaveURL(/page=2/)
-  await page.getByRole("button", { name: "Clear filters" }).click()
+  // Hold the clear navigation open to exercise edits racing its URL update.
+  let finishClear!: () => void
+  const clearNavigation = new Promise<void>((resolve) => {
+    finishClear = resolve
+  })
+  await page.route("**/screener?*", async (route) => {
+    const request = route.request()
+    const params = new URL(request.url()).searchParams
+    if (request.headers().rsc === "1" && !params.has("exchange")) {
+      await clearNavigation
+    }
+    await route.continue()
+  })
+  try {
+    await page.getByRole("button", { name: "Clear filters" }).click()
+    await expect(page.getByLabel("Listing type")).toBeDisabled()
+    await expect(
+      page.getByRole("button", { name: "Apply filters" })
+    ).toBeDisabled()
+  } finally {
+    finishClear()
+  }
+  await expect(page).toHaveURL(/\/screener$/)
   await page.getByLabel("Listing type").selectOption("etf")
   await page.getByRole("button", { name: "Apply filters" }).click()
   await expect(page).toHaveURL(/kind=etf/)

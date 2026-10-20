@@ -17,7 +17,16 @@ export const MARKET = Object.freeze({
   futureQuoteMaxMs: 10000,
   membershipTtlMs: 300000,
   maxMinuteBars: 400,
-  ranges: { "1D": 1, "1W": 7, "1M": 31, "1Y": 366 },
+  ranges: {
+    "1D": 1,
+    "1W": 7,
+    "1M": 31,
+    "3M": 93,
+    "6M": 186,
+    "1Y": 366,
+    "3Y": 1096,
+    "5Y": 1827,
+  },
 })
 export function fullFeedLimit(value: string | undefined): number {
   if (value === undefined || value === "") return MARKET.fullFeedLimit
