@@ -50,6 +50,13 @@ export type Coverage = {
   sectors: string[]
 }
 export type PageResult<T> = {
+  ranking?: {
+    mode: "snapshot"
+    asOf: string | null
+    universe: string
+    membershipAt: string | null
+    source: string | null
+  }
   data: T[]
   total: number
   page: number

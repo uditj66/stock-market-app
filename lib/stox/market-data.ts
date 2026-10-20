@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { database, provider, AppError } from "./data-provider"
 import { normalizeQuotes, normalizeHistory, type Quote } from "./domain"
+import { normalizeCandles } from "./candles"
 import type {
   Instrument,
   Fundamentals,
@@ -143,7 +144,33 @@ export async function screenMarket(
       a.key.localeCompare(b.key)
     )
   })
-  return data
+  let membershipAt: string | null = null,
+    source: string | null = null
+  if (filters.universe && filters.universe !== "all") {
+    const membership = await database()
+      .from("market_universe_sources")
+      .select("effective_date,source_url")
+      .eq("universe", filters.universe)
+      .maybeSingle()
+    if (membership.error)
+      throw new AppError(
+        "MEMBERSHIP_ERROR",
+        "Stock-group membership is temporarily unavailable.",
+        503
+      )
+    membershipAt = membership.data?.effective_date ?? null
+    source = membership.data?.source_url ?? null
+  }
+  return {
+    ...data,
+    ranking: {
+      mode: "snapshot",
+      asOf: data.coverage.snapshotAt,
+      universe: String(filters.universe ?? "all"),
+      membershipAt,
+      source,
+    },
+  }
 }
 export async function coverage(): Promise<Coverage> {
   const { data, error } = await database().rpc("market_coverage")
@@ -265,17 +292,22 @@ export async function quotes(keys: string[]): Promise<Record<string, Quote>> {
   }
   return result
 }
-export async function history(key: string, range: string) {
+export async function history(
+  key: string,
+  range: string,
+  format = "line",
+  interval = "5"
+) {
   const end = new Date(),
     date = (d: Date) =>
       d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })
   const encoded = encodeURIComponent(key)
   const path =
     range === "1D"
-      ? `/v3/historical-candle/intraday/${encoded}/minutes/5`
+      ? `/v3/historical-candle/intraday/${encoded}/minutes/${interval}`
       : `/v3/historical-candle/${encoded}/days/1/${date(end)}/${date(new Date(end.getTime() - ({ "1W": 7, "1M": 31, "1Y": 366 }[range] ?? 31) * 86400000))}`
   const db = database(),
-    cacheKey = `history:${key}:${range}`
+    cacheKey = `history:v2:${key}:${range}:${format}:${interval}`
   const { data, error } = await db.rpc("claim_market_cache", {
     p_key: cacheKey,
     p_ttl_seconds: range === "1D" ? 60 : 3600,
@@ -287,7 +319,9 @@ export async function history(key: string, range: string) {
     throw new AppError("RATE_LIMIT", "Chart is updating. Please retry.", 429)
   }
   try {
-    const points = normalizeHistory((await provider(path)).data?.candles ?? [])
+    const rows = (await provider(path)).data?.candles ?? []
+    const points =
+      format === "candles" ? normalizeCandles(rows) : normalizeHistory(rows)
     const { error } = await db.rpc("finish_market_cache", {
       p_key: cacheKey,
       p_payload: points,

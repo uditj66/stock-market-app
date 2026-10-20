@@ -28,8 +28,24 @@ async function mockMarket(page: Page) {
       return route.fulfill({
         json: {
           data: [
-            { time: "2026-10-18T09:00:00Z", value: 98 },
-            { time: "2026-10-19T09:00:00Z", value: 100 },
+            {
+              time: "2026-10-20T03:45:00Z",
+              value: 98,
+              open: 97,
+              high: 100,
+              low: 96,
+              close: 98,
+              volume: 1000,
+            },
+            {
+              time: "2026-10-20T03:50:00Z",
+              value: 100,
+              open: 98,
+              high: 101,
+              low: 97,
+              close: 100,
+              volume: 1200,
+            },
           ],
         },
       })
@@ -227,6 +243,44 @@ test("full-universe search, exchange distinction and a stock outside the old cat
     fullPage: true,
   })
 })
+test("stock groups persist in URLs and chart controls work", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await expect(page.getByLabel("Stock group", { exact: true })).toHaveValue(
+    "nifty50"
+  )
+  await page.getByLabel("Stock group", { exact: true }).focus()
+  await page.keyboard.press("b")
+  await page.keyboard.press("Enter")
+  await page
+    .getByLabel("Stock group", { exact: true })
+    .selectOption("banknifty")
+  await expect(page).toHaveURL(/universe=banknifty/)
+  await page.reload()
+  await expect(page.getByLabel("Stock group", { exact: true })).toHaveValue(
+    "banknifty"
+  )
+  await expect(page.getByText(/Snapshot rankings — as of/)).toBeVisible()
+  await page.getByRole("link", { name: "View all matching listings" }).click()
+  await expect(page).toHaveURL(/universe=banknifty/)
+  await expect(page.getByLabel("Stock group", { exact: true })).toHaveValue(
+    "banknifty"
+  )
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  await expect(
+    page.getByRole("img", { name: /Candlestick price chart, 2 candles/ })
+  ).toBeVisible()
+  await expect(page.getByLabel("Candle interval")).toHaveValue("5")
+  await page.getByLabel("Candle interval").selectOption("15")
+  await page.getByRole("button", { name: "Line", exact: true }).click()
+  await expect(
+    page.getByRole("img", { name: /Line price chart, 2 candles/ })
+  ).toBeVisible()
+  await page.getByRole("button", { name: "1M", exact: true }).click()
+  await expect(page.getByLabel("Candle interval")).toHaveCount(0)
+})
+
 test("shareable screener filters, pagination, and empty results", async ({
   page,
 }, info) => {

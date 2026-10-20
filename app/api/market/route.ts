@@ -55,6 +55,17 @@ export async function GET(request: Request) {
     if (type === "lookup")
       return Response.json({ data: await instrumentsByKeys(keys) })
     if (type === "history") {
+      const format = p.get("format") ?? "line",
+        interval = p.get("interval") ?? "5"
+      if (
+        !["line", "candles"].includes(format) ||
+        !["1", "5", "15", "60", "day"].includes(interval) ||
+        (p.get("range") === "1D" && interval === "day")
+      )
+        throw new AppError(
+          "INVALID_INPUT",
+          "Choose a valid chart format and interval."
+        )
       const key = p.get("key") ?? "",
         range = p.get("range") ?? "1M"
       if (
@@ -65,7 +76,9 @@ export async function GET(request: Request) {
           "INVALID_INPUT",
           "Choose a valid listing and chart range."
         )
-      return Response.json({ data: await history(key, range) })
+      return Response.json({
+        data: await history(key, range, format, interval),
+      })
     }
     if (type !== "quotes")
       throw new AppError("INVALID_INPUT", "Unknown market request.")

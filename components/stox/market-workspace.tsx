@@ -75,10 +75,15 @@ import {
   type PageResult,
   type ScreenRow,
 } from "@/lib/stox/catalogue"
-import { analytics, money, percent, type Point } from "@/lib/stox/domain"
+import { analytics, money, percent } from "@/lib/stox/domain"
 import { browserDatabase } from "@/lib/stox/supabase-browser"
 import { cn } from "@/lib/utils"
 import { useStox, useMarketKeys } from "./provider"
+import { CandleChart } from "./candle-chart"
+import type { Candle } from "@/lib/stox/candles"
+import { mergeMinuteCandles } from "@/lib/stox/candles"
+import { UNIVERSES, isUniverse } from "@/lib/stox/universes"
+import { useLiveFeed } from "@/hooks/use-live-feed"
 import { PriceChart } from "./charts"
 
 const nav = [
@@ -633,9 +638,22 @@ function StockResolver({
 }
 function ExplorePage({ openSearch }: { openSearch: () => void }) {
   const { quotes, instruments, loading } = useStox(),
-    [preset, setPreset] = useState("volume")
+    params = useSearchParams(),
+    router = useRouter(),
+    preset = ["gainers", "losers", "volume"].includes(params.get("sort") ?? "")
+      ? params.get("sort")!
+      : "gainers",
+    universe = isUniverse(params.get("universe") ?? "")
+      ? params.get("universe")!
+      : "nifty50"
+  function select(key: string, value: string) {
+    const p = new URLSearchParams(params)
+    p.set(key, value)
+    router.replace(`/?${p}`, { scroll: false })
+  }
+  const live = useLiveFeed([], universe, preset)
   const screen = useRemote<PageResult<ScreenRow>>(
-    `/api/market?type=screen&sort=${preset}${preset === "gainers" ? "&changeMin=0.01" : preset === "losers" ? "&changeMax=-0.01" : ""}`,
+    `/api/market?type=screen&companies=true&universe=${universe}&sort=${preset}${preset === "gainers" ? "&changeMin=0.01" : preset === "losers" ? "&changeMax=-0.01" : ""}`,
     0,
     60000
   )
@@ -714,13 +732,15 @@ function ExplorePage({ openSearch }: { openSearch: () => void }) {
               <div>
                 <h2 className="section-heading">Across the market</h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Ranked from the latest published full-market snapshot
+                  {live.state === "Live"
+                    ? `Live rankings · ${live.covered}/${live.total} covered · ${stamp(live.asOf)}`
+                    : `Snapshot rankings — as of ${stamp(screen.data?.coverage.snapshotAt)} · ${live.state}`}
                 </p>
               </div>
               <ToggleGroup
                 value={[preset]}
                 onValueChange={(v) => {
-                  if (v[0]) setPreset(String(v[0]))
+                  if (v[0]) select("sort", String(v[0]))
                 }}
                 aria-label="Discovery preset"
               >
@@ -729,13 +749,32 @@ function ExplorePage({ openSearch }: { openSearch: () => void }) {
                 <ToggleGroupItem value="losers">Losers</ToggleGroupItem>
               </ToggleGroup>
             </div>
+            <div className="mb-4">
+              <NativeSelect
+                aria-label="Stock group"
+                value={universe}
+                onChange={(e) => select("universe", e.target.value)}
+              >
+                {Object.entries(UNIVERSES).map(([id, label]) => (
+                  <NativeSelectOption key={id} value={id}>
+                    {label}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
             <ErrorBox message={screen.error} retry={screen.retry} />
             {screen.loading ? (
               <Loading />
             ) : (
               screen.data && (
                 <>
-                  <StockTable list={screen.data.data} />
+                  <StockTable
+                    list={
+                      live.state === "Live" && live.rankings
+                        ? live.rankings
+                        : screen.data.data
+                    }
+                  />
                   <div className="mt-4">
                     <CoverageNote coverage={screen.data.coverage} />
                   </div>
@@ -743,7 +782,10 @@ function ExplorePage({ openSearch }: { openSearch: () => void }) {
               )
             )}
             <div className="mt-5">
-              <LinkButton href={`/screener?sort=${preset}`} outline>
+              <LinkButton
+                href={`/screener?sort=${preset}&universe=${universe}&companies=true`}
+                outline
+              >
                 View all matching listings
                 <ArrowRight data-icon="inline-end" />
               </LinkButton>
@@ -799,6 +841,7 @@ function StockTable({
   ratios?: boolean
 }) {
   const { quotes, account, watch, notify } = useStox()
+  const now = useClock()
   return !list.length ? (
     <Blank
       title="No matching listings"
@@ -856,6 +899,13 @@ function StockTable({
               </TableCell>
               <TableCell className="text-right font-medium tabular-nums">
                 {money(ratios ? row.price : (q?.price ?? row.price))}
+                {!ratios &&
+                  q?.delivery === "live" &&
+                  now - Date.parse(q.receivedAt) < 15000 && (
+                    <span className="ml-2 text-[10px] text-muted-foreground">
+                      Live price
+                    </span>
+                  )}
               </TableCell>
               <TableCell className="text-right">
                 <Change
@@ -1028,6 +1078,20 @@ function ScreenerPage() {
         </CardHeader>
         <CardContent>
           <FieldGroup className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Field>
+              <FieldLabel htmlFor="universe">Stock group</FieldLabel>
+              <NativeSelect
+                id="universe"
+                value={draft.universe ?? "all"}
+                onChange={(e) => change("universe", e.target.value)}
+              >
+                {Object.entries(UNIVERSES).map(([id, label]) => (
+                  <NativeSelectOption key={id} value={id}>
+                    {label}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Field>
             <Field>
               <FieldLabel htmlFor="screen-query">Company or symbol</FieldLabel>
               <Input
@@ -1581,10 +1645,15 @@ function StockPage({ instrument: i }: { instrument: Instrument }) {
   const { quotes, watch, account, notify } = useStox(),
     q = quotes[i.key],
     now = useClock()
-  const [range, setRange] = useState("1M"),
+  const [range, setRange] = useState("1D"),
+    [interval, setIntervalValue] = useState("5"),
+    [line, setLine] = useState(false),
     [side, setSide] = useState<"buy" | "sell" | null>(null)
-  const chart = useRemote<{ data: Point[] }>(
-    `/api/market?type=history&key=${encodeURIComponent(i.key)}&range=${range}`
+  const live = useLiveFeed([i.key])
+  const chart = useRemote<{ data: Candle[] }>(
+    `/api/market?type=history&key=${encodeURIComponent(i.key)}&range=${range}&format=candles&interval=${range === "1D" ? interval : "day"}&reconnect=${live.epoch}`,
+    0,
+    range === "1D" ? 60000 : 0
   )
   const research = useRemote<{
     data: Instrument
@@ -1652,9 +1721,13 @@ function StockPage({ instrument: i }: { instrument: Instrument }) {
                   </div>
                 </div>
                 <Badge variant="outline">
-                  {q && now - Date.parse(q.receivedAt) > 60000
-                    ? "Stale quote"
-                    : "Latest available quote"}
+                  {live.state === "Live"
+                    ? "Live"
+                    : live.state === "Market closed"
+                      ? "Market closed"
+                      : q && now - Date.parse(q.receivedAt) > 60000
+                        ? "Stale quote"
+                        : "Latest available quote"}
                 </Badge>
               </div>
               <CardDescription>
@@ -1666,13 +1739,45 @@ function StockPage({ instrument: i }: { instrument: Instrument }) {
               {chart.loading ? (
                 <Skeleton className="h-[280px] w-full" />
               ) : (
-                <PriceChart
-                  points={chart.data?.data ?? []}
-                  label={`${i.name} ${range} history`}
+                <CandleChart
+                  candles={
+                    range === "1D"
+                      ? mergeMinuteCandles(
+                          chart.data?.data ?? [],
+                          live.candles?.[i.key] ?? [],
+                          Number(interval)
+                        )
+                      : (chart.data?.data ?? [])
+                  }
+                  line={line}
+                  index={i.kind === "index"}
                 />
               )}
             </CardContent>
-            <CardFooter>
+            <CardFooter className="flex flex-wrap gap-3">
+              <ToggleGroup
+                value={[line ? "line" : "candles"]}
+                onValueChange={(v) => {
+                  if (v[0]) setLine(v[0] === "line")
+                }}
+                aria-label="Chart type"
+              >
+                <ToggleGroupItem value="candles">Candles</ToggleGroupItem>
+                <ToggleGroupItem value="line">Line</ToggleGroupItem>
+              </ToggleGroup>
+              {range === "1D" && (
+                <NativeSelect
+                  aria-label="Candle interval"
+                  value={interval}
+                  onChange={(e) => setIntervalValue(e.target.value)}
+                >
+                  {["1", "5", "15", "60"].map((v) => (
+                    <NativeSelectOption key={v} value={v}>
+                      {v} min
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              )}
               <ToggleGroup
                 value={[range]}
                 onValueChange={(v) => {

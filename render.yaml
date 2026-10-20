@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: stox-live-feed
+    runtime: docker
+    plan: free
+    dockerfilePath: ./services/live-feed/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: UPSTOX_ACCESS_TOKEN
+        sync: false
+      - key: UPSTOX_TOKEN_EXPIRY
+        sync: false
+      - key: LIVE_FEED_OWNER_ID
+        sync: false
+      - key: LIVE_FEED_ALLOWED_ORIGIN
+        sync: false
+      - key: LIVE_FEED_FULL_LIMIT
+        value: "2000"

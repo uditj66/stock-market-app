@@ -1,6 +1,7 @@
 import { parseTimestamp } from "./instrument-data"
 
 export type Quote = {
+  delivery?: "live"
   key: string
   price: number | null
   change: number | null

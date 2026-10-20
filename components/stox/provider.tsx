@@ -8,6 +8,7 @@ import {
   useState,
 } from "react"
 import type { User } from "@supabase/supabase-js"
+import { useLiveFeed } from "@/hooks/use-live-feed"
 import { browserDatabase } from "@/lib/stox/supabase-browser"
 import type { Account, Quote } from "@/lib/stox/domain"
 import { INDEX_KEYS, type Instrument } from "@/lib/stox/catalogue"
@@ -130,6 +131,14 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
   ]
     .sort()
     .join(",")
+  const live = useLiveFeed(keyToken.split(","))
+  const streaming = useRef(false)
+  useEffect(() => {
+    streaming.current = live.state === "Live"
+  }, [live.state])
+  useEffect(() => {
+    if (live.quotes) setQuotes((prev) => ({ ...prev, ...live.quotes }))
+  }, [live.quotes])
   const refresh = useCallback(async () => {
     abort.current?.abort()
     const controller = new AbortController()
@@ -154,7 +163,16 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
         latest = j.sessions ?? latest
       }
       if (controller.signal.aborted) return
-      setQuotes((prev) => ({ ...prev, ...fresh }))
+      setQuotes((prev) => {
+        const next = { ...prev }
+        for (const [key, quote] of Object.entries(fresh))
+          if (
+            !prev[key] ||
+            Date.parse(quote.asOf) >= Date.parse(prev[key].asOf)
+          )
+            next[key] = quote
+        return next
+      })
       mergeInstruments(metadata)
       setSessions(latest)
       setError(null)
@@ -176,7 +194,8 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
     let timer: ReturnType<typeof setTimeout>
     async function poll() {
       if (!active) return
-      if (document.visibilityState === "visible") await refresh()
+      if (document.visibilityState === "visible" && !streaming.current)
+        await refresh()
       if (active) timer = setTimeout(poll, delay.current)
     }
     function visible() {

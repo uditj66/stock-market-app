@@ -1,7 +1,10 @@
 import { z } from "zod"
+import { universeIds } from "./universes"
 export const pageSchema = z.coerce.number().int().min(1).max(100000)
 export const filterSchema = z
   .object({
+    universe: z.enum(universeIds).optional(),
+    companies: z.enum(["true"]).optional(),
     q: z.string().trim().max(100).optional(),
     exchange: z.enum(["", "NSE", "BSE"]).optional(),
     kind: z.enum(["", "equity", "etf"]).optional(),

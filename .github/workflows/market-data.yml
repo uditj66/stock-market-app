@@ -10,7 +10,7 @@ on:
         required: true
         default: all
         type: choice
-        options: [all, catalogue, snapshot, fundamentals]
+        options: [all, catalogue, snapshot, fundamentals, universes]
 permissions:
   contents: read
 env:
@@ -19,6 +19,19 @@ env:
   UPSTOX_ACCESS_TOKEN: ${{ secrets.UPSTOX_ACCESS_TOKEN }}
   UPSTOX_TOKEN_EXPIRY: ${{ secrets.UPSTOX_TOKEN_EXPIRY }}
 jobs:
+  universes:
+    if: github.event.schedule == '15 2 * * *' || github.event.inputs.job == 'all' || github.event.inputs.job == 'universes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    concurrency:
+      group: stox-universe-memberships
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run sync:universes
   catalogue:
     if: github.event.schedule == '15 2 * * *' || github.event.inputs.job == 'catalogue' || github.event.inputs.job == 'all'
     runs-on: ubuntu-latest
