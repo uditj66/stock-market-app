@@ -291,7 +291,7 @@ test("full-universe search, exchange distinction and a stock outside the old cat
 }, info) => {
   await page.goto("/")
   await expect(
-    page.getByRole("heading", { name: "Your next idea is out there." })
+    page.getByRole("heading", { name: "Explore the market" })
   ).toBeVisible()
   expect(
     await page.evaluate(
@@ -501,3 +501,56 @@ test("guest access protections and recovery UI", async ({ page, request }) => {
     ).status()
   ).toBe(400)
 })
+
+for (const mode of ["dark", "light"] as const) {
+  test(`neutral theme visual review: ${mode}`, async ({ page }, info) => {
+    await mockAccount(page)
+    await page.goto("/auth")
+    await page.getByLabel("Email address").fill("evaluator@example.test")
+    await page
+      .getByLabel("Password", { exact: true })
+      .fill("fixture-password-123")
+    await page.getByRole("button", { name: "Sign in", exact: true }).click()
+    await expect(
+      page.getByRole("heading", { name: "Your portfolio" })
+    ).toBeVisible()
+    if (
+      await page
+        .locator("html")
+        .evaluate((el, selected) => !el.classList.contains(selected), mode)
+    ) {
+      await page
+        .getByRole("button", { name: "Toggle theme", exact: true })
+        .click()
+    }
+    await expect(page.locator("html")).toHaveClass(new RegExp(mode))
+    await page.reload()
+    await expect(page.locator("html")).toHaveClass(new RegExp(mode))
+    for (const [name, url] of [
+      ["explore", "/"],
+      ["screener", "/screener"],
+      ["portfolio", "/portfolio"],
+      ["stock", `/stocks/${encodeURIComponent(listing.key)}`],
+    ]) {
+      await page.goto(url)
+      await expect(page.locator("main h1")).toBeVisible()
+      await expect(page.getByRole("progressbar")).toHaveCount(0)
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1
+        )
+      ).toBe(true)
+      await page.screenshot({
+        path: info.outputPath(`${mode}-${name}.png`),
+        fullPage: true,
+      })
+    }
+    await expect(page.locator("canvas").first()).toBeVisible()
+    await page.getByRole("button", { name: "Paper buy", exact: true }).click()
+    await expect(page.getByRole("dialog")).toBeVisible()
+    await page.screenshot({
+      path: info.outputPath(`${mode}-trade.png`),
+      fullPage: true,
+    })
+  })
+}

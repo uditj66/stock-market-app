@@ -38,13 +38,23 @@ export function CandleChart({
       const [r, g, b] = context.getImageData(0, 0, 1, 1).data
       return `rgb(${r},${g},${b})`
     }
+    const grid = rgb(style.getPropertyValue("--chart-grid").trim())
+    const border = rgb(style.getPropertyValue("--border").trim())
+    const crosshair = rgb(style.getPropertyValue("--chart-crosshair").trim())
+    const positiveLabel = rgb(style.getPropertyValue("--buy").trim())
     const chart = createChart(host.current, {
       autoSize: true,
-      height: 340,
+      height: 400,
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
-        textColor: rgb(style.color),
+        textColor: rgb(style.getPropertyValue("--muted-foreground").trim()),
         attributionLogo: true,
+      },
+      grid: { vertLines: { visible: false }, horzLines: { color: grid } },
+      rightPriceScale: { borderColor: border },
+      crosshair: {
+        vertLine: { color: crosshair, labelBackgroundColor: positiveLabel },
+        horzLine: { color: crosshair, labelBackgroundColor: positiveLabel },
       },
       localization: {
         locale: "en-IN",
@@ -54,6 +64,7 @@ export function CandleChart({
           }),
       },
       timeScale: {
+        borderColor: border,
         timeVisible: true,
         tickMarkFormatter: (t: number) =>
           new Date(t * 1000).toLocaleString("en-IN", {
@@ -66,7 +77,7 @@ export function CandleChart({
       },
     })
     const positive = rgb(
-      style.getPropertyValue("--primary").trim() || "#00a884"
+      style.getPropertyValue("--positive").trim() || "#00a884"
     )
     const negative = rgb(
       style.getPropertyValue("--negative").trim() || "#e5484d"
@@ -172,7 +183,7 @@ export function CandleChart({
         ref={host}
         role="img"
         aria-label={`${line ? "Line" : "Candlestick"} price chart, ${candles.length} candles. Zoom and drag to explore.`}
-        className="h-[340px] w-full"
+        className="h-[400px] w-full"
       />
       <p className="text-xs text-muted-foreground">
         Charts by{" "}

@@ -288,7 +288,7 @@ export function Workspace({
         Skip to content
       </a>
       <header className="border-b bg-background">
-        <div className="app-width flex h-[86px] items-center justify-between gap-5">
+        <div className="app-width flex h-[76px] items-center justify-between gap-5">
           <Link
             href="/"
             aria-label="Stox home"
@@ -303,7 +303,7 @@ export function Workspace({
           </Link>
           <nav
             aria-label="Main navigation"
-            className="hidden h-full items-center gap-7 md:flex"
+            className="hidden h-full items-center gap-5 md:flex"
           >
             {nav.map(({ href, name, icon: Icon }) => (
               <Link
@@ -354,7 +354,7 @@ export function Workspace({
         </div>
         <nav
           aria-label="Mobile navigation"
-          className="app-width flex justify-between gap-3 md:hidden"
+          className="app-width flex justify-between gap-4 overflow-x-auto md:hidden"
         >
           {nav.map(({ href, name, icon: Icon }) => (
             <Link
@@ -387,7 +387,7 @@ export function Workspace({
           </span>
         </div>
       </div>
-      <main id="main" className="app-width min-h-[75vh] py-9 md:py-12">
+      <main id="main" className="app-width min-h-[75vh] py-7 md:py-9">
         {store.feedState === "Provider authentication required" && (
           <Alert className="mb-6">
             <AlertTitle>Market-data credentials need updating</AlertTitle>
@@ -628,9 +628,9 @@ function ExplorePage({ openSearch }: { openSearch: () => void }) {
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-end justify-between gap-5">
         <Heading
-          eyebrow="A little curiosity. A whole market to explore."
-          title="Your next idea is out there."
-          description="Research real businesses across NSE and BSE. Follow the numbers, ask better questions, and build your understanding."
+          eyebrow="NSE & BSE"
+          title="Explore the market"
+          description="Discover companies, follow prices, and build your paper portfolio."
         />
         <Button variant="outline" onClick={openSearch}>
           <Search data-icon="inline-start" />
@@ -670,28 +670,19 @@ function ExplorePage({ openSearch }: { openSearch: () => void }) {
           )
         })}
       </div>
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_290px]">
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex min-w-0 flex-col gap-7">
-          <section className="relative isolate overflow-hidden rounded-2xl bg-secondary p-7">
-            <div className="hero-grid absolute inset-y-0 right-0 -z-10 w-1/2" />
-            <Badge variant="outline" className="mb-4 bg-background">
-              A MARKET OF POSSIBILITIES
-            </Badge>
-            <h2 className="max-w-sm text-3xl leading-tight font-medium tracking-tight">
-              Look beyond the
-              <br />
-              familiar names.
-            </h2>
-            <p className="mt-3 max-w-md text-xs leading-relaxed text-muted-foreground">
-              Discover stocks and ETFs by price, trading activity, and company
-              ratios. Every result leads to a real exchange listing.
-            </p>
-            <div className="mt-5">
-              <LinkButton href="/screener">
-                Open the screener
-                <ArrowRight data-icon="inline-end" />
-              </LinkButton>
+          <section className="flex flex-wrap items-center justify-between gap-5 rounded-xl border bg-card p-5">
+            <div className="max-w-md">
+              <h2 className="section-heading">Find your next idea</h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                Explore stocks and ETFs by price, activity, and company ratios.
+              </p>
             </div>
+            <LinkButton href="/screener" outline>
+              Open the screener
+              <ArrowRight data-icon="inline-end" />
+            </LinkButton>
           </section>
           <section>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -758,7 +749,7 @@ function ExplorePage({ openSearch }: { openSearch: () => void }) {
             </div>
           </section>
         </div>
-        <aside className="flex flex-col gap-5">
+        <aside className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-6">
           <PortfolioPeek />
           {screen.data && (
             <Card>
@@ -1384,7 +1375,7 @@ function PortfolioPage() {
                 description="Completed sales minus weighted-average purchase cost."
               />
             </div>
-            <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+            <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
               <Card>
                 <CardHeader>
                   <CardTitle>Recorded portfolio value</CardTitle>
@@ -1839,7 +1830,7 @@ function StockPage({ instrument: i }: { instrument: Instrument }) {
             </CardFooter>
           </Card>
         </div>
-        <aside className="flex flex-col gap-5">
+        <aside className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-6">
           <Card>
             <CardHeader>
               <CardTitle>Put your research into practice</CardTitle>
@@ -1854,6 +1845,7 @@ function StockPage({ instrument: i }: { instrument: Instrument }) {
               </p>
               <div className="flex gap-2">
                 <Button
+                  variant="buy"
                   className="flex-1"
                   disabled={researchOnly}
                   onClick={() => setSide("buy")}
@@ -1861,7 +1853,7 @@ function StockPage({ instrument: i }: { instrument: Instrument }) {
                   Paper buy
                 </Button>
                 <Button
-                  variant="outline"
+                  variant="sell"
                   className="flex-1"
                   disabled={
                     i.kind === "index" ||
@@ -2017,6 +2009,7 @@ function TradeDialog({
               )}
               <Button
                 type="submit"
+                variant={side === "sell" ? "sell" : "buy"}
                 disabled={
                   pending ||
                   !canExecute ||

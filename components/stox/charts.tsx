@@ -26,7 +26,7 @@ export function PriceChart({
   label?: string
 }) {
   const id = useId().replace(/:/g, "")
-  const color = negative ? "var(--negative)" : "var(--primary)"
+  const color = negative ? "var(--negative)" : "var(--positive)"
   if (points.length < 2)
     return compact ? null : (
       <Empty>
