@@ -20,7 +20,10 @@ type Full = {
     }[]
   }
 }
-export function feedCandles(feed: RawFeed) {
+export function feedCandles(
+  feed: RawFeed,
+  observedAt = new Date().toISOString()
+) {
   const full = feed.fullFeed?.marketFF ?? feed.fullFeed?.indexFF
   return normalizeCandles(
     (full?.marketOHLC?.ohlc ?? [])
@@ -33,7 +36,7 @@ export function feedCandles(feed: RawFeed) {
         c.close,
         c.vol == null ? null : Number(c.vol),
       ])
-  )
+  ).map((c) => ({ ...c, observedAt }))
 }
 export function normalizeFeed(
   key: string,

@@ -1,5 +1,7 @@
 // Imported only by server-only entry points and the trusted ingestion runner.
-import { createClient } from "@supabase/supabase-js"
+import { createClient, type SupabaseClient } from "@supabase/supabase-js"
+let cachedDatabase: SupabaseClient | undefined
+let databaseConfiguration = ""
 export class AppError extends Error {
   constructor(
     public code: string,
@@ -18,9 +20,13 @@ export function database() {
       "The market database is not configured.",
       503
     )
-  return createClient(url, key, {
+  const configuration = `${url}:${key}`
+  if (cachedDatabase && databaseConfiguration === configuration)
+    return cachedDatabase
+  databaseConfiguration = configuration
+  return (cachedDatabase = createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
-  })
+  }))
 }
 export const pause = (ms: number) =>
   new Promise((resolve) => setTimeout(resolve, ms))
@@ -97,7 +103,18 @@ export async function provider(
       attempt === 0 &&
       Date.now() + 5000 < until
     ) {
-      await pause(5000)
+      const retryAfter = Number(response.headers.get("retry-after"))
+      const backoff =
+        Number.isFinite(retryAfter) && retryAfter > 0
+          ? Math.min(30000, retryAfter * 1000)
+          : 5000
+      if (Date.now() + backoff >= until)
+        throw new AppError(
+          "RATE_LIMIT",
+          "Market data is busy. Please retry shortly.",
+          429
+        )
+      await pause(backoff)
       const { data } = await db.rpc("acquire_provider_budget", {
         p_endpoint: endpoint(path),
         p_background: options.background ?? false,
@@ -105,11 +122,13 @@ export async function provider(
       if (data) continue
     }
     throw new AppError(
-      response.status === 429
-        ? "RATE_LIMIT"
-        : response.status === 404 || response.status === 400
-          ? "NOT_AVAILABLE"
-          : "PROVIDER_ERROR",
+      response.status === 401 || response.status === 403
+        ? "PROVIDER_AUTH"
+        : response.status === 429
+          ? "RATE_LIMIT"
+          : response.status === 404 || response.status === 400
+            ? "NOT_AVAILABLE"
+            : "PROVIDER_ERROR",
       response.status === 401
         ? "The market-data token is invalid or expired."
         : "This provider data is currently unavailable.",

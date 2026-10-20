@@ -24,6 +24,7 @@ export function feedState({
   keys,
   segments,
   quotes,
+  marketMessageAt,
 }: {
   connected: boolean
   heartbeatAt: number
@@ -32,6 +33,7 @@ export function feedState({
   keys: string[]
   segments: Record<string, string>
   quotes: Record<string, Quote>
+  marketMessageAt?: number
 }): FeedState {
   if (!connected || now - heartbeatAt > 45000) return "Reconnecting"
   if (!eligible) return "Snapshot"
@@ -41,6 +43,8 @@ export function feedState({
     keys.every((k) => segments[k.split("|")[0]] !== "NORMAL_OPEN")
   )
     return "Market closed"
+  if (marketMessageAt !== undefined && now - marketMessageAt > 45000)
+    return "Reconnecting"
   if (!keys.length || keys.some((k) => !quotes[k]?.verifiedTime))
     return "Connecting"
   return "Live"

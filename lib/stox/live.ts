@@ -8,6 +8,7 @@ export type FeedState =
   | "Snapshot"
   | "Market closed"
   | "Authentication required"
+  | "Provider authentication required"
 export type LiveMessage = {
   state: FeedState
   quotes?: Record<string, Quote>
@@ -17,6 +18,16 @@ export type LiveMessage = {
   total?: number
   asOf?: string
   reason?: string
+  code?:
+    | "PROVIDER_AUTH"
+    | "USER_AUTH"
+    | "CAPACITY"
+    | "INVALID_INPUT"
+    | "MEMBERSHIP_UNAVAILABLE"
+  priceState?: FeedState
+  epoch?: number
+  heartbeatAt?: string
+  sessions?: Record<string, { status: string; asOf: string }>
 }
 export function rankLive<T extends { key: string; symbol: string }>(
   members: T[],
