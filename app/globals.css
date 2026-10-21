@@ -136,6 +136,9 @@
     --chart-down: var(--negative);
     background: var(--card);
   }
+  .index-chart-panel {
+    background: transparent;
+  }
   .chart-gain {
     color: var(--chart-up, var(--positive));
   }

@@ -11,7 +11,11 @@ import {
   LineStyle,
   type UTCTimestamp,
 } from "lightweight-charts"
-import { money } from "@/lib/stox/domain"
+import {
+  formatMarketValue,
+  formatMarketChange,
+  type MarketUnit,
+} from "@/lib/stox/market-format"
 import type { Candle } from "@/lib/stox/candles"
 import { chartUpdate } from "@/lib/stox/chart-update"
 import { CHART_INTERVALS, type ChartRange } from "@/lib/stox/chart-history"
@@ -24,6 +28,7 @@ export const CandleChart = memo(function CandleChart({
   previousClose,
   intraday = true,
   range = "1D",
+  unit = "currency",
 }: {
   candles: Candle[]
   line: boolean
@@ -31,6 +36,7 @@ export const CandleChart = memo(function CandleChart({
   previousClose?: number | null
   intraday?: boolean
   range?: ChartRange
+  unit?: MarketUnit
 }) {
   const host = useRef<HTMLDivElement>(null)
   const tooltip = useRef<HTMLDivElement>(null)
@@ -82,7 +88,7 @@ export const CandleChart = memo(function CandleChart({
       },
       localization: {
         locale: "en-IN",
-        priceFormatter: (price: number) => money(price),
+        priceFormatter: (price: number) => formatMarketValue(price, unit),
       },
       handleScroll: { vertTouchDrag: false },
     })
@@ -127,7 +133,7 @@ export const CandleChart = memo(function CandleChart({
     const changeText = (c: Candle) => {
       if (baseline == null) return ""
       const { change, percent } = chartChange(c.close, baseline)
-      return `${change >= 0 ? "+" : "−"}${money(Math.abs(change))}${percent == null ? "" : ` (${percent >= 0 ? "+" : ""}${percent.toFixed(2)}%)`}`
+      return `${formatMarketChange(change, unit)}${percent == null ? "" : ` (${percent >= 0 ? "+" : ""}${percent.toFixed(2)}%)`}`
     }
     const positionBaseline = () => {
       if (!baselineLabel.current || baseline == null) return
@@ -149,7 +155,7 @@ export const CandleChart = memo(function CandleChart({
         tooltip.current.hidden = !c
         marker.current.hidden = !c
         if (c) {
-          tooltip.current.textContent = `${money(c.close)} | ${chartDate(c, range)} · ${changeText(c)}`
+          tooltip.current.textContent = `${formatMarketValue(c.close, unit)} | ${chartDate(c, range)} · ${changeText(c)}`
           const x =
             chart
               .timeScale()
@@ -220,11 +226,11 @@ export const CandleChart = memo(function CandleChart({
       update.current = null
       chart.remove()
     }
-  }, [line, volume, resolvedTheme, previousClose, intraday, range])
+  }, [line, volume, resolvedTheme, previousClose, intraday, range, unit])
 
   useEffect(() => {
     update.current?.(candles)
-  }, [candles, line, volume, resolvedTheme, previousClose, intraday])
+  }, [candles, line, volume, resolvedTheme, previousClose, intraday, unit])
 
   return (
     <div className="flex flex-col gap-3">
@@ -236,7 +242,7 @@ export const CandleChart = memo(function CandleChart({
           {selected &&
             (line ? (
               <span className="text-base font-medium">
-                {money(selected.close)}
+                {formatMarketValue(selected.close, unit)}
               </span>
             ) : (
               (
@@ -256,7 +262,7 @@ export const CandleChart = memo(function CandleChart({
                         : "chart-loss"
                     }
                   >
-                    {money(value)}
+                    {formatMarketValue(value, unit)}
                   </span>
                 </span>
               ))
@@ -277,7 +283,7 @@ export const CandleChart = memo(function CandleChart({
         <div
           ref={host}
           role="img"
-          aria-label={`${line ? "Line" : "Candlestick"} price chart, ${candles.length} candles. Zoom and drag to explore.`}
+          aria-label={`${line ? "Line" : "Candlestick"} price chart, ${candles.length} candles. ${unit === "index" ? "Index points" : "Prices in rupees"}. Zoom and drag to explore.`}
           className="h-[300px] w-full sm:h-[440px]"
         />
         <div
@@ -299,6 +305,7 @@ export const CandleChart = memo(function CandleChart({
         />
       </div>
       <span className="text-xs text-muted-foreground">
+        {unit === "index" && "Index points · "}
         {range === "1D" ? "Intraday" : CHART_INTERVALS[range].label} closing
         prices
       </span>

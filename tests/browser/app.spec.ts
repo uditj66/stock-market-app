@@ -532,6 +532,101 @@ test("chart ranges, hover, volume and unavailable states", async ({
   expect(errors).toEqual([])
 })
 
+test("index pages use points and a full-width research layout", async ({
+  page,
+}, info) => {
+  await mockAccount(page)
+  await page.addInitScript(() => localStorage.setItem("theme", "dark"))
+  await page.goto("/auth")
+  await page.getByLabel("Email address").fill("evaluator@example.test")
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("fixture-password-123")
+  await page.getByRole("button", { name: "Sign in", exact: true }).click()
+  await expect(
+    page.getByRole("heading", { name: "Your portfolio" })
+  ).toBeVisible()
+  await page.goto("/")
+  for (const i of indices) {
+    const card = page.locator(".index-card").filter({ hasText: i.symbol })
+    await expect(card).toContainText("100.00")
+    await expect(card).not.toContainText("₹")
+  }
+  for (const i of indices) {
+    await page.goto(`/stocks/${encodeURIComponent(i.key)}`)
+    const detail = page.getByTestId("index-detail")
+    await expect(
+      page.getByRole("heading", { name: i.name, exact: true })
+    ).toBeVisible()
+    await expect(page.getByLabel("Index quote")).toContainText("100.00")
+    await expect(page.getByLabel("Index quote")).toContainText("+2.00 (+2.00%)")
+    await expect(detail).not.toContainText("₹")
+    await expect(
+      detail.getByRole("button", { name: "Paper buy", exact: true })
+    ).toHaveCount(0)
+    await expect(
+      detail.getByText("Understand the business", { exact: true })
+    ).toHaveCount(0)
+    await expect(
+      detail.getByText("Index details", { exact: true })
+    ).toBeVisible()
+    await expect(
+      detail.getByText("Index points · Intraday closing prices", {
+        exact: true,
+      })
+    ).toBeVisible()
+    const panel = page.getByRole("region", { name: "Index history" })
+    const panelBox = await panel.boundingBox()
+    const detailBox = await detail.boundingBox()
+    expect(panelBox!.width).toBeGreaterThan(detailBox!.width - 2)
+    const plot = panel.getByRole("img", { name: /Line price chart/ })
+    await plot.scrollIntoViewIfNeeded()
+    const box = await plot.boundingBox()
+    await page.mouse.move(box!.x + box!.width / 3, box!.y + box!.height / 2)
+    await expect(page.getByRole("tooltip")).toBeVisible()
+    await expect(page.getByRole("tooltip")).not.toContainText("₹")
+    await expect(page.getByTestId("chart-baseline")).not.toContainText("₹")
+    await page.getByRole("button", { name: "Candles", exact: true }).click()
+    await expect(page.getByLabel("Chart values")).toContainText("O")
+    await expect(page.getByLabel("Chart values")).not.toContainText("₹")
+    await page.getByRole("button", { name: "1W", exact: true }).click()
+    await expect(detail).toContainText("5 minutes closing prices")
+    await expect(detail).not.toContainText("₹")
+    await page
+      .getByRole("button", { name: "Add to watchlist", exact: true })
+      .click()
+    await expect(
+      page.getByRole("button", { name: "Watching", exact: true })
+    ).toBeVisible()
+    await page
+      .getByRole("button", { name: "Toggle theme", exact: true })
+      .click()
+    await expect(detail).not.toContainText("₹")
+    await page.mouse.move(0, 0)
+    await detail.screenshot({
+      path: `test-results/index-${i.symbol.replaceAll(" ", "-")}-${info.project.name}.png`,
+    })
+  }
+  await page.goto("/watchlists")
+  for (const i of indices) {
+    const row = page
+      .getByRole("row")
+      .filter({
+        has: page.getByRole("link", {
+          name: `${i.name} ${i.symbol} ${i.exchange}`,
+          exact: true,
+        }),
+      })
+    await expect(row).toContainText("100.00")
+    await expect(row).not.toContainText("₹")
+  }
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  await expect(page.getByTestId("stock-detail")).toContainText("₹100.00")
+  await expect(
+    page.getByRole("button", { name: "Paper buy", exact: true })
+  ).toBeVisible()
+})
+
 test("quote refreshes keep status visible and price column steady", async ({
   page,
 }) => {

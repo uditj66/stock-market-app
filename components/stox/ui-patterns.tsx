@@ -31,7 +31,8 @@ import {
   type Instrument,
   type ScreenRow,
 } from "@/lib/stox/catalogue"
-import { money, percent } from "@/lib/stox/domain"
+import { percent } from "@/lib/stox/domain"
+import { formatInstrumentValue } from "@/lib/stox/market-format"
 import { quoteStatus } from "@/lib/stox/quote-state"
 import { cn } from "@/lib/utils"
 import { ArrowDownLeft, ArrowUpRight, Bookmark } from "lucide-react"
@@ -294,7 +295,10 @@ export function StockTable({
                 </Link>
               </TableCell>
               <TableCell className="text-right font-medium tabular-nums">
-                {money(ratios ? row.price : (q?.price ?? row.price))}
+                {formatInstrumentValue(
+                  ratios ? row.price : (q?.price ?? row.price),
+                  i.kind
+                )}
                 {!ratios && (
                   <span
                     className="ml-2 inline-block w-24 text-left text-[10px] text-muted-foreground"

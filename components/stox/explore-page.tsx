@@ -20,6 +20,7 @@ import {
   type ScreenRow,
 } from "@/lib/stox/catalogue"
 import { analytics, money } from "@/lib/stox/domain"
+import { formatMarketValue } from "@/lib/stox/market-format"
 import { MARKET } from "@/lib/stox/market-config"
 import { UNIVERSES, isUniverse } from "@/lib/stox/universes"
 import { ArrowRight, ChevronRight, Search } from "lucide-react"
@@ -93,7 +94,7 @@ export function ExplorePage({ openSearch }: { openSearch: () => void }) {
                   ) : (
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="text-2xl font-semibold tabular-nums">
-                        {money(q?.price)}
+                        {formatMarketValue(q?.price, "index")}
                       </span>
                       <Change value={q?.changePct} />
                     </div>

@@ -45,7 +45,11 @@ import {
   marketDate,
   type ChartRange,
 } from "@/lib/stox/chart-history"
-import { money } from "@/lib/stox/domain"
+import { money, percent } from "@/lib/stox/domain"
+import {
+  formatInstrumentValue,
+  formatMarketChange,
+} from "@/lib/stox/market-format"
 import { MARKET } from "@/lib/stox/market-config"
 import { isCurrentQuote } from "@/lib/stox/quote-freshness"
 import { cn } from "@/lib/utils"
@@ -167,8 +171,18 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
   const rangeEnd = candles.at(-1)?.close
   const rangeChange =
     rangeStart != null && rangeEnd != null ? rangeEnd - rangeStart : null
+  const isIndex = i.kind === "index"
+  const value = (price: number | null | undefined) =>
+    formatInstrumentValue(price, i.kind)
+  const ChartPanel = isIndex ? "section" : Card
+  const ChartHeader = isIndex ? "div" : CardHeader
+  const ChartContent = isIndex ? "div" : CardContent
+  const ChartFooter = isIndex ? "div" : CardFooter
   return (
-    <div className="stock-research flex flex-col gap-7">
+    <div
+      className="stock-research flex flex-col gap-7"
+      data-testid={isIndex ? "index-detail" : "stock-detail"}
+    >
       <Link
         className="flex items-center gap-1 text-xs text-muted-foreground"
         href="/screener"
@@ -186,6 +200,27 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
               {i.symbol} · {i.exchange} · {i.kind.toUpperCase()} ·{" "}
               {i.isin ?? "Index"}
             </p>
+            {isIndex && (
+              <div
+                className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-2"
+                aria-label="Index quote"
+              >
+                <p className="text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">
+                  {value(q?.price)}
+                </p>
+                <span
+                  className={cn(
+                    "text-sm font-medium tabular-nums",
+                    q?.change != null &&
+                      (q.change >= 0 ? "chart-gain" : "chart-loss")
+                  )}
+                >
+                  {formatMarketChange(q?.change, "index")} (
+                  {percent(q?.changePct)})
+                </span>
+                <span className="text-sm text-muted-foreground">1D</span>
+              </div>
+            )}
           </div>
         </div>
         <Button
@@ -207,22 +242,38 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
           </AlertDescription>
         </Alert>
       )}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div
+        className={cn(
+          "grid items-start gap-6",
+          !isIndex && "lg:grid-cols-[minmax(0,1fr)_300px]"
+        )}
+      >
         <div className="flex min-w-0 flex-col gap-6">
-          <Card className="stock-chart-panel">
-            <CardHeader>
+          <ChartPanel
+            className={cn(
+              "stock-chart-panel",
+              isIndex && "index-chart-panel flex min-w-0 flex-col gap-5"
+            )}
+            aria-label={isIndex ? "Index history" : undefined}
+          >
+            <ChartHeader>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-4xl font-semibold tracking-tight tabular-nums">
-                    {money(q?.price)}
-                  </p>
-                  <div className="mt-2 flex items-center gap-2">
-                    <Change value={q?.changePct} />
-                    <span className="text-xs text-muted-foreground">
-                      {money(q?.change)} today
-                    </span>
-                  </div>
-                  {rangeChange != null &&
+                  {!isIndex && (
+                    <>
+                      <p className="text-4xl font-semibold tracking-tight tabular-nums">
+                        {value(q?.price)}
+                      </p>
+                      <div className="mt-2 flex items-center gap-2">
+                        <Change value={q?.changePct} />
+                        <span className="text-xs text-muted-foreground">
+                          {value(q?.change)} today
+                        </span>
+                      </div>
+                    </>
+                  )}
+                  {(!isIndex || range !== "1D") &&
+                    rangeChange != null &&
                     rangeStart != null &&
                     rangeStart !== 0 && (
                       <p
@@ -231,9 +282,11 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
                           rangeChange >= 0 ? "chart-gain" : "chart-loss"
                         )}
                       >
-                        {rangeChange >= 0 ? "+" : ""}
-                        {money(rangeChange)} (
-                        {((rangeChange / rangeStart) * 100).toFixed(2)}%) ·{" "}
+                        {formatMarketChange(
+                          rangeChange,
+                          isIndex ? "index" : "currency"
+                        )}{" "}
+                        ({((rangeChange / rangeStart) * 100).toFixed(2)}%) ·{" "}
                         {range === "1D" ? "Session" : range}
                       </p>
                     )}
@@ -265,8 +318,8 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
                   </span>
                 )}
               </CardDescription>
-            </CardHeader>
-            <CardContent>
+            </ChartHeader>
+            <ChartContent>
               <ErrorBox message={chart.error} retry={chart.retry} />
               {chart.loading ? (
                 <Skeleton className="h-[360px] w-full sm:h-[500px]" />
@@ -279,6 +332,7 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
                   previousClose={previousClose}
                   intraday={range === "1D"}
                   range={range}
+                  unit={isIndex ? "index" : "currency"}
                 />
               ) : !chart.error ? (
                 <Empty className="min-h-[300px] sm:min-h-[440px]">
@@ -294,8 +348,8 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
                   </Button>
                 </Empty>
               ) : null}
-            </CardContent>
-            <CardFooter className="flex flex-wrap items-center justify-between gap-4">
+            </ChartContent>
+            <ChartFooter className="flex flex-wrap items-center justify-between gap-4">
               <div className="w-full overflow-x-auto pb-1">
                 <ToggleGroup
                   className="chart-ranges"
@@ -355,8 +409,8 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
                   <FieldLabel htmlFor="chart-volume">Volume</FieldLabel>
                 </Field>
               )}
-            </CardFooter>
-          </Card>
+            </ChartFooter>
+          </ChartPanel>
           <Card>
             <CardHeader>
               <CardTitle>Market snapshot</CardTitle>
@@ -366,13 +420,13 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-6 sm:grid-cols-3">
               {[
-                ["Open", money(q?.open)],
-                ["High", money(q?.high)],
-                ["Low", money(q?.low)],
-                ["Previous close", money(q?.close)],
+                ["Open", value(q?.open)],
+                ["High", value(q?.high)],
+                ["Low", value(q?.low)],
+                ["Previous close", value(q?.close)],
                 ["Volume", number(q?.volume)],
-                ["52-week high", money(q?.weekHigh)],
-                ["52-week low", money(q?.weekLow)],
+                ["52-week high", value(q?.weekHigh)],
+                ["52-week low", value(q?.weekLow)],
               ].map(([label, v]) => (
                 <div key={label}>
                   <p className="mb-2 text-xs text-muted-foreground">{label}</p>
@@ -381,113 +435,108 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
               ))}
             </CardContent>
           </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>Understand the business</CardTitle>
-              <CardDescription>
-                {f?.sector ??
-                  (i.kind === "equity"
-                    ? "Sector information has not been collected yet."
-                    : "Company fundamentals do not apply to this listing type.")}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ErrorBox message={research.error} retry={research.retry} />
-              {research.loading ? (
-                <Loading />
-              ) : (
-                <>
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    {f?.description ??
-                      (f?.profileStatus === "unavailable"
-                        ? "A company profile is not available from the provider."
-                        : "Company information is awaiting the fundamentals backfill.")}
-                  </p>
-                  <div className="mt-6 grid grid-cols-2 gap-5 sm:grid-cols-4">
-                    {[
-                      ["P/E", number(f?.pe)],
-                      ["P/B", number(f?.pb)],
-                      ["ROE", number(f?.roe, "%")],
-                      ["ROCE", number(f?.roce, "%")],
-                    ].map(([label, v]) => (
-                      <div key={label}>
-                        <p className="text-xs text-muted-foreground">{label}</p>
-                        <p className="mt-2 text-lg font-medium">{v}</p>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
-            </CardContent>
-            <CardFooter>
-              <p className="text-[10px] text-muted-foreground">
-                Ratios collected {stamp(f?.ratiosAt)} · Profile collected{" "}
-                {stamp(f?.profileAt)} · Shared by company ISIN across exchange
-                listings.
-              </p>
-            </CardFooter>
-          </Card>
+          {isIndex ? (
+            <ListingDetails instrument={i} />
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle>Understand the business</CardTitle>
+                <CardDescription>
+                  {f?.sector ??
+                    (i.kind === "equity"
+                      ? "Sector information has not been collected yet."
+                      : "Company fundamentals do not apply to this listing type.")}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ErrorBox message={research.error} retry={research.retry} />
+                {research.loading ? (
+                  <Loading />
+                ) : (
+                  <>
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      {f?.description ??
+                        (f?.profileStatus === "unavailable"
+                          ? "A company profile is not available from the provider."
+                          : "Company information is awaiting the fundamentals backfill.")}
+                    </p>
+                    <div className="mt-6 grid grid-cols-2 gap-5 sm:grid-cols-4">
+                      {[
+                        ["P/E", number(f?.pe)],
+                        ["P/B", number(f?.pb)],
+                        ["ROE", number(f?.roe, "%")],
+                        ["ROCE", number(f?.roce, "%")],
+                      ].map(([label, v]) => (
+                        <div key={label}>
+                          <p className="text-xs text-muted-foreground">
+                            {label}
+                          </p>
+                          <p className="mt-2 text-lg font-medium">{v}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </CardContent>
+              <CardFooter>
+                <p className="text-[10px] text-muted-foreground">
+                  Ratios collected {stamp(f?.ratiosAt)} · Profile collected{" "}
+                  {stamp(f?.profileAt)} · Shared by company ISIN across exchange
+                  listings.
+                </p>
+              </CardFooter>
+            </Card>
+          )}
         </div>
-        <aside className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Put your research into practice</CardTitle>
-              <CardDescription>
-                Virtual money. Real market quotes.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="mb-4 flex justify-between text-xs">
-                <span className="text-muted-foreground">Virtual cash</span>
-                {money(account ? account.cashPaise / 100 : null)}
-              </p>
-              <div className="flex gap-2">
-                <Button
-                  variant="buy"
-                  className="flex-1"
-                  disabled={researchOnly}
-                  onClick={() => setSide("buy")}
-                >
-                  Paper buy
-                </Button>
-                <Button
-                  variant="sell"
-                  className="flex-1"
-                  disabled={
-                    i.kind === "index" ||
-                    i.lotSize !== 1 ||
-                    i.status === "suspended"
-                  }
-                  onClick={() => setSide("sell")}
-                >
-                  Paper sell
-                </Button>
-              </div>
-              <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">
-                {researchOnly
-                  ? "This listing is research-only for new buys. Indices and lot sizes other than one are not paper traded."
-                  : `Orders require the regular ${i.exchange} session and a recent provider-verified price.`}
-              </p>
-            </CardContent>
-            <CardFooter>
-              <Badge variant="secondary">No real brokerage orders</Badge>
-            </CardFooter>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>Listing details</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3 text-xs">
-              <p>Exchange: {i.exchange}</p>
-              <p>Classification: {i.classification}</p>
-              <p>Lot size: {i.lotSize || "Unavailable"}</p>
-              <p>Status: {i.status}</p>
-              <p className="text-muted-foreground">
-                Catalogue {stamp(i.importedAt)}
-              </p>
-            </CardContent>
-          </Card>
-        </aside>
+        {!isIndex && (
+          <aside className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Put your research into practice</CardTitle>
+                <CardDescription>
+                  Virtual money. Real market quotes.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="mb-4 flex justify-between text-xs">
+                  <span className="text-muted-foreground">Virtual cash</span>
+                  {money(account ? account.cashPaise / 100 : null)}
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="buy"
+                    className="flex-1"
+                    disabled={researchOnly}
+                    onClick={() => setSide("buy")}
+                  >
+                    Paper buy
+                  </Button>
+                  <Button
+                    variant="sell"
+                    className="flex-1"
+                    disabled={
+                      i.kind === "index" ||
+                      i.lotSize !== 1 ||
+                      i.status === "suspended"
+                    }
+                    onClick={() => setSide("sell")}
+                  >
+                    Paper sell
+                  </Button>
+                </div>
+                <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">
+                  {researchOnly
+                    ? "This listing is research-only for new buys. Indices and lot sizes other than one are not paper traded."
+                    : `Orders require the regular ${i.exchange} session and a recent provider-verified price.`}
+                </p>
+              </CardContent>
+              <CardFooter>
+                <Badge variant="secondary">No real brokerage orders</Badge>
+              </CardFooter>
+            </Card>
+            <ListingDetails instrument={i} />
+          </aside>
+        )}
       </div>
       <TradeDialog
         key={`${i.key}:${side ?? "closed"}`}
@@ -496,6 +545,25 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
         close={() => setSide(null)}
       />
     </div>
+  )
+}
+
+function ListingDetails({ instrument: i }: { instrument: Instrument }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          {i.kind === "index" ? "Index details" : "Listing details"}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 text-xs">
+        <p>Exchange: {i.exchange}</p>
+        <p>Classification: {i.classification}</p>
+        {i.kind !== "index" && <p>Lot size: {i.lotSize || "Unavailable"}</p>}
+        <p>Status: {i.status}</p>
+        <p className="text-muted-foreground">Catalogue {stamp(i.importedAt)}</p>
+      </CardContent>
+    </Card>
   )
 }
 
