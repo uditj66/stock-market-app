@@ -1,5 +1,7 @@
 import { tradingSessions } from "../lib/stox/market-data"
 import { randomUUID } from "node:crypto"
+import { appendFile } from "node:fs/promises"
+import { pathToFileURL } from "node:url"
 import { gunzipSync } from "node:zlib"
 import { database, provider, AppError } from "../lib/stox/data-provider"
 import { buildCatalogue, normalizeRatios } from "../lib/stox/instrument-data"
@@ -275,10 +277,32 @@ async function companyPart(
     else throw e
   }
 }
-async function fundamentalsJob() {
+export async function fundamentalsJob() {
   const id = await createRun("fundamentals"),
     deadline = Date.now() + 4 * 60 * 1000
   let processed = 0
+  let cursor: string | null = null
+  let reason: string | null = null
+  async function report(status: string, error?: string) {
+    console.log(
+      JSON.stringify({
+        job: "fundamentals",
+        status,
+        processed,
+        cursor,
+        reason: error ?? reason,
+      })
+    )
+    if (status === "deferred" && process.env.GITHUB_ACTIONS === "true")
+      console.warn(
+        `::warning title=Fundamentals sync deferred::${processed} updates saved; reason=${reason}. Unfinished work remains eligible for the next scheduled run.`
+      )
+    if (process.env.GITHUB_STEP_SUMMARY)
+      await appendFile(
+        process.env.GITHUB_STEP_SUMMARY,
+        `\n### Fundamentals sync\n- Status: ${status}\n- Updates saved: ${processed}\n- Last saved ISIN: ${cursor ?? "none"}\n- Reason: ${error ?? reason ?? "Selected batch finished"}\n${status === "deferred" ? "- Unfinished work remains eligible for the next scheduled run.\n" : ""}`
+      )
+  }
   try {
     const now = new Date().toISOString()
     // Separate queues prevent one company's stale profile from starving ratio backfill.
@@ -308,39 +332,64 @@ async function fundamentalsJob() {
       ...ratios.map((r) => ({ isin: r.isin, part: "ratios" as const })),
       ...profiles.map((r) => ({ isin: r.isin, part: "profile" as const })),
     ]
-    // Interleave endpoint queues. Each endpoint reserves ten requests/minute for UI.
-    for (
-      let n = 0;
-      n < Math.max(ratios.length, profiles.length) &&
-      Date.now() < deadline - 15000;
-      n++
-    ) {
+    // Interleave endpoint queues within the shared background budget.
+    for (let n = 0; n < Math.max(ratios.length, profiles.length); n++) {
+      if (Date.now() >= deadline - 15000) {
+        reason = "DEADLINE"
+        break
+      }
       const pair = [work[n], work[ratios.length + n]].filter(
         (x, index) =>
           x && (index === 0 ? n < ratios.length : n < profiles.length)
       )
-      await Promise.all(
+      // Wait for both writes before saving progress or releasing the lease.
+      const results = await Promise.allSettled(
         pair.map((item) => companyPart(item.isin, item.part, deadline))
       )
-      processed += pair.length
+      const errors: unknown[] = []
+      results.forEach((result, index) => {
+        if (result.status === "fulfilled") {
+          processed++
+          cursor = pair[index].isin
+        } else errors.push(result.reason)
+      })
       checked(
         await db
           .from("ingestion_runs")
-          .update({ processed, cursor: pair.at(-1)?.isin })
+          .update({ processed, cursor })
           .eq("id", id)
       )
+      const fatal = errors.find(
+        (error) => !(error instanceof AppError && error.code === "RATE_LIMIT")
+      )
+      if (
+        errors.some(
+          (error) => !(error instanceof AppError && error.code === "RATE_LIMIT")
+        )
+      )
+        throw fatal
+      if (errors.length) {
+        const error = errors[0] as AppError
+        reason =
+          error.rateLimit?.source === "deadline"
+            ? "DEADLINE"
+            : `RATE_LIMIT_${(error.rateLimit?.source ?? "unknown").toUpperCase()}`
+        break
+      }
     }
     checked(
       await db
         .from("ingestion_runs")
         .update({
-          status: "complete",
+          status: reason ? "deferred" : "complete",
+          cursor,
+          error_code: reason,
           completed_at: new Date().toISOString(),
           processed,
         })
         .eq("id", id)
     )
-    console.log(JSON.stringify({ job: "fundamentals", processed }))
+    await report(reason ? "deferred" : "complete")
   } catch (e) {
     await db
       .from("ingestion_runs")
@@ -348,21 +397,26 @@ async function fundamentalsJob() {
         status: "failed",
         completed_at: new Date().toISOString(),
         processed,
+        cursor,
         error_code: e instanceof AppError ? e.code : "FUNDAMENTALS_FAILED",
       })
       .eq("id", id)
+    await report(
+      "failed",
+      e instanceof AppError ? e.code : "FUNDAMENTALS_FAILED"
+    )
     throw e
   }
 }
-async function main() {
-  if (!["catalogue", "snapshot", "fundamentals"].includes(job))
+export async function main(kind = job) {
+  if (!["catalogue", "snapshot", "fundamentals"].includes(kind))
     throw new Error("UNKNOWN_JOB")
   if (
     !checked(
       await db.rpc("acquire_ingestion", {
-        p_job: job,
+        p_job: kind,
         p_owner: lease,
-        p_seconds: job === "fundamentals" ? 300 : 660,
+        p_seconds: kind === "fundamentals" ? 300 : 660,
       })
     )
   ) {
@@ -370,24 +424,31 @@ async function main() {
     return
   }
   try {
-    if (job === "catalogue") await catalogue()
-    else if (job === "snapshot") await snapshot()
+    if (kind === "catalogue") await catalogue()
+    else if (kind === "snapshot") await snapshot()
     else await fundamentalsJob()
   } finally {
-    await db.from("ingestion_leases").delete().eq("job", job).eq("owner", lease)
+    checked(
+      await db
+        .from("ingestion_leases")
+        .delete()
+        .eq("job", kind)
+        .eq("owner", lease)
+    )
   }
 }
-main().catch((e) => {
-  console.error(
-    JSON.stringify({
-      job,
-      error:
-        e instanceof AppError
-          ? e.code
-          : e instanceof Error && e.message.startsWith("DATABASE_")
-            ? e.message
-            : "INGESTION_FAILED",
-    })
-  )
-  process.exitCode = 1
-})
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  main().catch((e) => {
+    console.error(
+      JSON.stringify({
+        job,
+        error:
+          e instanceof AppError
+            ? e.code
+            : e instanceof Error && e.message.startsWith("DATABASE_")
+              ? e.message
+              : "INGESTION_FAILED",
+      })
+    )
+    process.exitCode = 1
+  })

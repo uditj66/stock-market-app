@@ -11,6 +11,31 @@ import {
 } from "../fixtures"
 import type { Account } from "../../lib/stox/domain"
 import type { Page } from "@playwright/test"
+
+async function selectMarketOption(page: Page, label: string, option: string) {
+  await page.getByRole("combobox", { name: label, exact: true }).click()
+  await page.getByRole("option", { name: option, exact: true }).click()
+}
+async function openFilters(page: Page) {
+  const trigger = page.getByRole("button", {
+    name: "Filters & sort",
+    exact: true,
+  })
+  if (
+    (await trigger.isVisible()) &&
+    !(await page.getByRole("dialog").isVisible())
+  )
+    await trigger.click()
+}
+async function navigateSidebar(page: Page, name: string) {
+  const link = page.getByRole("link", { name, exact: true }).first()
+  if (!(await link.isVisible()))
+    await page
+      .getByRole("button", { name: "Toggle Sidebar", exact: true })
+      .click()
+  await page.getByRole("link", { name, exact: true }).first().click()
+}
+
 const feeds = new WeakMap<
   Page,
   { connections: number; updates: number; live: boolean }
@@ -247,11 +272,9 @@ test("shared feed uses one socket through navigation and subscription changes", 
     page.getByRole("heading", { name: "Your portfolio" })
   ).toBeVisible()
   await expect.poll(() => stats.connections).toBe(1)
-  await page.getByRole("link", { name: "Explore", exact: true }).first().click()
+  await navigateSidebar(page, "Explore")
   await expect(page.getByText(/Live rankings/)).toBeVisible()
-  await page
-    .getByLabel("Stock group", { exact: true })
-    .selectOption("banknifty")
+  await selectMarketOption(page, "Stock group", "Bank Nifty")
   await expect(page).toHaveURL(/universe=banknifty/)
   await page
     .getByRole("link", { name: "CANARA BANK CANBK NSE", exact: true })
@@ -328,25 +351,27 @@ test("stock groups persist in URLs and chart controls work", async ({
   page,
 }) => {
   await page.goto("/")
-  await expect(page.getByLabel("Stock group", { exact: true })).toHaveValue(
-    "nifty50"
+  await expect(page.getByLabel("Stock group", { exact: true })).toHaveText(
+    "Nifty 50"
   )
   await page.getByLabel("Stock group", { exact: true }).focus()
+  await page.keyboard.press("Space")
   await page.keyboard.press("b")
   await page.keyboard.press("Enter")
-  await page
-    .getByLabel("Stock group", { exact: true })
-    .selectOption("banknifty")
+  await expect(page.getByLabel("Stock group", { exact: true })).toHaveText(
+    "Bank Nifty"
+  )
   await expect(page).toHaveURL(/universe=banknifty/)
   await page.reload()
-  await expect(page.getByLabel("Stock group", { exact: true })).toHaveValue(
-    "banknifty"
+  await expect(page.getByLabel("Stock group", { exact: true })).toHaveText(
+    "Bank Nifty"
   )
   await expect(page.getByText(/Snapshot rankings — as of/)).toBeVisible()
   await page.getByRole("link", { name: "View all matching listings" }).click()
   await expect(page).toHaveURL(/universe=banknifty/)
-  await expect(page.getByLabel("Stock group", { exact: true })).toHaveValue(
-    "banknifty"
+  await openFilters(page)
+  await expect(page.getByLabel("Stock group", { exact: true })).toHaveText(
+    "Bank Nifty"
   )
   await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
   await expect(
@@ -357,8 +382,8 @@ test("stock groups persist in URLs and chart controls work", async ({
   await expect(
     page.getByRole("img", { name: /Candlestick price chart, 2 candles/ })
   ).toBeVisible()
-  await expect(page.getByLabel("Candle interval")).toHaveValue("5")
-  await page.getByLabel("Candle interval").selectOption("15")
+  await expect(page.getByLabel("Candle interval")).toHaveText("5 min")
+  await selectMarketOption(page, "Candle interval", "15 min")
   await page.getByRole("button", { name: "Line", exact: true }).click()
   await expect(
     page.getByRole("img", { name: /Line price chart, 2 candles/ })
@@ -404,7 +429,7 @@ test("chart ranges, hover, volume and unavailable states", async ({
     fullPage: true,
   })
   await page.getByRole("button", { name: "Candles", exact: true }).click()
-  await page.getByLabel("Volume", { exact: true }).check()
+  await page.getByRole("checkbox", { name: "Volume", exact: true }).check()
   await expect(page.getByLabel("Chart values")).toContainText("Vol")
   await page.getByRole("button", { name: "Toggle theme", exact: true }).click()
   await expect(page.locator("html")).toHaveClass(/light/)
@@ -517,9 +542,13 @@ test("shareable screener filters, pagination, and empty results", async ({
   await expect(
     page.getByRole("heading", { name: "Stock screener" })
   ).toBeVisible()
-  await expect(page.getByLabel("Exchange", { exact: true })).toHaveValue("NSE")
+  await openFilters(page)
+  await expect(page.getByLabel("Exchange", { exact: true })).toHaveText("NSE")
+  if (await page.getByRole("dialog").isVisible())
+    await page.keyboard.press("Escape")
   await page.getByRole("button", { name: "Next", exact: true }).click()
   await expect(page).toHaveURL(/page=2/)
+  await openFilters(page)
   // Hold the clear navigation open to exercise edits racing its URL update.
   let finishClear!: () => void
   const clearNavigation = new Promise<void>((resolve) => {
@@ -543,14 +572,15 @@ test("shareable screener filters, pagination, and empty results", async ({
     finishClear()
   }
   await expect(page).toHaveURL(/\/screener$/)
-  await page.getByLabel("Listing type").selectOption("etf")
+  await selectMarketOption(page, "Listing type", "ETFs")
   await page.getByRole("button", { name: "Apply filters" }).click()
   await expect(page).toHaveURL(/kind=etf/)
   await expect(
     page.getByRole("link", { name: /NIPPON GOLD ETF/ })
   ).toBeVisible()
   await page.reload()
-  await expect(page.getByLabel("Listing type")).toHaveValue("etf")
+  await openFilters(page)
+  await expect(page.getByLabel("Listing type")).toHaveText("ETFs")
   await page
     .getByRole("button", { name: "Show numeric & sector filters" })
     .click()
@@ -629,7 +659,7 @@ test("guest access protections and recovery UI", async ({ page, request }) => {
 })
 
 for (const mode of ["dark", "light"] as const) {
-  test(`neutral theme visual review: ${mode}`, async ({ page }, info) => {
+  test(`dashboard theme visual review: ${mode}`, async ({ page }, info) => {
     await mockAccount(page)
     await page.goto("/auth")
     await page.getByLabel("Email address").fill("evaluator@example.test")
@@ -656,6 +686,10 @@ for (const mode of ["dark", "light"] as const) {
       ["explore", "/"],
       ["screener", "/screener"],
       ["portfolio", "/portfolio"],
+      ["watchlists", "/watchlists"],
+      ["activity", "/activity"],
+      ["settings", "/settings"],
+      ["auth", "/auth"],
       ["stock", `/stocks/${encodeURIComponent(listing.key)}`],
     ]) {
       await page.goto(url)
@@ -680,3 +714,41 @@ for (const mode of ["dark", "light"] as const) {
     })
   })
 }
+
+test("sidebar navigation, persistence, and custom controls", async ({
+  page,
+}, info) => {
+  await page.goto("/")
+  const toggle = page.getByRole("button", {
+    name: "Toggle Sidebar",
+    exact: true,
+  })
+  await toggle.click()
+  if (info.project.name === "mobile") {
+    await expect(page.getByRole("dialog")).toBeVisible()
+    await page.getByRole("link", { name: "Screener", exact: true }).click()
+    await expect(page.getByRole("dialog")).toHaveCount(0)
+    await expect(page).toHaveURL(/screener/)
+    await openFilters(page)
+  } else {
+    await expect(page.locator('[data-slot="sidebar"]').first()).toHaveAttribute(
+      "data-state",
+      "collapsed"
+    )
+    await page.reload()
+    await expect(page.locator('[data-slot="sidebar"]').first()).toHaveAttribute(
+      "data-state",
+      "collapsed"
+    )
+    await page.goto("/screener")
+  }
+  await expect(
+    page.locator(
+      "main select:visible, main datalist:visible, main input[type=checkbox]:visible"
+    )
+  ).toHaveCount(0)
+  await selectMarketOption(page, "Exchange", "BSE")
+  await page.getByRole("button", { name: "Apply filters", exact: true }).click()
+  await expect(page).toHaveURL(/exchange=BSE/)
+  await expect(page.getByLabel("Active filters")).toContainText("BSE")
+})

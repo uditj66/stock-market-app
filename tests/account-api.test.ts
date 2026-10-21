@@ -11,7 +11,11 @@ vi.mock("@supabase/supabase-js", () => ({
     auth: {
       getUser: async () => ({ data: { user: { id: "owner" } }, error: null }),
     },
-    rpc: fixtures.rpc,
+    rpc: (...args: unknown[]) => {
+      const result = fixtures.rpc(...args)
+      // Match the Supabase RPC builder used for deadline-bound budget checks.
+      return Object.assign(result, { abortSignal: () => result })
+    },
     from: () => ({
       select: () => ({
         eq: () => ({

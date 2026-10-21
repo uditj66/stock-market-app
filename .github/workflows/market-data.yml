@@ -70,4 +70,5 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run sync:fundamentals
+      - name: Sync fundamentals (defer unfinished work when throttled)
+        run: npm run sync:fundamentals

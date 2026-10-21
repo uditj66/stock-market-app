@@ -1,5 +1,5 @@
 "use client"
-import { useId } from "react"
+import { memo, useId } from "react"
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import {
   ChartContainer,
@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/empty"
 import { money, type Point } from "@/lib/stox/domain"
 
-export function PriceChart({
+export const PriceChart = memo(function PriceChart({
   points,
   compact = false,
   negative = false,
@@ -124,4 +124,4 @@ export function PriceChart({
       </ChartContainer>
     </div>
   )
-}
+})

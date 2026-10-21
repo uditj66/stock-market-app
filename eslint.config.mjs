@@ -10,9 +10,12 @@ const eslintConfig = defineConfig([
       "components/stox/provider.tsx",
       "components/stox/workspace.tsx",
       "components/stox/market-workspace.tsx",
+      "components/stox/auth-page.tsx",
+      "components/stox/screener-page.tsx",
     ],
     // These client boundaries hydrate external browser storage/auth and reset
-    // request state when the selected instrument changes. Other hook checks stay on.
+    // request state when the selected instrument/URL changes. Auth and screener
+    // were extracted from market-workspace. Other hook checks stay on.
     rules: { "react-hooks/set-state-in-effect": "off" },
   },
   // Override default ignores of eslint-config-next.

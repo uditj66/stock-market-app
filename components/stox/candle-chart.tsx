@@ -1,5 +1,5 @@
 "use client"
-import { useEffect, useRef, useState } from "react"
+import { memo, useEffect, useMemo, useRef, useState } from "react"
 import { useTheme } from "next-themes"
 import {
   createChart,
@@ -15,7 +15,7 @@ import { money } from "@/lib/stox/domain"
 import type { Candle } from "@/lib/stox/candles"
 import { chartUpdate } from "@/lib/stox/chart-update"
 
-export function CandleChart({
+export const CandleChart = memo(function CandleChart({
   candles,
   line,
   volume = false,
@@ -32,8 +32,12 @@ export function CandleChart({
   const update = useRef<((rows: Candle[]) => void) | null>(null)
   const { resolvedTheme } = useTheme()
   const [hover, setHover] = useState<Candle | null>(null)
+  const candlesByTime = useMemo(
+    () => new Map(candles.map((candle) => [candle.time, candle])),
+    [candles]
+  )
   const selected =
-    (hover && candles.find((c) => c.time === hover.time)) || candles.at(-1)
+    (hover && candlesByTime.get(hover.time)) || candles.at(-1)
 
   useEffect(() => {
     if (!host.current) return
@@ -130,36 +134,34 @@ export function CandleChart({
         })
       const change = chartUpdate(previous, next)
       previous = next
-      const rows = next.map((c) => ({
+      const toRow = (c: Candle) => ({
         ...c,
         time: Math.floor(Date.parse(c.time) / 1000) as UTCTimestamp,
         value: c.close,
-      }))
-      lookup = new Map(rows.map((row, n) => [row.time, next[n]]))
-      const volumeRow = (row: (typeof rows)[number]) => ({
+      })
+      const volumeRow = (row: ReturnType<typeof toRow>) => ({
         time: row.time,
         value: row.volume ?? 0,
         color: row.close >= row.open ? positive + "55" : negative + "55",
       })
       if (change.replace) {
+        const rows = next.map(toRow)
+        lookup = new Map(rows.map((row, n) => [row.time, next[n]]))
         series.setData(rows)
         histogram?.setData(
           rows.filter((row) => row.volume != null).map(volumeRow)
         )
       } else {
         for (const candle of change.changed) {
-          const row = {
-            ...candle,
-            time: Math.floor(Date.parse(candle.time) / 1000) as UTCTimestamp,
-            value: candle.close,
-          }
+          const row = toRow(candle)
+          lookup.set(row.time, candle)
           series.update(row)
           histogram?.update(
             row.volume == null ? { time: row.time } : volumeRow(row)
           )
         }
       }
-      if (!fitted && rows.length) {
+      if (!fitted && next.length) {
         chart.timeScale().fitContent()
         fitted = true
       }
@@ -248,4 +250,4 @@ export function CandleChart({
       </p>
     </div>
   )
-}
+})

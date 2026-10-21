@@ -6,7 +6,11 @@ export class AppError extends Error {
   constructor(
     public code: string,
     message: string,
-    public status = 400
+    public status = 400,
+    public rateLimit?: {
+      source: "budget" | "upstream" | "deadline"
+      retryAfterMs?: number
+    }
   ) {
     super(message)
   }
@@ -58,28 +62,50 @@ export async function provider(
     )
   const db = database(),
     until = Math.min(options.deadline ?? Infinity, Date.now() + 65000)
-  for (;;) {
-    const { data, error } = await db.rpc("acquire_provider_budget", {
-      p_endpoint: endpoint(path),
-      p_background: options.background ?? false,
-    })
-    if (error)
-      throw new AppError(
-        "BUDGET_ERROR",
-        "The shared provider budget is unavailable.",
-        503
-      )
-    if (data) break
-    if (!options.wait || Date.now() + 2000 >= until)
-      throw new AppError(
-        "RATE_LIMIT",
-        "Market data is busy. Please retry shortly.",
-        429
-      )
-    await pause(2000)
+  const limited = (
+    source: "budget" | "upstream" | "deadline",
+    retryAfterMs?: number
+  ) =>
+    new AppError(
+      "RATE_LIMIT",
+      "Market data is busy. Please retry shortly.",
+      429,
+      {
+        source,
+        ...(retryAfterMs == null ? {} : { retryAfterMs }),
+      }
+    )
+  const remaining = () => {
+    const ms = until - Date.now()
+    if (ms <= 0) throw limited("deadline")
+    return Math.max(1, Math.min(10000, Math.floor(ms)))
+  }
+  async function reserve() {
+    for (;;) {
+      const { data, error } = await db
+        .rpc("acquire_provider_budget", {
+          p_endpoint: endpoint(path),
+          p_background: options.background ?? false,
+        })
+        .abortSignal(AbortSignal.timeout(remaining()))
+      if (error) {
+        if (Date.now() >= until) throw limited("deadline")
+        throw new AppError(
+          "BUDGET_ERROR",
+          "The shared provider budget is unavailable.",
+          503
+        )
+      }
+      remaining()
+      if (data) return
+      if (!options.wait || Date.now() + 2000 >= until) throw limited("budget")
+      await pause(2000)
+    }
   }
   for (let attempt = 0; attempt < 2; attempt++) {
+    await reserve()
     let response: Response
+    const timeout = remaining()
     try {
       response = await fetch(`https://api.upstox.com${path}`, {
         headers: {
@@ -87,56 +113,44 @@ export async function provider(
           Accept: "application/json",
         },
         cache: "no-store",
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(timeout),
       })
+      if (response.ok) return await response.json()
     } catch {
+      if (Date.now() >= until) throw limited("deadline")
       throw new AppError(
         "PROVIDER_UNAVAILABLE",
         "Market data is temporarily unavailable.",
         502
       )
     }
-    if (response.ok) return response.json()
-    if (
-      response.status === 429 &&
-      options.wait &&
-      attempt === 0 &&
-      Date.now() + 5000 < until
-    ) {
-      const retryAfter = Number(response.headers.get("retry-after"))
-      const backoff =
-        Number.isFinite(retryAfter) && retryAfter > 0
-          ? Math.min(30000, retryAfter * 1000)
+    if (response.status === 429) {
+      const header = response.headers.get("retry-after")
+      const seconds = header == null || !header.trim() ? NaN : Number(header)
+      const date = header ? Date.parse(header) : NaN
+      const backoff = Number.isFinite(seconds)
+        ? seconds >= 0
+          ? seconds * 1000
           : 5000
-      if (Date.now() + backoff >= until)
-        throw new AppError(
-          "RATE_LIMIT",
-          "Market data is busy. Please retry shortly.",
-          429
-        )
+        : Number.isFinite(date)
+          ? Math.max(0, date - Date.now())
+          : 5000
+      // Never shorten the provider's cooldown to fit our own deadline.
+      if (!options.wait || attempt > 0 || Date.now() + backoff >= until)
+        throw limited("upstream", backoff)
       await pause(backoff)
-      const { data } = await db.rpc("acquire_provider_budget", {
-        p_endpoint: endpoint(path),
-        p_background: options.background ?? false,
-      })
-      if (data) continue
+      continue
     }
     throw new AppError(
       response.status === 401 || response.status === 403
         ? "PROVIDER_AUTH"
-        : response.status === 429
-          ? "RATE_LIMIT"
-          : response.status === 404 || response.status === 400
-            ? "NOT_AVAILABLE"
-            : "PROVIDER_ERROR",
+        : response.status === 404 || response.status === 400
+          ? "NOT_AVAILABLE"
+          : "PROVIDER_ERROR",
       response.status === 401
         ? "The market-data token is invalid or expired."
         : "This provider data is currently unavailable.",
-      response.status === 429
-        ? 429
-        : response.status === 404 || response.status === 400
-          ? 404
-          : 502
+      response.status === 404 || response.status === 400 ? 404 : 502
     )
   }
   throw new AppError("PROVIDER_ERROR", "Market data is unavailable.", 502)

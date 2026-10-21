@@ -13,17 +13,23 @@
       "skillPath": "skills/shadcn/SKILL.md",
       "computedHash": "d04e43ec01e921558b93bb8046c14a42a22556689a2827243df900825a4e1604"
     },
+    "upstox": {
+      "source": "upstox/upstox-skills",
+      "sourceType": "github",
+      "skillPath": "skills/upstox/SKILL.md",
+      "computedHash": "81f204139a6f52d33e87b95bd5ad2acbd408856c1446c5b85e38dfdb2329c75f"
+    },
     "vercel-react-best-practices": {
       "source": "vercel-labs/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/react-best-practices/SKILL.md",
       "computedHash": "ca7b0c0c6e5f2750043f7f0cd72d16ac4e2abc48f9b5500d047a4b77a2506212"
     },
-    "upstox": {
-      "source": "upstox/upstox-skills",
+    "web-design-guidelines": {
+      "source": "vercel-labs/agent-skills",
       "sourceType": "github",
-      "skillPath": "skills/upstox/SKILL.md",
-      "computedHash": "81f204139a6f52d33e87b95bd5ad2acbd408856c1446c5b85e38dfdb2329c75f"
+      "skillPath": "skills/web-design-guidelines/SKILL.md",
+      "computedHash": "f3bc47f890f42a44db1007ab390709ec368e4b8c089baee6b0007182236ac474"
     }
   }
 }
