@@ -311,13 +311,14 @@ export async function history(
 ) {
   const end = new Date()
   const db = database(),
-    cacheKey = `history:v4:${key}:${marketDate(end)}:${range}:${format}:${interval}`,
+    cacheKey = `history:v5:${key}:${marketDate(end)}:${range}:${format}:${interval}`,
     owner = randomUUID()
   const { data, error } = await db.rpc("claim_market_cache_owned", {
     p_owner: owner,
     p_key: cacheKey,
-    p_ttl_seconds:
-      range === "1D" ? MARKET.candlePollMs / 1000 : MARKET.historyTtlSeconds,
+    p_ttl_seconds: ["1D", "1W", "1M"].includes(range)
+      ? MARKET.candlePollMs / 1000
+      : MARKET.historyTtlSeconds,
   })
   if (error)
     throw new AppError("CACHE_ERROR", "Chart cache is unavailable.", 503)
@@ -331,7 +332,13 @@ export async function history(
       key,
       range as ChartRange,
       interval,
-      end
+      end,
+      range === "1W" || range === "1M"
+        ? await tradingSessions(
+            key.startsWith("BSE") ? "BSE" : "NSE",
+            marketDate(end)
+          )
+        : []
     )
     const points =
       format === "candles"

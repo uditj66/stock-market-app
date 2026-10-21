@@ -41,6 +41,7 @@ import { mergeMinuteCandles } from "@/lib/stox/candles"
 import { type Fundamentals, type Instrument } from "@/lib/stox/catalogue"
 import {
   CHART_RANGES,
+  CHART_INTERVALS,
   marketDate,
   type ChartRange,
 } from "@/lib/stox/chart-history"
@@ -119,7 +120,8 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
     [showVolume, setShowVolume] = useState(false),
     [side, setSide] = useState<"buy" | "sell" | null>(null)
   const live = useLiveFeed([i.key])
-  const resolution = range === "1D" ? (line ? "1" : interval) : "day"
+  const resolution =
+    range === "1D" ? (line ? "1" : interval) : CHART_INTERVALS[range].interval
   const chart = useRemote<{
     data: Candle[]
     sessions?: TradingSession[]
@@ -127,7 +129,7 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
   }>(
     `/api/market?type=history&key=${encodeURIComponent(i.key)}&range=${range}&format=candles&interval=${resolution}&reconnect=${live.epoch}`,
     0,
-    range === "1D" ? MARKET.candlePollMs : 0
+    CHART_INTERVALS[range].timed ? MARKET.candlePollMs : 0
   )
   const research = useRemote<{
     data: Instrument
@@ -160,7 +162,8 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
   const today = marketDate(new Date())
   const previousClose =
     range === "1D" && sessionDate === today ? q?.close : null
-  const rangeStart = previousClose ?? candles[0]?.close
+  const rangeStart =
+    previousClose ?? candles[0]?.rangeStartClose ?? candles[0]?.close
   const rangeEnd = candles.at(-1)?.close
   const rangeChange =
     rangeStart != null && rangeEnd != null ? rangeEnd - rangeStart : null
@@ -275,6 +278,7 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
                   volume={showVolume && i.kind !== "index"}
                   previousClose={previousClose}
                   intraday={range === "1D"}
+                  range={range}
                 />
               ) : !chart.error ? (
                 <Empty className="min-h-[300px] sm:min-h-[440px]">

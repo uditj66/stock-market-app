@@ -16,6 +16,7 @@ import { pageSchema, queryFilters } from "@/lib/stox/query"
 import { ZodError } from "zod"
 import {
   CHART_RANGES,
+  CHART_INTERVALS,
   marketDate,
   type ChartRange,
 } from "@/lib/stox/chart-history"
@@ -82,7 +83,14 @@ export async function GET(request: Request) {
           "INVALID_INPUT",
           "Choose a valid listing and chart range."
         )
-      const data = await history(key, range, format, interval)
+      const data = await history(
+        key,
+        range,
+        format,
+        range === "1D"
+          ? interval
+          : CHART_INTERVALS[range as ChartRange].interval
+      )
       const sessionDate =
         range === "1D" && data.length ? marketDate(data.at(-1).time) : null
       return Response.json({

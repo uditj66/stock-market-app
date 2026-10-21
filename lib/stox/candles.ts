@@ -6,6 +6,9 @@ export type Candle = {
   close: number
   volume: number | null
   observedAt?: string
+  periodStart?: string
+  inProgress?: boolean
+  rangeStartClose?: number
 }
 export type TradingSession = { start: string; end: string }
 export function normalizeCandles(rows: unknown[]): Candle[] {

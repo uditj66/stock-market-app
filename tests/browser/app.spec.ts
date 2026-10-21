@@ -424,6 +424,18 @@ test("chart ranges, hover, volume and unavailable states", async ({
   await expect(page.getByText(/Showing last available session/)).toBeVisible()
   const box = await plot.boundingBox()
   expect(box?.height).toBe(info.project.name === "mobile" ? 300 : 440)
+  await plot.scrollIntoViewIfNeeded()
+  const lineBounds = await plot.boundingBox()
+  await page.mouse.move(
+    lineBounds!.x + lineBounds!.width / 2,
+    lineBounds!.y + lineBounds!.height / 2
+  )
+  await expect(page.getByRole("tooltip")).toBeVisible()
+  const tipBounds = await page.getByRole("tooltip").boundingBox()
+  expect(tipBounds!.x).toBeGreaterThanOrEqual(lineBounds!.x)
+  expect(tipBounds!.x + tipBounds!.width).toBeLessThanOrEqual(
+    lineBounds!.x + lineBounds!.width
+  )
   await page.screenshot({
     path: `test-results/chart-line-${info.project.name}.png`,
     fullPage: true,
@@ -441,6 +453,32 @@ test("chart ranges, hover, volume and unavailable states", async ({
     bounds!.y + bounds!.height * 0.5
   )
   await expect(page.getByLabel("Chart values")).toContainText("O")
+  await expect(page.getByRole("tooltip")).toBeVisible()
+  await expect(page.getByRole("tooltip")).toContainText("IST")
+  await expect(page.getByTestId("chart-marker")).toBeVisible()
+  await expect(page.getByTestId("chart-baseline")).toContainText("%")
+  await page.mouse.move(0, 0)
+  await expect(page.getByRole("tooltip")).toBeHidden()
+  if (info.project.name === "mobile") {
+    const touch = await page.context().newCDPSession(page)
+    const x = bounds!.x + bounds!.width * 0.5
+    const y = bounds!.y + bounds!.height * 0.5
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x, y }],
+    })
+    await expect(page.getByRole("tooltip")).toBeVisible()
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: x + 20, y }],
+    })
+    await expect(page.getByTestId("chart-marker")).toBeVisible()
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    })
+    await touch.detach()
+  }
   await page.screenshot({
     path: `test-results/chart-candles-${info.project.name}.png`,
     fullPage: true,
@@ -452,8 +490,12 @@ test("chart ranges, hover, volume and unavailable states", async ({
         new URL(r.url()).searchParams.get("range") === range
     )
     await page.getByRole("button", { name: range, exact: true }).click()
-    await response
+    const result = await response
+    expect(new URL(result.url()).searchParams.get("interval")).toBe(
+      range === "1W" ? "5" : range === "1M" ? "60" : "day"
+    )
     await expect(candles).toBeVisible()
+    await expect(page.getByRole("tooltip")).toBeHidden()
     await expect(page.getByLabel("Candle interval")).toHaveCount(0)
   }
   expect(

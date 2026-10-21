@@ -14,6 +14,8 @@ import {
 import { money } from "@/lib/stox/domain"
 import type { Candle } from "@/lib/stox/candles"
 import { chartUpdate } from "@/lib/stox/chart-update"
+import { CHART_INTERVALS, type ChartRange } from "@/lib/stox/chart-history"
+import { chartChange, chartDate } from "@/lib/stox/chart-inspection"
 
 export const CandleChart = memo(function CandleChart({
   candles,
@@ -21,14 +23,20 @@ export const CandleChart = memo(function CandleChart({
   volume = false,
   previousClose,
   intraday = true,
+  range = "1D",
 }: {
   candles: Candle[]
   line: boolean
   volume?: boolean
   previousClose?: number | null
   intraday?: boolean
+  range?: ChartRange
 }) {
   const host = useRef<HTMLDivElement>(null)
+  const tooltip = useRef<HTMLDivElement>(null)
+  const baselineLabel = useRef<HTMLDivElement>(null)
+  const marker = useRef<HTMLDivElement>(null)
+  const initialClose = useRef(candles[0]?.rangeStartClose ?? candles[0]?.close)
   const update = useRef<((rows: Candle[]) => void) | null>(null)
   const { resolvedTheme } = useTheme()
   const [hover, setHover] = useState<Candle | null>(null)
@@ -36,8 +44,7 @@ export const CandleChart = memo(function CandleChart({
     () => new Map(candles.map((candle) => [candle.time, candle])),
     [candles]
   )
-  const selected =
-    (hover && candlesByTime.get(hover.time)) || candles.at(-1)
+  const selected = (hover && candlesByTime.get(hover.time)) || candles.at(-1)
 
   useEffect(() => {
     if (!host.current) return
@@ -59,13 +66,13 @@ export const CandleChart = memo(function CandleChart({
       },
       timeScale: {
         visible: false,
-        timeVisible: intraday,
+        timeVisible: CHART_INTERVALS[range].timed,
         rightOffset: 2,
         fixLeftEdge: true,
         fixRightEdge: true,
       },
       crosshair: {
-        mode: CrosshairMode.Normal,
+        mode: CrosshairMode.Magnet,
         vertLine: {
           color: subtle,
           style: LineStyle.Dashed,
@@ -95,9 +102,10 @@ export const CandleChart = memo(function CandleChart({
           wickDownColor: negative,
           borderVisible: false,
         })
-    if (intraday && previousClose != null) {
+    const baseline = previousClose ?? initialClose.current
+    if (baseline != null) {
       series.createPriceLine({
-        price: previousClose,
+        price: baseline,
         color: subtle,
         lineWidth: 1,
         lineStyle: LineStyle.Dashed,
@@ -115,12 +123,49 @@ export const CandleChart = memo(function CandleChart({
       ?.priceScale()
       .applyOptions({ scaleMargins: { top: 0.83, bottom: 0 } })
     let lookup = new Map<number, Candle>()
+    let active: Candle | null = null
+    const changeText = (c: Candle) => {
+      if (baseline == null) return ""
+      const { change, percent } = chartChange(c.close, baseline)
+      return `${change >= 0 ? "+" : "−"}${money(Math.abs(change))}${percent == null ? "" : ` (${percent >= 0 ? "+" : ""}${percent.toFixed(2)}%)`}`
+    }
+    const positionBaseline = () => {
+      if (!baselineLabel.current || baseline == null) return
+      const c = active ?? previous.at(-1)
+      baselineLabel.current.textContent = c ? changeText(c) : ""
+      baselineLabel.current.style.color =
+        c && c.close < baseline ? negative : positive
+      const y = series.priceToCoordinate(baseline)
+      baselineLabel.current.style.top = `${Math.max(2, Math.min(host.current!.clientHeight - 25, (y ?? 0) - 22))}px`
+    }
     chart.subscribeCrosshairMove((event) => {
-      setHover(
+      const c =
         event.point && event.time
           ? (lookup.get(Number(event.time)) ?? null)
           : null
-      )
+      active = c
+      setHover((prior) => (prior?.time === c?.time ? prior : c))
+      if (tooltip.current && marker.current) {
+        tooltip.current.hidden = !c
+        marker.current.hidden = !c
+        if (c) {
+          tooltip.current.textContent = `${money(c.close)} | ${chartDate(c, range)} · ${changeText(c)}`
+          const x =
+            chart
+              .timeScale()
+              .timeToCoordinate(
+                Math.floor(Date.parse(c.time) / 1000) as UTCTimestamp
+              ) ?? 0
+          const y = series.priceToCoordinate(c.close) ?? 0
+          tooltip.current.style.left = `${Math.max(4, Math.min(host.current!.clientWidth - tooltip.current.offsetWidth - 4, x - tooltip.current.offsetWidth / 2))}px`
+          tooltip.current.style.top = `${Math.max(30, Math.min(host.current!.clientHeight - tooltip.current.offsetHeight - 4, y - tooltip.current.offsetHeight - 18))}px`
+          marker.current.style.left = `${x}px`
+          marker.current.style.top = `${y}px`
+          marker.current.style.background =
+            baseline != null && c.close < baseline ? negative : positive
+        }
+      }
+      positionBaseline()
     })
     let fitted = false
     let previous: Candle[] = []
@@ -128,7 +173,7 @@ export const CandleChart = memo(function CandleChart({
       if (line)
         series.applyOptions({
           color:
-            (next.at(-1)?.close ?? 0) >= (previousClose ?? next[0]?.close ?? 0)
+            (next.at(-1)?.close ?? 0) >= (baseline ?? next[0]?.close ?? 0)
               ? positive
               : negative,
         })
@@ -165,12 +210,17 @@ export const CandleChart = memo(function CandleChart({
         chart.timeScale().fitContent()
         fitted = true
       }
+      positionBaseline()
     }
+    chart.timeScale().subscribeVisibleLogicalRangeChange(positionBaseline)
+    const observer = new ResizeObserver(positionBaseline)
+    observer.observe(host.current)
     return () => {
+      observer.disconnect()
       update.current = null
       chart.remove()
     }
-  }, [line, volume, resolvedTheme, previousClose, intraday])
+  }, [line, volume, resolvedTheme, previousClose, intraday, range])
 
   useEffect(() => {
     update.current?.(candles)
@@ -219,23 +269,39 @@ export const CandleChart = memo(function CandleChart({
         </div>
         {selected && (
           <span className="text-muted-foreground">
-            {new Date(selected.time).toLocaleString("en-IN", {
-              timeZone: "Asia/Kolkata",
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-              ...(intraday ? { hour: "2-digit", minute: "2-digit" } : {}),
-            })}
-            {intraday ? " IST" : ""}
+            {chartDate(selected, range)}
           </span>
         )}
       </div>
-      <div
-        ref={host}
-        role="img"
-        aria-label={`${line ? "Line" : "Candlestick"} price chart, ${candles.length} candles. Zoom and drag to explore.`}
-        className="h-[300px] w-full sm:h-[440px]"
-      />
+      <div className="relative" data-testid="price-chart">
+        <div
+          ref={host}
+          role="img"
+          aria-label={`${line ? "Line" : "Candlestick"} price chart, ${candles.length} candles. Zoom and drag to explore.`}
+          className="h-[300px] w-full sm:h-[440px]"
+        />
+        <div
+          ref={baselineLabel}
+          data-testid="chart-baseline"
+          className="pointer-events-none absolute right-2 z-10 rounded bg-background/90 px-2 text-xs tabular-nums"
+        />
+        <div
+          ref={tooltip}
+          hidden
+          role="tooltip"
+          className="pointer-events-none absolute z-20 max-w-[calc(100%-8px)] rounded border bg-background/95 px-3 py-2 text-xs tabular-nums shadow-sm"
+        />
+        <div
+          ref={marker}
+          hidden
+          data-testid="chart-marker"
+          className="pointer-events-none absolute z-10 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-4 ring-current/20"
+        />
+      </div>
+      <span className="text-xs text-muted-foreground">
+        {range === "1D" ? "Intraday" : CHART_INTERVALS[range].label} closing
+        prices
+      </span>
       <p className="text-[10px] text-muted-foreground">
         Charts by{" "}
         <a

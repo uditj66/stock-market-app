@@ -12,6 +12,8 @@ export function chartUpdate(
     a.high === b.high &&
     a.low === b.low &&
     a.close === b.close &&
+    a.inProgress === b.inProgress &&
+    a.periodStart === b.periodStart &&
     a.volume === b.volume
   if (
     next.length < previous.length ||
