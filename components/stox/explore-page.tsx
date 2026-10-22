@@ -100,7 +100,7 @@ export function ExplorePage({ openSearch }: { openSearch: () => void }) {
                     </div>
                   )}
                   <p className="mt-3 text-[10px] text-muted-foreground">
-                    Observation: {stamp(q?.asOf)}
+                    {q?.cached ? "Cached · " : ""}Observation: {stamp(q?.asOf)}
                   </p>
                 </CardContent>
               </Card>

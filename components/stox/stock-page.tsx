@@ -36,7 +36,6 @@ import { Spinner } from "@/components/ui/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useLiveFeed } from "@/hooks/use-live-feed"
 import { useRemote } from "@/hooks/use-remote"
-import type { Candle, TradingSession } from "@/lib/stox/candles"
 import { mergeMinuteCandles } from "@/lib/stox/candles"
 import { type Fundamentals, type Instrument } from "@/lib/stox/catalogue"
 import {
@@ -50,7 +49,6 @@ import {
   formatInstrumentValue,
   formatMarketChange,
 } from "@/lib/stox/market-format"
-import { MARKET } from "@/lib/stox/market-config"
 import { isCurrentQuote } from "@/lib/stox/quote-freshness"
 import { cn } from "@/lib/utils"
 import {
@@ -61,7 +59,10 @@ import {
 } from "lucide-react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { useChartHistory } from "@/hooks/use-chart-history"
+import { chartResources, chartKey } from "@/lib/stox/chart-resource"
+import { readMarketCache, writeMarketCache } from "@/lib/stox/market-storage"
 import { MarketOption, MarketSelect } from "./market-select"
 import { useMarketKeys, useStox } from "./provider"
 import {
@@ -75,19 +76,18 @@ import {
   useClock,
 } from "./ui-patterns"
 
-export const CandleChart = dynamic(
-  () => import("./candle-chart").then((module) => module.CandleChart),
-  {
-    ssr: false,
-    loading: () => (
-      <Skeleton
-        role="status"
-        aria-label="Loading price chart"
-        className="h-[360px] w-full sm:h-[500px]"
-      />
-    ),
-  }
-)
+const loadCandleChart = () =>
+  import("./candle-chart").then((module) => module.CandleChart)
+export const CandleChart = dynamic(loadCandleChart, {
+  ssr: false,
+  loading: () => (
+    <Skeleton
+      role="status"
+      aria-label="Loading price chart"
+      className="h-[360px] w-full sm:h-[500px]"
+    />
+  ),
+})
 
 export function StockResolver({
   value,
@@ -96,12 +96,48 @@ export function StockResolver({
   value: string
   initial?: Instrument
 }) {
-  const remote = useRemote<{ data: Instrument }>(
-    initial
-      ? null
-      : `/api/market?type=instrument&key=${encodeURIComponent(value)}`
+  const [cachedInstrument, setCachedInstrument] = useState<Instrument | null>(
+    null
   )
-  const i = initial ?? remote.data?.data
+  useEffect(() => {
+    let active = true
+    void loadCandleChart().catch(() => {})
+    if (/^(NSE|BSE)_(EQ|INDEX)\|/.test(value))
+      void chartResources.load({
+        instrument: value,
+        range: "1D",
+        interval: "1",
+      })
+    void readMarketCache(`instrument:${value}`).then((stored) => {
+      const i = stored as Instrument | undefined
+      if (
+        active &&
+        i?.key === value &&
+        ["equity", "index", "etf"].includes(i.kind) &&
+        typeof i.name === "string" &&
+        ["NSE", "BSE"].includes(i.exchange)
+      )
+        setCachedInstrument(i)
+    })
+    return () => {
+      active = false
+    }
+  }, [value])
+  const remote = useRemote<{ data: Instrument }>(
+    `/api/market?type=instrument&key=${encodeURIComponent(value)}&metadataOnly=true`
+  )
+  const i =
+    remote.data?.data ??
+    initial ??
+    (cachedInstrument?.key === value ? cachedInstrument : null)
+  useEffect(() => {
+    if (remote.data?.data)
+      void writeMarketCache(
+        `instrument:${remote.data.data.key}`,
+        "instrument",
+        remote.data.data
+      )
+  }, [remote.data])
   return i ? (
     <StockPage instrument={i} />
   ) : remote.loading ? (
@@ -118,23 +154,56 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
   const { quotes, watch, account, notify } = useStox(),
     q = quotes[i.key],
     now = useClock()
-  const [range, setRange] = useState<ChartRange>("1D"),
+  const [requestedRange, setRange] = useState<ChartRange>("1D"),
     [interval, setIntervalValue] = useState("5"),
     [line, setLine] = useState(true),
     [showVolume, setShowVolume] = useState(false),
     [side, setSide] = useState<"buy" | "sell" | null>(null)
   const live = useLiveFeed([i.key])
-  const resolution =
-    range === "1D" ? (line ? "1" : interval) : CHART_INTERVALS[range].interval
-  const chart = useRemote<{
-    data: Candle[]
-    sessions?: TradingSession[]
-    sessionDate?: string | null
-  }>(
-    `/api/market?type=history&key=${encodeURIComponent(i.key)}&range=${range}&format=candles&interval=${resolution}&reconnect=${live.epoch}`,
-    0,
-    CHART_INTERVALS[range].timed ? MARKET.candlePollMs : 0
+  const requestedResolution =
+    requestedRange === "1D"
+      ? line
+        ? "1"
+        : interval
+      : CHART_INTERVALS[requestedRange].interval
+  const chart = useChartHistory(
+    { instrument: i.key, range: requestedRange, interval: requestedResolution },
+    live.epoch
   )
+  const chartData = chart.displayed?.data
+  const range = chart.displayed?.request.range ?? requestedRange
+  const resolution = chart.displayed?.request.interval ?? requestedResolution
+  const pending =
+    !!chart.displayed &&
+    chartKey(chart.displayed.request) !== chartKey(chart.requested.request)
+  const warmTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const selectionStarted = useRef(0)
+  useEffect(() => {
+    if (chartData && !pending && selectionStarted.current) {
+      performance.measure("stox:chart-selection", {
+        start: selectionStarted.current,
+        duration: performance.now() - selectionStarted.current,
+        detail: { instrument: i.key, range },
+      })
+      selectionStarted.current = 0
+    }
+  }, [chartData, pending, i.key, range])
+  useEffect(() => () => clearTimeout(warmTimer.current), [])
+  function warmRange(r: ChartRange) {
+    clearTimeout(warmTimer.current)
+    warmTimer.current = setTimeout(() => {
+      void chartResources.load(
+        {
+          instrument: i.key,
+          range: r,
+          interval:
+            r === "1D" ? (line ? "1" : interval) : CHART_INTERVALS[r].interval,
+        },
+        false,
+        true
+      )
+    }, 150)
+  }
   const research = useRemote<{
     data: Instrument
     fundamentals: Fundamentals | null
@@ -144,8 +213,8 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
     saved = account?.watchlist.includes(i.key),
     researchOnly =
       i.kind === "index" || i.lotSize !== 1 || i.status !== "active"
-  const historicalCandles = chart.data?.data
-  const chartSessions = chart.data?.sessions
+  const historicalCandles = chartData?.data
+  const chartSessions = chartData?.sessions
   const liveCandles = live.candles?.[i.key]
   const candles = useMemo(
     () =>
@@ -162,7 +231,7 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
   const sessionDate =
     range === "1D" && candles.length
       ? marketDate(candles.at(-1)!.time)
-      : chart.data?.sessionDate
+      : chartData?.sessionDate
   const today = marketDate(new Date())
   const previousClose =
     range === "1D" && sessionDate === today ? q?.close : null
@@ -292,13 +361,15 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
                     )}
                 </div>
                 <Badge variant="outline">
-                  {live.state === "Live"
-                    ? "Live"
-                    : live.state === "Market closed"
-                      ? "Market closed"
-                      : q && now - Date.parse(q.receivedAt) > 60000
-                        ? "Stale quote"
-                        : "Latest available quote"}
+                  {q?.cached
+                    ? "Cached quote"
+                    : live.state === "Live"
+                      ? "Live"
+                      : live.state === "Market closed"
+                        ? "Market closed"
+                        : q && now - Date.parse(q.receivedAt) > 60000
+                          ? "Stale quote"
+                          : "Latest available quote"}
                 </Badge>
               </div>
               <CardDescription>
@@ -320,9 +391,37 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
               </CardDescription>
             </ChartHeader>
             <ChartContent>
-              <ErrorBox message={chart.error} retry={chart.retry} />
-              {chart.loading ? (
-                <Skeleton className="h-[360px] w-full sm:h-[500px]" />
+              {(pending ||
+                chart.requested.refreshing ||
+                chart.displayed?.cached) && (
+                <p role="status" className="mb-3 text-xs text-muted-foreground">
+                  {pending
+                    ? chart.requested.error
+                      ? `Showing ${range} · ${requestedRange} unavailable`
+                      : `Showing ${range} · Loading ${requestedRange}…`
+                    : chartData
+                      ? chart.requested.refreshing
+                        ? `${chart.displayed?.cached ? "Cached · " : ""}Refreshing…`
+                        : "Cached"
+                      : "Loading chart…"}
+                  {chartData &&
+                    ` · Updated ${stamp(chartData.cacheUpdatedAt ?? new Date(chart.displayed!.receivedAt).toISOString())}`}
+                </p>
+              )}
+              <ErrorBox
+                message={
+                  chart.requested.error
+                    ? `${requestedRange}: ${chart.requested.error}`
+                    : ""
+                }
+                retry={chart.retry}
+              />
+              {!chartData && !chart.requested.error ? (
+                <Skeleton
+                  role="status"
+                  aria-label="Loading chart"
+                  className="h-[360px] w-full sm:h-[500px]"
+                />
               ) : candles.length ? (
                 <CandleChart
                   key={`${i.key}:${range}:${resolution}:${line}:${showVolume}`}
@@ -334,7 +433,7 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
                   range={range}
                   unit={isIndex ? "index" : "currency"}
                 />
-              ) : !chart.error ? (
+              ) : !chart.requested.error ? (
                 <Empty className="min-h-[300px] sm:min-h-[440px]">
                   <EmptyHeader>
                     <EmptyTitle>Price history unavailable</EmptyTitle>
@@ -355,14 +454,51 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
                   className="chart-ranges"
                   value={[range]}
                   onValueChange={(v) => {
-                    if (v[0]) setRange(v[0] as ChartRange)
+                    if (v[0]) {
+                      selectionStarted.current = performance.now()
+                      setRange(v[0] as ChartRange)
+                    }
                   }}
                   aria-label="Chart time range"
                   variant="outline"
                   spacing={2}
                 >
                   {CHART_RANGES.map((r) => (
-                    <ToggleGroupItem key={r} value={r} className="rounded-full">
+                    <ToggleGroupItem
+                      key={r}
+                      value={r}
+                      data-testid={`chart-range-${r}`}
+                      onClick={() => {
+                        if (pending && r === range) setRange(r)
+                      }}
+                      className="rounded-full"
+                      data-pending={
+                        pending &&
+                        !chart.requested.error &&
+                        requestedRange === r
+                          ? "true"
+                          : undefined
+                      }
+                      aria-label={
+                        pending &&
+                        !chart.requested.error &&
+                        requestedRange === r
+                          ? `${r} loading`
+                          : r
+                      }
+                      onPointerEnter={() => warmRange(r)}
+                      onFocus={() => warmRange(r)}
+                      onPointerLeave={() => clearTimeout(warmTimer.current)}
+                      onBlur={() => clearTimeout(warmTimer.current)}
+                    >
+                      {pending &&
+                        !chart.requested.error &&
+                        requestedRange === r && (
+                          <Spinner
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                          />
+                        )}
                       {r}
                     </ToggleGroupItem>
                   ))}
@@ -388,7 +524,7 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
                 {range === "1D" && !line && (
                   <MarketSelect
                     aria-label="Candle interval"
-                    value={interval}
+                    value={resolution}
                     onValueChange={(value) => setIntervalValue(value)}
                   >
                     {["1", "5", "15", "60"].map((v) => (

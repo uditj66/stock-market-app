@@ -10,4 +10,5 @@ export {
   tradingSessions,
   quotes,
   history,
+  historyResult,
 } from "./market-data"

@@ -532,6 +532,136 @@ test("chart ranges, hover, volume and unavailable states", async ({
   expect(errors).toEqual([])
 })
 
+test("cached chart ranges survive delayed requests, reloads and new tabs", async ({
+  page,
+  context,
+}, info) => {
+  test.setTimeout(90000)
+  let delayAll = false
+  const counts: Record<string, number> = {}
+  await page.route("**/api/market*", async (route) => {
+    const p = new URL(route.request().url()).searchParams
+    if (p.get("type") !== "history") {
+      if (delayAll) await new Promise((resolve) => setTimeout(resolve, 2000))
+      return route.fallback()
+    }
+    const range = p.get("range")!
+    counts[range] = (counts[range] ?? 0) + 1
+    if (delayAll || range === "1Y" || range === "1M")
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+    if (range === "3M")
+      return route.fulfill({
+        status: 401,
+        json: {
+          error: { code: "TOKEN_EXPIRED", message: "History token expired" },
+        },
+      })
+    const data = Array.from({ length: range === "1D" ? 3 : 5 }, (_, n) => ({
+      time: new Date(
+        Date.parse("2026-10-20T03:45:00Z") + n * 60000
+      ).toISOString(),
+      open: 100,
+      high: 110,
+      low: 90,
+      close: 100 + n,
+      volume: 100,
+    }))
+    return route.fulfill({
+      json: {
+        data,
+        cacheUpdatedAt: new Date().toISOString(),
+        cacheState: "fresh",
+        sessionDate: "2026-10-20",
+      },
+    })
+  })
+  await page.goto(`/stocks/${encodeURIComponent(indices[0].key)}`)
+  const plot = page.getByRole("img", { name: /Line price chart/ })
+  await expect(plot).toHaveAttribute("aria-label", /3 candles/)
+  expect(counts["1D"]).toBe(1)
+  await page.getByTestId("chart-range-1Y").click()
+  await expect(page.getByText(/Showing 1D · Loading 1Y/)).toBeVisible()
+  await expect(plot).toHaveAttribute("aria-label", /3 candles/)
+  await page.screenshot({
+    path: `test-results/chart-range-pending-${info.project.name}.png`,
+    fullPage: true,
+  })
+  await expect(page.getByTestId("chart-range-1D")).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  )
+  await expect(plot).toHaveAttribute("aria-label", /5 candles/)
+  const before = counts["1D"]
+  await page.getByTestId("chart-range-1D").click()
+  await expect(plot).toHaveAttribute("aria-label", /3 candles/)
+  const cachedDuration = await page.evaluate(() => {
+    const entries = performance.getEntriesByName(
+      "stox:chart-selection"
+    ) as PerformanceMeasure[]
+    return entries.filter((e) => e.detail?.range === "1D").at(-1)?.duration
+  })
+  expect(cachedDuration).toBeLessThan(100)
+  console.log(
+    `${info.project.name}: cached chart range rendered in ${cachedDuration?.toFixed(1)} ms`
+  )
+  expect(counts["1D"]).toBe(before)
+  await page.getByTestId("chart-range-1M").click()
+  await expect(page.getByText(/Loading 1M/)).toBeVisible()
+  await page.getByTestId("chart-range-1Y").click()
+  await expect(plot).toHaveAttribute("aria-label", /5 candles/)
+  await page.getByTestId("chart-range-3M").click()
+  await expect(page.getByText(/History token expired/)).toBeVisible()
+  await expect(plot).toBeVisible()
+  await expect(page.getByTestId("chart-range-1Y")).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  )
+  delayAll = true
+  await page.reload()
+  await expect(plot).toHaveAttribute("aria-label", /3 candles/, {
+    timeout: 1500,
+  })
+  await expect(page.getByText(/Cached ·/).first()).toBeVisible()
+  await expect(page.getByText("Cached quote", { exact: true })).toBeVisible()
+  const tab = await context.newPage()
+  await mockMarket(tab)
+  await tab.routeWebSocket("wss://stox-feed.example/test", (socket) =>
+    socket.onMessage(() => socket.send(JSON.stringify({ state: "Snapshot" })))
+  )
+  await tab.route("**/api/market*", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+    return route.fallback()
+  })
+  await tab.goto(`/stocks/${encodeURIComponent(indices[0].key)}`)
+  await expect(
+    tab.getByRole("img", { name: /Line price chart, 3 candles/ })
+  ).toBeVisible({ timeout: 1500 })
+  await expect(tab.getByText(/Cached ·/).first()).toBeVisible()
+  await tab.close()
+})
+
+test("charts load normally when persistent storage is unavailable", async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on("pageerror", (error) => errors.push(error.message))
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "indexedDB", {
+      get() {
+        throw new Error("Storage disabled")
+      },
+    })
+  )
+  await page.goto(`/stocks/${encodeURIComponent(indices[0].key)}`)
+  await expect(
+    page.getByRole("img", { name: /Line price chart, 2 candles/ })
+  ).toBeVisible()
+  await expect(
+    page.getByText("Index points · Intraday closing prices", { exact: true })
+  ).toBeVisible()
+  expect(errors).toEqual([])
+})
+
 test("index pages use points and a full-width research layout", async ({
   page,
 }, info) => {
@@ -609,14 +739,12 @@ test("index pages use points and a full-width research layout", async ({
   }
   await page.goto("/watchlists")
   for (const i of indices) {
-    const row = page
-      .getByRole("row")
-      .filter({
-        has: page.getByRole("link", {
-          name: `${i.name} ${i.symbol} ${i.exchange}`,
-          exact: true,
-        }),
-      })
+    const row = page.getByRole("row").filter({
+      has: page.getByRole("link", {
+        name: `${i.name} ${i.symbol} ${i.exchange}`,
+        exact: true,
+      }),
+    })
     await expect(row).toContainText("100.00")
     await expect(row).not.toContainText("₹")
   }

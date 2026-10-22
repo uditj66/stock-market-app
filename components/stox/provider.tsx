@@ -15,6 +15,7 @@ import { browserDatabase } from "@/lib/stox/supabase-browser"
 import type { Account, Quote } from "@/lib/stox/domain"
 import { INDEX_KEYS, type Instrument } from "@/lib/stox/catalogue"
 import { MARKET } from "@/lib/stox/market-config"
+import { readMarketKind, writeMarketCache } from "@/lib/stox/market-storage"
 
 type Session = { status: string; asOf: string } | null
 type Store = {
@@ -60,18 +61,90 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
     accountInFlight = useRef<Promise<void> | null>(null),
     watchLocks = useRef(new Set<string>())
   const notify = useCallback((message: string) => setNotice(message), [])
+  const persistenceKeys = useRef<string[]>(INDEX_KEYS)
+  useEffect(() => {
+    persistenceKeys.current = [
+      ...new Set([...visibleKeys, ...INDEX_KEYS]),
+    ].slice(0, 50)
+  }, [visibleKeys])
   const setVisibleKeys = useCallback(
     (keys: string[]) => setVisibleKeysState(keys),
     []
   )
-  const mergeInstruments = useCallback(
-    (list: Instrument[]) =>
-      setInstruments((prev) => ({
-        ...prev,
-        ...Object.fromEntries(list.map((i) => [i.key, i])),
-      })),
-    []
-  )
+  const mergeInstruments = useCallback((list: Instrument[]) => {
+    setInstruments((prev) => ({
+      ...prev,
+      ...Object.fromEntries(list.map((i) => [i.key, i])),
+    }))
+    for (const i of list
+      .filter((i) => persistenceKeys.current.includes(i.key))
+      .slice(0, 50))
+      void writeMarketCache(`instrument:${i.key}`, "instrument", i)
+  }, [])
+  useEffect(() => {
+    let active = true
+    void readMarketKind("quote").then((rows) => {
+      if (!active) return
+      const restored: Record<string, Quote> = {}
+      for (const row of rows) {
+        const q = row as Quote
+        if (
+          q &&
+          typeof q.key === "string" &&
+          Number.isFinite(Date.parse(q.asOf)) &&
+          Number.isFinite(Date.parse(q.receivedAt)) &&
+          (q.price === null ||
+            (typeof q.price === "number" && Number.isFinite(q.price)))
+        )
+          restored[q.key] = {
+            ...q,
+            cached: true,
+            verifiedTime: false,
+            delivery: undefined,
+          }
+      }
+      setQuotes((current) => mergeQuotes(current, restored))
+    })
+    void readMarketKind("instrument").then((rows) => {
+      if (!active) return
+      const restored = rows.filter(
+        (r): r is Instrument =>
+          !!r &&
+          typeof r === "object" &&
+          typeof (r as Instrument).key === "string" &&
+          typeof (r as Instrument).name === "string" &&
+          ["index", "equity", "etf"].includes((r as Instrument).kind)
+      )
+      setInstruments((current) => ({
+        ...Object.fromEntries(restored.map((r) => [r.key, r])),
+        ...current,
+      }))
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+  const persistQuotes = useRef(quotes)
+  useEffect(() => {
+    persistQuotes.current = quotes
+  }, [quotes])
+  useEffect(() => {
+    const written = new Map<string, string>()
+    const timer = setInterval(() => {
+      for (const key of persistenceKeys.current) {
+        const q = persistQuotes.current[key]
+        if (
+          q &&
+          !q.cached &&
+          written.get(`quote:${key}`) !== JSON.stringify(q)
+        ) {
+          written.set(`quote:${key}`, JSON.stringify(q))
+          void writeMarketCache(`quote:${key}`, "quote", q)
+        }
+      }
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [])
   useEffect(() => {
     setReady(true)
     const db = browserDatabase()

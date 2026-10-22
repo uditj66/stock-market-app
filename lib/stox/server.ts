@@ -26,6 +26,9 @@ export function failure(error: unknown) {
     )
   return Response.json(
     {
+      ...(known && error.rateLimit?.retryAfterMs
+        ? { retryAfterMs: error.rateLimit.retryAfterMs }
+        : {}),
       error: {
         code: known ? error.code : "INTERNAL",
         message: known

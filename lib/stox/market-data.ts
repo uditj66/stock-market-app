@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto"
 import { database, provider, AppError } from "./data-provider"
 import { normalizeQuotes, type Quote } from "./domain"
 import { type TradingSession } from "./candles"
-import { fetchChartHistory, marketDate, type ChartRange } from "./chart-history"
+import { type ChartRange } from "./chart-history"
+import { cachedHistory } from "./history-cache"
 import { MARKET } from "./market-config"
 import type {
   Instrument,
@@ -303,64 +304,31 @@ export async function quotes(keys: string[]): Promise<Record<string, Quote>> {
   }
   return result
 }
+export async function historyResult(
+  key: string,
+  range: string,
+  format = "line",
+  interval = "5",
+  defer?: (task: () => Promise<void>) => void,
+  background = false
+) {
+  return cachedHistory(
+    key,
+    range as ChartRange,
+    format,
+    interval,
+    tradingSessions,
+    defer,
+    background
+  )
+}
 export async function history(
   key: string,
   range: string,
   format = "line",
   interval = "5"
 ) {
-  const end = new Date()
-  const db = database(),
-    cacheKey = `history:v5:${key}:${marketDate(end)}:${range}:${format}:${interval}`,
-    owner = randomUUID()
-  const { data, error } = await db.rpc("claim_market_cache_owned", {
-    p_owner: owner,
-    p_key: cacheKey,
-    p_ttl_seconds: ["1D", "1W", "1M"].includes(range)
-      ? MARKET.candlePollMs / 1000
-      : MARKET.historyTtlSeconds,
-  })
-  if (error)
-    throw new AppError("CACHE_ERROR", "Chart cache is unavailable.", 503)
-  if (!data.claimed) {
-    if (data.payload) return data.payload
-    throw new AppError("RATE_LIMIT", "Chart is updating. Please retry.", 429)
-  }
-  try {
-    const rows = await fetchChartHistory(
-      provider,
-      key,
-      range as ChartRange,
-      interval,
-      end,
-      range === "1W" || range === "1M"
-        ? await tradingSessions(
-            key.startsWith("BSE") ? "BSE" : "NSE",
-            marketDate(end)
-          )
-        : []
-    )
-    const points =
-      format === "candles"
-        ? rows.map((c) => ({
-            ...c,
-            observedAt: new Date().toISOString(),
-          }))
-        : rows.map((c) => ({ time: c.time, value: c.close }))
-    const { error, data: saved } = await db.rpc("finish_market_cache_owned", {
-      p_owner: owner,
-      p_key: cacheKey,
-      p_payload: points,
-    })
-    if (error || !saved)
-      throw new AppError("CACHE_ERROR", "Chart cache is unavailable.", 503)
-    return points
-  } finally {
-    await db.rpc("release_market_cache_owned", {
-      p_key: cacheKey,
-      p_owner: owner,
-    })
-  }
+  return (await historyResult(key, range, format, interval)).data
 }
 const timingCache = new Map<
   string,
@@ -368,14 +336,15 @@ const timingCache = new Map<
 >()
 export async function tradingSessions(
   exchange: "NSE" | "BSE",
-  date = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })
+  date = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }),
+  options: { deadline?: number; background?: boolean } = {}
 ): Promise<TradingSession[]> {
   const key = `${exchange}:${date}`,
     cached = timingCache.get(key)
   if (cached && Date.now() - cached.at < MARKET.membershipTtlMs)
     return cached.sessions
   try {
-    const raw = await provider(`/v2/market/timings/${date}`)
+    const raw = await provider(`/v2/market/timings/${date}`, options)
     if (!Array.isArray(raw.data)) return []
     const sessions = raw.data
       .filter(

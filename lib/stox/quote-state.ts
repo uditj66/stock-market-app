@@ -18,6 +18,7 @@ export function mergeQuotes(
     )
       continue
     const previous = current[key]
+    if (previous && !previous.cached && next.cached) continue
     if (!previous) {
       result[key] = next
       continue
@@ -45,6 +46,7 @@ export function quoteStatus(
   state: FeedState
 ): string {
   if (!quote) return "Snapshot"
+  if (quote.cached) return "Cached quote"
   if (state === "Market closed") return "Market closed"
   if (quote.delivery === "live") {
     if (state === "Live") return "Live price"

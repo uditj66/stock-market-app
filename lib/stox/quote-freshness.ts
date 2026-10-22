@@ -3,6 +3,7 @@ import { MARKET } from "./market-config"
 export function isCurrentQuote(quote: Quote | undefined, now = Date.now()) {
   return (
     !!quote &&
+    !quote.cached &&
     quote.verifiedTime &&
     quote.price != null &&
     Number.isFinite(quote.price) &&

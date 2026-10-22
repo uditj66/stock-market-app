@@ -2,6 +2,7 @@ import { parseTimestamp } from "./instrument-data"
 import { isCurrentQuote } from "./quote-freshness"
 
 export type Quote = {
+  cached?: boolean
   delivery?: "live"
   key: string
   price: number | null

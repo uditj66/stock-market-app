@@ -7,9 +7,8 @@ import {
   coverage,
   fundamentals,
   quotes,
-  history,
+  historyResult,
   marketSession,
-  tradingSessions,
 } from "@/lib/stox/market-server"
 import { AppError, failure } from "@/lib/stox/server"
 import { pageSchema, queryFilters } from "@/lib/stox/query"
@@ -17,10 +16,12 @@ import { ZodError } from "zod"
 import {
   CHART_RANGES,
   CHART_INTERVALS,
-  marketDate,
   type ChartRange,
 } from "@/lib/stox/chart-history"
+import { after } from "next/server"
+export const maxDuration = 60
 export async function GET(request: Request) {
+  const started = performance.now()
   try {
     const p = new URL(request.url).searchParams,
       type = p.get("type") ?? "quotes",
@@ -46,7 +47,12 @@ export async function GET(request: Request) {
         throw new AppError("NOT_FOUND", "This listing was not found.", 404)
       return Response.json({
         data: i,
-        fundamentals: i.isin ? await fundamentals(i.isin) : null,
+        fundamentals:
+          p.get("metadataOnly") === "true"
+            ? undefined
+            : i.isin
+              ? await fundamentals(i.isin)
+              : null,
       })
     }
     const keys = [
@@ -83,27 +89,22 @@ export async function GET(request: Request) {
           "INVALID_INPUT",
           "Choose a valid listing and chart range."
         )
-      const data = await history(
+      const result = await historyResult(
         key,
         range,
         format,
         range === "1D"
           ? interval
-          : CHART_INTERVALS[range as ChartRange].interval
+          : CHART_INTERVALS[range as ChartRange].interval,
+        (task) => after(task),
+        p.get("prefetch") === "true"
       )
-      const sessionDate =
-        range === "1D" && data.length ? marketDate(data.at(-1).time) : null
-      return Response.json({
-        data,
-        sessionDate,
-        ...(format === "candles" && range === "1D"
-          ? {
-              sessions: await tradingSessions(
-                key.startsWith("BSE") ? "BSE" : "NSE",
-                sessionDate ?? undefined
-              ),
-            }
-          : {}),
+      return Response.json(result, {
+        headers: {
+          "Cache-Control": "no-store",
+          "Server-Timing": `history;dur=${(performance.now() - started).toFixed(1)}`,
+          "X-Chart-Cache": result.cacheState,
+        },
       })
     }
     if (type !== "quotes")
