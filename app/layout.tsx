@@ -93,7 +93,7 @@ export default function RootLayout({
       )}
     >
       <body>
-        <ThemeProvider defaultTheme="light">
+        <ThemeProvider defaultTheme="dark">
           <StoxProvider>{children}</StoxProvider>
         </ThemeProvider>
         <SpeedInsights />

@@ -1,4 +1,5 @@
 "use client"
+import { displayName } from "@/lib/stox/format"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -19,8 +20,8 @@ import {
   type PageResult,
 } from "@/lib/stox/catalogue"
 import { ChevronRight, Search } from "lucide-react"
-import { useRouter } from "next/navigation"
-import { useState } from "react"
+import Link from "next/link"
+import { useRef, useState } from "react"
 import { MarketOption, MarketSelect } from "./market-select"
 import { Blank, ErrorBox, Loading, Mark, Pagination } from "./ui-patterns"
 
@@ -31,8 +32,8 @@ export function SearchDialog({
   open: boolean
   setOpen: (v: boolean) => void
 }) {
-  const router = useRouter(),
-    [q, setQ] = useState(""),
+  const searchInput = useRef<HTMLInputElement>(null)
+  const [q, setQ] = useState(""),
     [exchange, setExchange] = useState(""),
     [page, setPage] = useState(1)
   const request = useRemote<PageResult<Instrument>>(
@@ -43,9 +44,14 @@ export function SearchDialog({
   )
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent
+        className="sm:max-w-xl"
+        finalFocus={() =>
+          document.querySelector<HTMLButtonElement>(".shell-search")
+        }
+      >
         <DialogHeader>
-          <DialogTitle>Find your next idea</DialogTitle>
+          <DialogTitle>Search stocks and ETFs</DialogTitle>
           <DialogDescription>
             Search all supported NSE and BSE stocks, ETFs, and indices.
           </DialogDescription>
@@ -55,6 +61,7 @@ export function SearchDialog({
             <Search aria-hidden="true" />
           </InputGroupAddon>
           <InputGroupInput
+            ref={searchInput}
             aria-label="Search instruments"
             name="instrument-search"
             autoComplete="off"
@@ -82,24 +89,29 @@ export function SearchDialog({
         <ErrorBox message={request.error} retry={request.retry} />
         <div className="max-h-80 overflow-y-auto">
           {request.loading ? (
-            <Loading />
+            <Loading layout="list" label="Searching instruments" />
           ) : request.data?.data.length ? (
             request.data.data.map((i) => (
               <Button
                 key={i.key}
                 variant="ghost"
                 className="h-auto w-full justify-between py-3"
-                onClick={() => {
-                  setOpen(false)
-                  router.push(stockUrl(i))
-                }}
+                nativeButton={false}
+                role="link"
+                render={<Link href={stockUrl(i)} />}
+                onClick={() => setOpen(false)}
               >
                 <span className="flex min-w-0 items-center gap-3">
                   <Mark i={i} />
                   <span className="min-w-0 text-left">
-                    <span className="block truncate">{i.name}</span>
+                    <span
+                      className="block truncate"
+                      title={displayName(i.name)}
+                    >
+                      {displayName(i.name)}
+                    </span>
                     <span className="text-xs text-muted-foreground">
-                      {i.symbol} · {i.exchange} · {i.kind.toUpperCase()}
+                      {i.symbol} ({i.exchange})
                     </span>
                   </span>
                 </span>
@@ -110,7 +122,19 @@ export function SearchDialog({
             !request.error && (
               <Blank
                 title="No matching listings"
-                description="Try a company name, ticker, or ISIN. Each exchange listing is shown separately."
+                description="Try another company name, ticker or ISIN."
+                action={
+                  <Button
+                    onClick={() => {
+                      setQ("")
+                      setExchange("")
+                      setPage(1)
+                      searchInput.current?.focus()
+                    }}
+                  >
+                    Reset search
+                  </Button>
+                }
               />
             )
           )}

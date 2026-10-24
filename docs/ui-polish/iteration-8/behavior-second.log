@@ -1,0 +1,39 @@
+[WebServer] (node:13008) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:15212) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:16160) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:22748) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 8 tests using 2 workers
+
+(node:5888) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:23192) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:2596) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 [mobile] › tests\browser\app.spec.ts:2984:1 › iteration 8 account loading, independent failure, retry and retained data (4.6s)
+  ok 2 [desktop] › tests\browser\app.spec.ts:2984:1 › iteration 8 account loading, independent failure, retry and retained data (4.5s)
+[WebServer] (node:14520) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:18052) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 3 [mobile] › tests\browser\app.spec.ts:3046:1 › iteration 8 an old account response cannot restore a signed-out owner (6.8s)
+  ok 4 [desktop] › tests\browser\app.spec.ts:3046:1 › iteration 8 an old account response cannot restore a signed-out owner (6.8s)
+[WebServer] (node:19548) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:24828) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 6 [desktop] › tests\browser\app.spec.ts:3086:1 › iteration 8 chart data is keyboard accessible, paginated locally and refresh stable (7.0s)
+  ok 5 [mobile] › tests\browser\app.spec.ts:3086:1 › iteration 8 chart data is keyboard accessible, paginated locally and refresh stable (7.0s)
+[WebServer] (node:11732) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 8 [mobile] › tests\browser\app.spec.ts:3156:1 › iteration 8 search links, empty recovery and Orders empty action (8.1s)
+  ok 7 [desktop] › tests\browser\app.spec.ts:3156:1 › iteration 8 search links, empty recovery and Orders empty action (8.1s)
+[WebServer] (node:2472) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+  8 passed (34.6s)

@@ -1,0 +1,388 @@
+[WebServer] (node:14920) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:25072) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:15592) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 88 tests using 2 workers
+
+(node:17528) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:17064) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:19328) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:13016) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok  2 [mobile] › tests\browser\app.spec.ts:291:1 › shared feed uses one socket through navigation and subscription changes (14.0s)
+  ok  1 [desktop] › tests\browser\app.spec.ts:291:1 › shared feed uses one socket through navigation and subscription changes (14.3s)
+[WebServer] (node:15508) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok  3 [mobile] › tests\browser\app.spec.ts:324:1 › theme shortcut ignores keyless events and still toggles with D (7.5s)
+  ok  4 [desktop] › tests\browser\app.spec.ts:324:1 › theme shortcut ignores keyless events and still toggles with D (7.4s)
+  ok  6 [desktop] › tests\browser\app.spec.ts:346:1 › full-universe search, exchange distinction and a stock outside the old catalogue (11.1s)
+  ok  5 [mobile] › tests\browser\app.spec.ts:346:1 › full-universe search, exchange distinction and a stock outside the old catalogue (11.7s)
+[WebServer] (node:1532) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:13292) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok  7 [desktop] › tests\browser\app.spec.ts:384:1 › stock groups persist in URLs and chart controls work (19.1s)
+  ok  8 [mobile] › tests\browser\app.spec.ts:384:1 › stock groups persist in URLs and chart controls work (19.1s)
+[WebServer] (node:13164) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:18068) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok  9 [desktop] › tests\browser\app.spec.ts:440:1 › chart ranges, hover, volume and unavailable states (27.0s)
+  ok 10 [mobile] › tests\browser\app.spec.ts:440:1 › chart ranges, hover, volume and unavailable states (28.0s)
+[WebServer] (node:12052) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+desktop: cached chart range rendered in 40.8 ms
+mobile: cached chart range rendered in 36.9 ms
+[WebServer] (node:19396) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 12 [mobile] › tests\browser\app.spec.ts:589:1 › cached chart ranges survive delayed requests, reloads and new tabs (12.4s)
+  ok 13 [mobile] › tests\browser\app.spec.ts:698:1 › charts load normally when persistent storage is unavailable (3.2s)
+[WebServer] (node:23324) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  x  11 [desktop] › tests\browser\app.spec.ts:589:1 › cached chart ranges survive delayed requests, reloads and new tabs (12.8s)
+(node:8848) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:9596) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 15 [desktop] › tests\browser\app.spec.ts:698:1 › charts load normally when persistent storage is unavailable (4.1s)
+[WebServer] (node:14280) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:24308) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:20300) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 14 [mobile] › tests\browser\app.spec.ts:720:1 › index pages use points and a full-width research layout (30.0s)
+  ok 17 [mobile] › tests\browser\app.spec.ts:821:1 › quote refreshes keep shared status visible and price column steady (3.5s)
+[WebServer] (node:16020) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 16 [desktop] › tests\browser\app.spec.ts:720:1 › index pages use points and a full-width research layout (31.7s)
+  ok 18 [mobile] › tests\browser\app.spec.ts:867:1 › shareable screener filters, pagination, and empty results (12.0s)
+  ok 19 [desktop] › tests\browser\app.spec.ts:821:1 › quote refreshes keep shared status visible and price column steady (5.5s)
+[WebServer] (node:8188) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 21 [desktop] › tests\browser\app.spec.ts:867:1 › shareable screener filters, pagination, and empty results (14.8s)
+[WebServer] (node:14308) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:9156) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:20660) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 20 [mobile] › tests\browser\app.spec.ts:909:1 › new account is empty; saving and paper trading work outside the old catalogue (30.2s)
+[WebServer] (node:25700) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 23 [mobile] › tests\browser\app.spec.ts:950:1 › guest access protections and recovery UI (4.9s)
+  ok 22 [desktop] › tests\browser\app.spec.ts:909:1 › new account is empty; saving and paper trading work outside the old catalogue (20.9s)
+[WebServer] (node:5608) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 25 [desktop] › tests\browser\app.spec.ts:950:1 › guest access protections and recovery UI (3.6s)
+[WebServer] (node:23872) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:16600) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:21880) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:12172) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 24 [mobile] › tests\browser\app.spec.ts:967:3 › dashboard theme visual review: dark (34.4s)
+[WebServer] (node:16372) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 26 [desktop] › tests\browser\app.spec.ts:967:3 › dashboard theme visual review: dark (32.7s)
+[WebServer] (node:21224) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:22460) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:8180) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:24568) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:9888) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:2748) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 27 [mobile] › tests\browser\app.spec.ts:967:3 › dashboard theme visual review: light (33.7s)
+  -  29 [mobile] › tests\browser\app.spec.ts:1030:1 › iteration 4 responsive shell evidence
+  ok 28 [desktop] › tests\browser\app.spec.ts:967:3 › dashboard theme visual review: light (31.9s)
+[WebServer] (node:11336) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 30 [mobile] › tests\browser\app.spec.ts:1098:1 › shared menus and selected ranges (10.3s)
+  -  32 [mobile] › tests\browser\app.spec.ts:1181:1 › iteration 4 account screens and 200 percent zoom
+  ok 33 [mobile] › tests\browser\app.spec.ts:1253:1 › iteration 2 shell actions and status (5.3s)
+[WebServer] (node:25128) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:3140) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:16204) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 34 [mobile] › tests\browser\app.spec.ts:1300:1 › iteration 2 authenticated live status and paper balance (20.0s)
+[WebServer] (node:7724) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 35 [mobile] › tests\browser\app.spec.ts:1361:1 › top and mobile navigation and custom controls (6.2s)
+  ok 36 [mobile] › tests\browser\app.spec.ts:1391:1 › iteration 3 Explore rows, discovery keyboard and sticky rail (4.8s)
+[WebServer] (node:11880) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:204) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 37 [mobile] › tests\browser\app.spec.ts:1462:1 › iteration 4 order validation, ranges and disclosure keyboard (19.4s)
+  ok 31 [desktop] › tests\browser\app.spec.ts:1030:1 › iteration 4 responsive shell evidence (1.1m)
+  -  38 [mobile] › tests\browser\app.spec.ts:1603:1 › iteration 4 authenticated order evidence
+  -  40 [mobile] › tests\browser\app.spec.ts:1675:1 › iteration 5 portfolio responsive evidence
+[WebServer] (node:21948) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 39 [desktop] › tests\browser\app.spec.ts:1098:1 › shared menus and selected ranges (9.1s)
+[WebServer] (node:21652) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 41 [mobile] › tests\browser\app.spec.ts:1713:1 › iteration 5 portfolio empty, single observation and keyboard tooltips (9.1s)
+[WebServer] (node:25660) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:12620) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 43 [mobile] › tests\browser\app.spec.ts:1781:1 › iteration 5 portfolio returns, allocation and whole row links (10.4s)
+[WebServer] (node:16604) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:24664) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:18880) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:19328) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 44 [mobile] › tests\browser\app.spec.ts:1834:1 › iteration 5 portfolio unavailable prices, stale quotes and zoom reflow (12.3s)
+[WebServer] (node:18088) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:24692) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 45 [mobile] › tests\browser\app.spec.ts:1917:1 › iteration 5 long holdings table sticky header and contrast (8.7s)
+[WebServer] (node:4764) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  -  46 [mobile] › tests\browser\app.spec.ts:1995:1 › iteration 6 watchlist responsive evidence
+[WebServer] (node:15228) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:24988) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 47 [mobile] › tests\browser\app.spec.ts:2040:1 › iteration 6 inline add, duplicate prevention, removal and Undo (6.9s)
+[WebServer] (node:21480) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 48 [mobile] › tests\browser\app.spec.ts:2102:1 › iteration 6 mutation failures, pending actions and idempotent Undo (6.4s)
+[WebServer] (node:25992) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:12196) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:7120) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 49 [mobile] › tests\browser\app.spec.ts:2159:1 › iteration 6 Buy sheet reuses paper order safeguards and restores focus (13.9s)
+[WebServer] (node:11116) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:20012) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 42 [desktop] › tests\browser\app.spec.ts:1181:1 › iteration 4 account screens and 200 percent zoom (1.1m)
+  ok 50 [mobile] › tests\browser\app.spec.ts:2204:1 › iteration 6 search cancellation, empty results and retry (8.3s)
+[WebServer] (node:9156) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 51 [desktop] › tests\browser\app.spec.ts:1253:1 › iteration 2 shell actions and status (6.1s)
+[WebServer] (node:25228) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:26264) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 52 [mobile] › tests\browser\app.spec.ts:2258:1 › iteration 6 sorting, unavailable quotes, long names and zoom (14.8s)
+[WebServer] (node:12172) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:23136) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 54 [mobile] › tests\browser\app.spec.ts:2368:1 › iteration 6 watchlist contrast (7.2s)
+  ok 53 [desktop] › tests\browser\app.spec.ts:1300:1 › iteration 2 authenticated live status and paper balance (16.2s)
+  -  55 [mobile] › tests\browser\app.spec.ts:2438:1 › iteration 7 screener responsive evidence
+[WebServer] (node:24404) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 56 [desktop] › tests\browser\app.spec.ts:1361:1 › top and mobile navigation and custom controls (10.7s)
+  ok 57 [mobile] › tests\browser\app.spec.ts:2463:1 › iteration 7 screener contrast (10.6s)
+[WebServer] (node:21208) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 58 [desktop] › tests\browser\app.spec.ts:1391:1 › iteration 3 Explore rows, discovery keyboard and sticky rail (5.7s)
+[WebServer] (node:15292) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 59 [mobile] › tests\browser\app.spec.ts:2531:1 › iteration 7 presets, removable legacy filters and defaults (10.5s)
+[WebServer] (node:22056) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:10632) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 60 [desktop] › tests\browser\app.spec.ts:1462:1 › iteration 4 order validation, ranges and disclosure keyboard (21.9s)
+[WebServer] (node:18668) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 61 [mobile] › tests\browser\app.spec.ts:2569:1 › iteration 7 numeric debounce, invalid ranges and history races (21.6s)
+[WebServer] (node:14496) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:4984) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 63 [mobile] › tests\browser\app.spec.ts:2637:1 › iteration 7 sorting, columns and listing pagination (19.6s)
+[WebServer] (node:20948) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 64 [mobile] › tests\browser\app.spec.ts:2684:1 › iteration 7 Both grouping preserves exchange quotes, zero and missing ratios (4.7s)
+[WebServer] (node:21592) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 65 [mobile] › tests\browser\app.spec.ts:2766:1 › iteration 7 copy link success and failure (5.7s)
+  ok 62 [desktop] › tests\browser\app.spec.ts:1603:1 › iteration 4 authenticated order evidence (39.6s)
+  ok 66 [mobile] › tests\browser\app.spec.ts:2806:1 › iteration 7 geometry, sticky header and viewport-equivalent 200 percent reflow (12.8s)
+[WebServer] (node:21208) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 68 [mobile] › tests\browser\app.spec.ts:2856:1 › iteration 7 loading, failure retry and obsolete response cancellation (9.2s)
+[WebServer] (node:12432) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:6176) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:18252) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 67 [desktop] › tests\browser\app.spec.ts:1675:1 › iteration 5 portfolio responsive evidence (39.7s)
+[WebServer] (node:4984) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 69 [desktop] › tests\browser\app.spec.ts:1713:1 › iteration 5 portfolio empty, single observation and keyboard tooltips (5.2s)
+[WebServer] (node:22028) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:26560) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 70 [desktop] › tests\browser\app.spec.ts:1781:1 › iteration 5 portfolio returns, allocation and whole row links (5.8s)
+[WebServer] (node:11256) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:16724) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:24812) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 71 [desktop] › tests\browser\app.spec.ts:1834:1 › iteration 5 portfolio unavailable prices, stale quotes and zoom reflow (8.0s)
+[WebServer] (node:16892) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:24596) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 72 [desktop] › tests\browser\app.spec.ts:1917:1 › iteration 5 long holdings table sticky header and contrast (6.0s)
+[WebServer] (node:17784) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:19644) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:18520) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:9928) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:26516) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:23116) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:19516) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:17948) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 73 [desktop] › tests\browser\app.spec.ts:1995:1 › iteration 6 watchlist responsive evidence (19.7s)
+[WebServer] (node:204) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 74 [desktop] › tests\browser\app.spec.ts:2040:1 › iteration 6 inline add, duplicate prevention, removal and Undo (4.9s)
+[WebServer] (node:24496) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 75 [desktop] › tests\browser\app.spec.ts:2102:1 › iteration 6 mutation failures, pending actions and idempotent Undo (5.4s)
+[WebServer] (node:14848) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:3172) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 76 [desktop] › tests\browser\app.spec.ts:2159:1 › iteration 6 Buy sheet reuses paper order safeguards and restores focus (9.4s)
+[WebServer] (node:3196) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:18316) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 77 [desktop] › tests\browser\app.spec.ts:2204:1 › iteration 6 search cancellation, empty results and retry (5.3s)
+[WebServer] (node:26248) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:2056) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:11476) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 78 [desktop] › tests\browser\app.spec.ts:2258:1 › iteration 6 sorting, unavailable quotes, long names and zoom (9.4s)
+[WebServer] (node:25616) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:22552) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 79 [desktop] › tests\browser\app.spec.ts:2368:1 › iteration 6 watchlist contrast (5.4s)
+[WebServer] (node:15824) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:19132) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:5152) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:3024) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:24860) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:3812) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 80 [desktop] › tests\browser\app.spec.ts:2438:1 › iteration 7 screener responsive evidence (22.8s)
+[WebServer] (node:15148) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:10036) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 81 [desktop] › tests\browser\app.spec.ts:2463:1 › iteration 7 screener contrast (5.4s)
+  ok 82 [desktop] › tests\browser\app.spec.ts:2531:1 › iteration 7 presets, removable legacy filters and defaults (6.8s)
+[WebServer] (node:26188) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:4648) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 83 [desktop] › tests\browser\app.spec.ts:2569:1 › iteration 7 numeric debounce, invalid ranges and history races (10.1s)
+[WebServer] (node:16760) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:8476) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 84 [desktop] › tests\browser\app.spec.ts:2637:1 › iteration 7 sorting, columns and listing pagination (11.1s)
+  ok 85 [desktop] › tests\browser\app.spec.ts:2684:1 › iteration 7 Both grouping preserves exchange quotes, zero and missing ratios (2.7s)
+[WebServer] (node:13756) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 86 [desktop] › tests\browser\app.spec.ts:2766:1 › iteration 7 copy link success and failure (2.1s)
+[WebServer] (node:14992) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:10468) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:11460) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 87 [desktop] › tests\browser\app.spec.ts:2806:1 › iteration 7 geometry, sticky header and viewport-equivalent 200 percent reflow (6.4s)
+[WebServer] (node:1428) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 88 [desktop] › tests\browser\app.spec.ts:2856:1 › iteration 7 loading, failure retry and obsolete response cancellation (5.2s)
+
+
+  1) [desktop] › tests\browser\app.spec.ts:589:1 › cached chart ranges survive delayed requests, reloads and new tabs 
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator: getByRole('img', { name: /Line price chart/ })
+    Expected pattern: /3 candles/
+    Timeout: 1500ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toHaveAttribute" getByRole('img', { name: /Line price chart/ }) with timeout 1500ms
+      - waiting for getByRole('img', { name: /Line price chart/ })
+
+
+      674 |   delayAll = true
+      675 |   await page.reload()
+    > 676 |   await expect(plot).toHaveAttribute("aria-label", /3 candles/, {
+          |                      ^
+      677 |     timeout: 1500,
+      678 |   })
+      679 |   await expect(page.getByText(/Cached ·/).first()).toBeVisible()
+        at C:\Users\asus\OneDrive\Desktop\stock market app\tests\browser\app.spec.ts:676:22
+
+    Error Context: test-results\app-cached-chart-ranges-su-dcfa0-quests-reloads-and-new-tabs-desktop\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\app-cached-chart-ranges-su-dcfa0-quests-reloads-and-new-tabs-desktop\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\app-cached-chart-ranges-su-dcfa0-quests-reloads-and-new-tabs-desktop\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  Slow test file: [mobile] › tests\browser\app.spec.ts (8.4m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  1 failed
+    [desktop] › tests\browser\app.spec.ts:589:1 › cached chart ranges survive delayed requests, reloads and new tabs 
+  6 skipped
+  81 passed (12.2m)

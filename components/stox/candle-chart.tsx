@@ -9,17 +9,34 @@ import {
   ColorType,
   CrosshairMode,
   LineStyle,
+  TickMarkType,
   type UTCTimestamp,
+  type Time,
 } from "lightweight-charts"
 import {
   formatMarketValue,
   formatMarketChange,
   type MarketUnit,
 } from "@/lib/stox/market-format"
+import { formatPercent } from "@/lib/stox/format"
 import type { Candle } from "@/lib/stox/candles"
 import { chartUpdate } from "@/lib/stox/chart-update"
 import { CHART_INTERVALS, type ChartRange } from "@/lib/stox/chart-history"
+import { ChartDataTable } from "./chart-data-table"
 import { chartChange, chartDate } from "@/lib/stox/chart-inspection"
+
+const axisTime = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+})
+const axisDate = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+})
 
 export const CandleChart = memo(function CandleChart({
   candles,
@@ -40,7 +57,6 @@ export const CandleChart = memo(function CandleChart({
 }) {
   const host = useRef<HTMLDivElement>(null)
   const tooltip = useRef<HTMLDivElement>(null)
-  const baselineLabel = useRef<HTMLDivElement>(null)
   const marker = useRef<HTMLDivElement>(null)
   const initialClose = useRef(candles[0]?.rangeStartClose ?? candles[0]?.close)
   const update = useRef<((rows: Candle[]) => void) | null>(null)
@@ -55,23 +71,31 @@ export const CandleChart = memo(function CandleChart({
   useEffect(() => {
     if (!host.current) return
     const style = getComputedStyle(host.current)
-    const positive = style.getPropertyValue("--positive").trim() || "#18b887"
-    const negative = style.getPropertyValue("--negative").trim() || "#ef6262"
+    const positive = style.getPropertyValue("--positive").trim()
+    const negative = style.getPropertyValue("--negative").trim()
     const subtle = style.getPropertyValue("--muted-foreground").trim()
     const chart = createChart(host.current, {
       autoSize: true,
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
         textColor: subtle,
-        attributionLogo: true,
+        attributionLogo: false,
       },
       grid: { vertLines: { visible: false }, horzLines: { visible: false } },
       rightPriceScale: {
-        visible: false,
+        visible: true,
         scaleMargins: { top: 0.12, bottom: volume ? 0.24 : 0.08 },
       },
       timeScale: {
-        visible: false,
+        visible: true,
+        tickMarkFormatter: (time: Time, type: TickMarkType) =>
+          typeof time === "number"
+            ? (type === TickMarkType.Time ||
+              type === TickMarkType.TimeWithSeconds
+                ? axisTime
+                : axisDate
+              ).format(new Date(time * 1000))
+            : null,
         timeVisible: CHART_INTERVALS[range].timed,
         rightOffset: 2,
         fixLeftEdge: true,
@@ -84,10 +108,19 @@ export const CandleChart = memo(function CandleChart({
           style: LineStyle.Dashed,
           labelVisible: false,
         },
-        horzLine: { visible: false, labelVisible: false },
+        horzLine: {
+          visible: true,
+          labelVisible: true,
+          color: subtle,
+          style: LineStyle.Dashed,
+        },
       },
       localization: {
         locale: "en-IN",
+        timeFormatter: (time: Time) =>
+          typeof time === "number"
+            ? `${axisDate.format(new Date(time * 1000))}, ${axisTime.format(new Date(time * 1000))} IST`
+            : "",
         priceFormatter: (price: number) => formatMarketValue(price, unit),
       },
       handleScroll: { vertTouchDrag: false },
@@ -129,27 +162,16 @@ export const CandleChart = memo(function CandleChart({
       ?.priceScale()
       .applyOptions({ scaleMargins: { top: 0.83, bottom: 0 } })
     let lookup = new Map<number, Candle>()
-    let active: Candle | null = null
     const changeText = (c: Candle) => {
       if (baseline == null) return ""
       const { change, percent } = chartChange(c.close, baseline)
-      return `${formatMarketChange(change, unit)}${percent == null ? "" : ` (${percent >= 0 ? "+" : ""}${percent.toFixed(2)}%)`}`
-    }
-    const positionBaseline = () => {
-      if (!baselineLabel.current || baseline == null) return
-      const c = active ?? previous.at(-1)
-      baselineLabel.current.textContent = c ? changeText(c) : ""
-      baselineLabel.current.style.color =
-        c && c.close < baseline ? negative : positive
-      const y = series.priceToCoordinate(baseline)
-      baselineLabel.current.style.top = `${Math.max(2, Math.min(host.current!.clientHeight - 25, (y ?? 0) - 22))}px`
+      return `${formatMarketChange(change, unit)}${percent == null ? "" : ` (${formatPercent(percent)})`}`
     }
     chart.subscribeCrosshairMove((event) => {
       const c =
         event.point && event.time
           ? (lookup.get(Number(event.time)) ?? null)
           : null
-      active = c
       setHover((prior) => (prior?.time === c?.time ? prior : c))
       if (tooltip.current && marker.current) {
         tooltip.current.hidden = !c
@@ -171,7 +193,6 @@ export const CandleChart = memo(function CandleChart({
             baseline != null && c.close < baseline ? negative : positive
         }
       }
-      positionBaseline()
     })
     let fitted = false
     let previous: Candle[] = []
@@ -216,13 +237,8 @@ export const CandleChart = memo(function CandleChart({
         chart.timeScale().fitContent()
         fitted = true
       }
-      positionBaseline()
     }
-    chart.timeScale().subscribeVisibleLogicalRangeChange(positionBaseline)
-    const observer = new ResizeObserver(positionBaseline)
-    observer.observe(host.current)
     return () => {
-      observer.disconnect()
       update.current = null
       chart.remove()
     }
@@ -234,62 +250,59 @@ export const CandleChart = memo(function CandleChart({
 
   return (
     <div className="flex flex-col gap-3">
-      <div
-        className="flex min-h-10 flex-wrap items-center justify-between gap-x-5 gap-y-1 text-xs tabular-nums"
-        aria-label="Chart values"
-      >
-        <div className="flex flex-wrap items-center gap-4">
-          {selected &&
-            (line ? (
-              <span className="text-base font-medium">
-                {formatMarketValue(selected.close, unit)}
-              </span>
-            ) : (
-              (
-                [
-                  ["O", selected.open],
-                  ["H", selected.high],
-                  ["L", selected.low],
-                  ["C", selected.close],
-                ] as const
-              ).map(([name, value]) => (
-                <span key={name} className="text-muted-foreground">
-                  {name}{" "}
-                  <span
-                    className={
-                      selected.close >= selected.open
-                        ? "chart-gain"
-                        : "chart-loss"
-                    }
-                  >
-                    {formatMarketValue(value, unit)}
-                  </span>
+      {!line && (
+        <div
+          className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs tabular-nums"
+          aria-label="Chart values"
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            {selected &&
+              (line ? (
+                <span className="text-base font-medium">
+                  {formatMarketValue(selected.close, unit)}
                 </span>
-              ))
-            ))}
-          {volume && selected?.volume != null && (
+              ) : (
+                (
+                  [
+                    ["O", selected.open],
+                    ["H", selected.high],
+                    ["L", selected.low],
+                    ["C", selected.close],
+                  ] as const
+                ).map(([name, value]) => (
+                  <span key={name} className="text-muted-foreground">
+                    {name}{" "}
+                    <span
+                      className={
+                        selected.close >= selected.open
+                          ? "chart-gain"
+                          : "chart-loss"
+                      }
+                    >
+                      {formatMarketValue(value, unit)}
+                    </span>
+                  </span>
+                ))
+              ))}
+            {volume && selected?.volume != null && (
+              <span className="text-muted-foreground">
+                Vol {selected.volume.toLocaleString("en-IN")}
+              </span>
+            )}
+          </div>
+          {selected && (
             <span className="text-muted-foreground">
-              Vol {selected.volume.toLocaleString("en-IN")}
+              {chartDate(selected, range)}
             </span>
           )}
         </div>
-        {selected && (
-          <span className="text-muted-foreground">
-            {chartDate(selected, range)}
-          </span>
-        )}
-      </div>
+      )}
       <div className="relative" data-testid="price-chart">
         <div
           ref={host}
           role="img"
           aria-label={`${line ? "Line" : "Candlestick"} price chart, ${candles.length} candles. ${unit === "index" ? "Index points" : "Prices in rupees"}. Zoom and drag to explore.`}
-          className="h-[300px] w-full sm:h-[440px]"
-        />
-        <div
-          ref={baselineLabel}
-          data-testid="chart-baseline"
-          className="pointer-events-none absolute right-2 z-10 rounded bg-background/90 px-2 text-xs tabular-nums"
+          className="stock-chart-canvas w-full"
         />
         <div
           ref={tooltip}
@@ -304,12 +317,13 @@ export const CandleChart = memo(function CandleChart({
           className="pointer-events-none absolute z-10 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-4 ring-current/20"
         />
       </div>
+      <ChartDataTable candles={candles} unit={unit} resetKey={range} />
       <span className="text-xs text-muted-foreground">
         {unit === "index" && "Index points · "}
         {range === "1D" ? "Intraday" : CHART_INTERVALS[range].label} closing
         prices
       </span>
-      <p className="text-[10px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Charts by{" "}
         <a
           href="https://www.tradingview.com/"

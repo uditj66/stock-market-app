@@ -1,13 +1,12 @@
 "use client"
-import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -23,7 +22,7 @@ import { analytics, money } from "@/lib/stox/domain"
 import { formatMarketValue } from "@/lib/stox/market-format"
 import { MARKET } from "@/lib/stox/market-config"
 import { UNIVERSES, isUniverse } from "@/lib/stox/universes"
-import { ArrowRight, ChevronRight, Search } from "lucide-react"
+import { ArrowRight, ChevronRight } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { MarketOption, MarketSelect } from "./market-select"
@@ -35,12 +34,12 @@ import {
   Heading,
   LinkButton,
   Loading,
+  MarketChange,
   StockTable,
-  number,
   stamp,
 } from "./ui-patterns"
 
-export function ExplorePage({ openSearch }: { openSearch: () => void }) {
+export function ExplorePage() {
   const { quotes, instruments, loading } = useStox(),
     params = useSearchParams(),
     router = useRouter(),
@@ -64,74 +63,73 @@ export function ExplorePage({ openSearch }: { openSearch: () => void }) {
   useMarketKeys(screen.data?.data.map((i) => i.key) ?? INDEX_KEYS)
   return (
     <div className="flex flex-col gap-8">
-      <div className="explore-hero flex flex-wrap items-end justify-between gap-5">
-        <Heading
-          eyebrow="NSE & BSE"
-          title="Explore the market"
-          description="Discover companies, follow prices, and build your paper portfolio."
-        />
-        <Button variant="outline" onClick={openSearch}>
-          <Search data-icon="inline-start" />
-          Search all listings
-        </Button>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <Heading title="Explore" />
+      <div className="explore-indices grid gap-4 sm:grid-cols-3">
         {INDEX_KEYS.map((key) => {
           const i = instruments[key],
             q = quotes[key]
           return (
             <Link href={stockUrl({ key })} key={key}>
-              <Card className="index-card">
+              <Card size="sm" className="index-card">
                 <CardHeader className="flex items-center justify-between">
                   <CardTitle className="text-sm">
                     {i?.symbol ?? key.split("|")[1]}
                   </CardTitle>
-                  <ChevronRight className="size-4 text-muted-foreground" />
+                  <ChevronRight
+                    className="size-4 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                 </CardHeader>
                 <CardContent>
                   {loading && !q ? (
-                    <Skeleton className="h-8 w-28" />
+                    <div className="flex flex-col gap-1">
+                      <Skeleton className="h-8 w-28" />
+                      <Skeleton className="h-4 w-24" />
+                    </div>
                   ) : (
-                    <div className="flex items-baseline justify-between gap-2">
+                    <div className="flex flex-col gap-1">
                       <span className="text-2xl font-semibold tabular-nums">
                         {formatMarketValue(q?.price, "index")}
                       </span>
-                      <Change value={q?.changePct} />
+                      <MarketChange
+                        amount={q?.change}
+                        percentage={q?.changePct}
+                        unit="index"
+                      />
                     </div>
                   )}
-                  <p className="mt-3 text-[10px] text-muted-foreground">
-                    {q?.cached ? "Cached · " : ""}Observation: {stamp(q?.asOf)}
-                  </p>
                 </CardContent>
               </Card>
             </Link>
           )
         })}
       </div>
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="flex min-w-0 flex-col gap-7">
-          <section className="research-callout flex flex-wrap items-center justify-between gap-5 border p-6">
-            <div className="max-w-md">
-              <h2 className="section-heading">Find your next idea</h2>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Explore stocks and ETFs by price, activity, and company ratios.
-              </p>
-            </div>
-            <LinkButton href="/screener" outline>
-              Open the screener
-              <ArrowRight data-icon="inline-end" />
-            </LinkButton>
-          </section>
+      <div className="explore-workspace grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="flex min-w-0 flex-col gap-6">
           <section>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="mb-4">
               <div>
-                <h2 className="section-heading">Across the market</h2>
+                <div className="flex items-center gap-4">
+                  <h2 className="section-heading">Across the market</h2>
+                  <Link
+                    href="/screener"
+                    className="explore-results-link inline-flex items-center text-sm text-primary"
+                  >
+                    Open screener
+                    <ArrowRight
+                      className="ml-1 inline size-3"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </div>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {live.state === "Live"
-                    ? `Live rankings · ${live.covered}/${live.total} covered · ${stamp(live.asOf)}`
-                    : `Snapshot rankings — as of ${stamp(screen.data?.coverage.snapshotAt)} · ${live.state}`}
+                    ? `Live rankings as of ${stamp(live.asOf)}`
+                    : `Snapshot rankings — as of ${stamp(screen.data?.coverage.snapshotAt)}`}
                 </p>
               </div>
+            </div>
+            <div className="explore-discovery-controls mb-4 flex flex-wrap items-center justify-between gap-3">
               <ToggleGroup
                 value={[preset]}
                 onValueChange={(v) => {
@@ -143,8 +141,6 @@ export function ExplorePage({ openSearch }: { openSearch: () => void }) {
                 <ToggleGroupItem value="gainers">Gainers</ToggleGroupItem>
                 <ToggleGroupItem value="losers">Losers</ToggleGroupItem>
               </ToggleGroup>
-            </div>
-            <div className="mb-4">
               <MarketSelect
                 aria-label="Stock group"
                 value={universe}
@@ -164,6 +160,18 @@ export function ExplorePage({ openSearch }: { openSearch: () => void }) {
               screen.data && (
                 <>
                   <StockTable
+                    layout="explore"
+                    emptyAction={
+                      <Button
+                        onClick={() =>
+                          router.replace("/?universe=all&sort=volume", {
+                            scroll: false,
+                          })
+                        }
+                      >
+                        Reset filters
+                      </Button>
+                    }
                     list={
                       live.state === "Live" && live.rankings
                         ? live.rankings
@@ -176,53 +184,19 @@ export function ExplorePage({ openSearch }: { openSearch: () => void }) {
                 </>
               )
             )}
-            <div className="mt-5">
-              <LinkButton
+            <div className="mt-4">
+              <Link
+                className="explore-results-link inline-flex items-center gap-2 text-sm text-primary"
                 href={`/screener?sort=${preset}&universe=${universe}&companies=true`}
-                outline
               >
                 View all matching listings
-                <ArrowRight data-icon="inline-end" />
-              </LinkButton>
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
             </div>
           </section>
         </div>
-        <aside className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-6">
+        <aside className="explore-portfolio-rail flex min-w-0 flex-col gap-4">
           <PortfolioPeek />
-          {screen.data && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Market coverage</CardTitle>
-                <CardDescription>
-                  A universe beyond a shortlist.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-3xl font-semibold tabular-nums">
-                  {number(screen.data.coverage.activeListings)}
-                </p>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Active stocks, ETFs and indices
-                </p>
-                <Separator className="my-4" />
-                <p className="text-[11px] text-muted-foreground">
-                  Catalogue updated {stamp(screen.data.coverage.catalogueAt)}
-                </p>
-              </CardContent>
-            </Card>
-          )}
-          <Card>
-            <CardHeader>
-              <CardTitle>Keep the right perspective</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Screeners narrow your research. They don’t tell you what to buy.
-                Snapshot prices can differ from the current quote on a stock
-                page.
-              </p>
-            </CardContent>
-          </Card>
         </aside>
       </div>
     </div>
@@ -235,17 +209,12 @@ export function PortfolioPeek() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Your investing space</CardTitle>
-        <CardDescription>
-          {a
-            ? "A clearer view of your decisions."
-            : "Research freely. Save your progress."}
-        </CardDescription>
+        <CardTitle>Portfolio</CardTitle>
       </CardHeader>
       <CardContent>
         {a ? (
           <>
-            <p className="eyebrow">Portfolio value · includes cash</p>
+            <p className="text-xs text-muted-foreground">Current value</p>
             <p className="mt-2 text-3xl font-semibold tabular-nums">
               {money(a.total == null ? null : a.total / 100)}
             </p>
@@ -260,9 +229,7 @@ export function PortfolioPeek() {
           </>
         ) : (
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Create an account to save watchlists and practise investing with
-            ₹1,00,000 in virtual capital. Your account starts empty, with real
-            market data throughout.
+            Sign in to view your virtual cash and portfolio.
           </p>
         )}
       </CardContent>

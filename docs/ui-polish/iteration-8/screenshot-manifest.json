@@ -1,0 +1,1842 @@
+[
+  {
+    "path": "docs/ui-polish/iteration-8/after-auth-dark-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-auth-dark-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-auth-dark-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-auth-dark-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-auth-light-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-auth-light-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-auth-light-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-auth-light-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-explore-dark-1280.png",
+    "width": 1280,
+    "height": 1964
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-explore-dark-1920.png",
+    "width": 1920,
+    "height": 1964
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-explore-dark-360.png",
+    "width": 360,
+    "height": 2779
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-explore-dark-768.png",
+    "width": 768,
+    "height": 1179
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-explore-light-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-explore-light-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-explore-light-360.png",
+    "width": 360,
+    "height": 1697
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-explore-light-768.png",
+    "width": 768,
+    "height": 2348
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-index-dark-1280.png",
+    "width": 1280,
+    "height": 1336
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-index-dark-1920.png",
+    "width": 1920,
+    "height": 1336
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-index-dark-360.png",
+    "width": 360,
+    "height": 1581
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-index-dark-768.png",
+    "width": 768,
+    "height": 1385
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-index-light-1280.png",
+    "width": 1280,
+    "height": 1336
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-index-light-1920.png",
+    "width": 1920,
+    "height": 1336
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-index-light-360.png",
+    "width": 360,
+    "height": 1581
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-index-light-768.png",
+    "width": 768,
+    "height": 1385
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-not-found-dark-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-not-found-dark-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-not-found-dark-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-not-found-dark-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-not-found-light-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-not-found-light-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-not-found-light-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-not-found-light-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-orders-dark-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-orders-dark-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-orders-dark-360.png",
+    "width": 360,
+    "height": 1052
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-orders-dark-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-orders-light-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-orders-light-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-orders-light-360.png",
+    "width": 360,
+    "height": 1052
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-orders-light-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-portfolio-dark-1280.png",
+    "width": 1280,
+    "height": 1372
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-portfolio-dark-1920.png",
+    "width": 1920,
+    "height": 1372
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-portfolio-dark-360.png",
+    "width": 360,
+    "height": 2001
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-portfolio-dark-768.png",
+    "width": 768,
+    "height": 1739
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-portfolio-light-1280.png",
+    "width": 1280,
+    "height": 1372
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-portfolio-light-1920.png",
+    "width": 1920,
+    "height": 1372
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-portfolio-light-360.png",
+    "width": 360,
+    "height": 2001
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-portfolio-light-768.png",
+    "width": 768,
+    "height": 1739
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-screener-dark-1280.png",
+    "width": 1280,
+    "height": 1314
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-screener-dark-1920.png",
+    "width": 1920,
+    "height": 1314
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-screener-dark-360.png",
+    "width": 360,
+    "height": 1730
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-screener-dark-768.png",
+    "width": 768,
+    "height": 1446
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-screener-light-1280.png",
+    "width": 1280,
+    "height": 1314
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-screener-light-1920.png",
+    "width": 1920,
+    "height": 1314
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-screener-light-360.png",
+    "width": 360,
+    "height": 1730
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-screener-light-768.png",
+    "width": 768,
+    "height": 1446
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-settings-dark-1280.png",
+    "width": 1280,
+    "height": 1037
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-settings-dark-1920.png",
+    "width": 1920,
+    "height": 1037
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-settings-dark-360.png",
+    "width": 360,
+    "height": 1411
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-settings-dark-768.png",
+    "width": 768,
+    "height": 1108
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-settings-light-1280.png",
+    "width": 1280,
+    "height": 1037
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-settings-light-1920.png",
+    "width": 1920,
+    "height": 1037
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-settings-light-360.png",
+    "width": 360,
+    "height": 1411
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-settings-light-768.png",
+    "width": 768,
+    "height": 1108
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-stock-dark-1280.png",
+    "width": 1280,
+    "height": 1734
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-stock-dark-1920.png",
+    "width": 1920,
+    "height": 1734
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-stock-dark-360.png",
+    "width": 360,
+    "height": 2175
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-stock-dark-768.png",
+    "width": 768,
+    "height": 2312
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-stock-light-1280.png",
+    "width": 1280,
+    "height": 1734
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-stock-light-1920.png",
+    "width": 1920,
+    "height": 1734
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-stock-light-360.png",
+    "width": 360,
+    "height": 2175
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-stock-light-768.png",
+    "width": 768,
+    "height": 2312
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-watchlist-dark-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-watchlist-dark-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-watchlist-dark-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-watchlist-dark-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-watchlist-light-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-watchlist-light-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-watchlist-light-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/after-watchlist-light-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-auth-dark-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-auth-dark-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-auth-dark-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-auth-dark-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-auth-light-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-auth-light-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-auth-light-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-auth-light-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-explore-dark-1280.png",
+    "width": 1280,
+    "height": 1955
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-explore-dark-1920.png",
+    "width": 1920,
+    "height": 1955
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-explore-dark-360.png",
+    "width": 360,
+    "height": 2731
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-explore-dark-768.png",
+    "width": 768,
+    "height": 2339
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-explore-light-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-explore-light-1920.png",
+    "width": 1920,
+    "height": 1955
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-explore-light-360.png",
+    "width": 360,
+    "height": 2731
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-explore-light-768.png",
+    "width": 768,
+    "height": 1093
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-index-dark-1280.png",
+    "width": 1280,
+    "height": 1284
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-index-dark-1920.png",
+    "width": 1920,
+    "height": 1284
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-index-dark-360.png",
+    "width": 360,
+    "height": 1469
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-index-dark-768.png",
+    "width": 768,
+    "height": 1333
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-index-light-1280.png",
+    "width": 1280,
+    "height": 1284
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-index-light-1920.png",
+    "width": 1920,
+    "height": 1284
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-index-light-360.png",
+    "width": 360,
+    "height": 1469
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-index-light-768.png",
+    "width": 768,
+    "height": 1333
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-not-found-dark-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-not-found-dark-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-not-found-dark-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-not-found-dark-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-not-found-light-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-not-found-light-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-not-found-light-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-not-found-light-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-orders-dark-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-orders-dark-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-orders-dark-360.png",
+    "width": 360,
+    "height": 1042
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-orders-dark-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-orders-light-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-orders-light-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-orders-light-360.png",
+    "width": 360,
+    "height": 1042
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-orders-light-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-portfolio-dark-1280.png",
+    "width": 1280,
+    "height": 1320
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-portfolio-dark-1920.png",
+    "width": 1920,
+    "height": 1320
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-portfolio-dark-360.png",
+    "width": 360,
+    "height": 1945
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-portfolio-dark-768.png",
+    "width": 768,
+    "height": 1687
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-portfolio-light-1280.png",
+    "width": 1280,
+    "height": 1320
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-portfolio-light-1920.png",
+    "width": 1920,
+    "height": 1320
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-portfolio-light-360.png",
+    "width": 360,
+    "height": 1945
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-portfolio-light-768.png",
+    "width": 768,
+    "height": 1687
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-screener-dark-1280.png",
+    "width": 1280,
+    "height": 1305
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-screener-dark-1920.png",
+    "width": 1920,
+    "height": 1305
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-screener-dark-360.png",
+    "width": 360,
+    "height": 1697
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-screener-dark-768.png",
+    "width": 768,
+    "height": 1437
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-screener-light-1280.png",
+    "width": 1280,
+    "height": 1305
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-screener-light-1920.png",
+    "width": 1920,
+    "height": 1305
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-screener-light-360.png",
+    "width": 360,
+    "height": 1697
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-screener-light-768.png",
+    "width": 768,
+    "height": 1437
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-settings-dark-1280.png",
+    "width": 1280,
+    "height": 1037
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-settings-dark-1920.png",
+    "width": 1920,
+    "height": 1037
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-settings-dark-360.png",
+    "width": 360,
+    "height": 1411
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-settings-dark-768.png",
+    "width": 768,
+    "height": 1108
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-settings-light-1280.png",
+    "width": 1280,
+    "height": 1037
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-settings-light-1920.png",
+    "width": 1920,
+    "height": 1037
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-settings-light-360.png",
+    "width": 360,
+    "height": 1411
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-settings-light-768.png",
+    "width": 768,
+    "height": 1108
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-stock-dark-1280.png",
+    "width": 1280,
+    "height": 1682
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-stock-dark-1920.png",
+    "width": 1920,
+    "height": 1682
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-stock-dark-360.png",
+    "width": 360,
+    "height": 2031
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-stock-dark-768.png",
+    "width": 768,
+    "height": 2260
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-stock-light-1280.png",
+    "width": 1280,
+    "height": 1682
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-stock-light-1920.png",
+    "width": 1920,
+    "height": 1682
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-stock-light-360.png",
+    "width": 360,
+    "height": 2031
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-stock-light-768.png",
+    "width": 768,
+    "height": 2260
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-watchlist-dark-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-watchlist-dark-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-watchlist-dark-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-watchlist-dark-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-watchlist-light-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-watchlist-light-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-watchlist-light-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/before-watchlist-light-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/error-1280-desktop.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/error-1280-mobile.png",
+    "width": 3840,
+    "height": 3000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/error-360-desktop.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/error-360-mobile.png",
+    "width": 1080,
+    "height": 3000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/after-dark-1280.png",
+    "width": 1280,
+    "height": 1314
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/after-dark-1920.png",
+    "width": 1920,
+    "height": 1314
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/after-dark-360.png",
+    "width": 360,
+    "height": 1730
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/after-dark-768.png",
+    "width": 768,
+    "height": 1446
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/after-light-1280.png",
+    "width": 1280,
+    "height": 1314
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/after-light-1920.png",
+    "width": 1920,
+    "height": 1314
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/after-light-360.png",
+    "width": 360,
+    "height": 1730
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/after-light-768.png",
+    "width": 768,
+    "height": 1446
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/filters-desktop.png",
+    "width": 1280,
+    "height": 1374
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/filters-mobile.png",
+    "width": 1170,
+    "height": 5226
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-activity-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-activity-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-activity-360.png",
+    "width": 360,
+    "height": 1205
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-activity-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-auth-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-auth-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-auth-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-auth-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-explore-1280.png",
+    "width": 1280,
+    "height": 1964
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-explore-1920.png",
+    "width": 1920,
+    "height": 1964
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-explore-360.png",
+    "width": 360,
+    "height": 2679
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-explore-768.png",
+    "width": 768,
+    "height": 2247
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-explore-dark-1280.png",
+    "width": 1280,
+    "height": 1964
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-explore-dark-1920.png",
+    "width": 1920,
+    "height": 1964
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-explore-dark-360.png",
+    "width": 360,
+    "height": 2679
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-explore-dark-768.png",
+    "width": 768,
+    "height": 2247
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-explore-light-1280.png",
+    "width": 1280,
+    "height": 1964
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-explore-light-1920.png",
+    "width": 1920,
+    "height": 1964
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-explore-light-360.png",
+    "width": 360,
+    "height": 2679
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-explore-light-768.png",
+    "width": 768,
+    "height": 2247
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-filter-desktop.png",
+    "width": 1280,
+    "height": 900
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-filter-mobile.png",
+    "width": 1080,
+    "height": 2700
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-portfolio-1280.png",
+    "width": 1280,
+    "height": 1037
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-portfolio-1920.png",
+    "width": 1920,
+    "height": 1037
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-portfolio-360.png",
+    "width": 360,
+    "height": 1330
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-portfolio-768.png",
+    "width": 768,
+    "height": 1086
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-screener-1280.png",
+    "width": 1280,
+    "height": 1314
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-screener-1920.png",
+    "width": 1920,
+    "height": 1314
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-screener-360.png",
+    "width": 360,
+    "height": 1730
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-screener-768.png",
+    "width": 768,
+    "height": 1446
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-search-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-search-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-search-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-search-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-settings-1280.png",
+    "width": 1280,
+    "height": 1037
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-settings-1920.png",
+    "width": 1920,
+    "height": 1037
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-settings-360.png",
+    "width": 360,
+    "height": 1411
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-settings-768.png",
+    "width": 768,
+    "height": 1108
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-stock-1280.png",
+    "width": 1280,
+    "height": 1734
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-stock-1920.png",
+    "width": 1920,
+    "height": 1734
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-stock-360.png",
+    "width": 360,
+    "height": 2231
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-stock-768.png",
+    "width": 768,
+    "height": 1977
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-watchlists-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-watchlists-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-watchlists-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/after-watchlists-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/authenticated-stock-dark-1280.png",
+    "width": 1280,
+    "height": 1734
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/authenticated-stock-dark-1920.png",
+    "width": 1920,
+    "height": 1734
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/authenticated-stock-dark-360.png",
+    "width": 360,
+    "height": 2231
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/authenticated-stock-dark-768.png",
+    "width": 768,
+    "height": 2312
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/authenticated-stock-light-1280.png",
+    "width": 1280,
+    "height": 1734
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/authenticated-stock-light-1920.png",
+    "width": 1920,
+    "height": 1734
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/authenticated-stock-light-360.png",
+    "width": 360,
+    "height": 2231
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/authenticated-stock-light-768.png",
+    "width": 768,
+    "height": 2312
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/order-dark-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/order-dark-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/order-dark-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/order-dark-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/order-light-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/order-light-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/order-light-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/order-light-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/order-validation-desktop.png",
+    "width": 1280,
+    "height": 720
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/order-validation-mobile.png",
+    "width": 1170,
+    "height": 1992
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/portfolio/after-empty-dark-1280.png",
+    "width": 1280,
+    "height": 1037
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/portfolio/after-empty-dark-1920.png",
+    "width": 1920,
+    "height": 1037
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/portfolio/after-empty-dark-360.png",
+    "width": 360,
+    "height": 1330
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/portfolio/after-empty-dark-768.png",
+    "width": 768,
+    "height": 1086
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/portfolio/after-empty-light-1280.png",
+    "width": 1280,
+    "height": 1037
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/portfolio/after-empty-light-1920.png",
+    "width": 1920,
+    "height": 1037
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/portfolio/after-empty-light-360.png",
+    "width": 360,
+    "height": 1330
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/portfolio/after-empty-light-768.png",
+    "width": 768,
+    "height": 1086
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/portfolio/after-populated-dark-1280.png",
+    "width": 1280,
+    "height": 1372
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/portfolio/after-populated-dark-1920.png",
+    "width": 1920,
+    "height": 1372
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/portfolio/after-populated-dark-360.png",
+    "width": 360,
+    "height": 2001
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/portfolio/after-populated-dark-768.png",
+    "width": 768,
+    "height": 1739
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/portfolio/after-populated-light-1280.png",
+    "width": 1280,
+    "height": 1372
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/portfolio/after-populated-light-1920.png",
+    "width": 1920,
+    "height": 1372
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/portfolio/after-populated-light-360.png",
+    "width": 360,
+    "height": 2001
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/portfolio/after-populated-light-768.png",
+    "width": 768,
+    "height": 1739
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/portfolio/zoom-dark-desktop.png",
+    "width": 640,
+    "height": 1803
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/portfolio/zoom-dark-mobile.png",
+    "width": 1920,
+    "height": 5409
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/portfolio/zoom-light-desktop.png",
+    "width": 640,
+    "height": 1803
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/portfolio/zoom-light-mobile.png",
+    "width": 1920,
+    "height": 5409
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/after-empty-dark-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/after-empty-dark-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/after-empty-dark-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/after-empty-dark-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/after-empty-light-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/after-empty-light-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/after-empty-light-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/after-empty-light-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/after-populated-dark-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/after-populated-dark-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/after-populated-dark-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/after-populated-dark-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/after-populated-light-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/after-populated-light-1920.png",
+    "width": 1920,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/after-populated-light-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/after-populated-light-768.png",
+    "width": 768,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/order-desktop.png",
+    "width": 1280,
+    "height": 720
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/order-mobile.png",
+    "width": 1170,
+    "height": 1992
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/zoom-dark-desktop.png",
+    "width": 640,
+    "height": 806
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/zoom-dark-mobile.png",
+    "width": 1920,
+    "height": 2418
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/zoom-light-desktop.png",
+    "width": 640,
+    "height": 806
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/watchlist/zoom-light-mobile.png",
+    "width": 1920,
+    "height": 2418
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/zoom-dark-explore.png",
+    "width": 640,
+    "height": 2455
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/zoom-dark-portfolio.png",
+    "width": 640,
+    "height": 1142
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/zoom-dark-screener.png",
+    "width": 640,
+    "height": 1534
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/zoom-dark-stock.png",
+    "width": 640,
+    "height": 1894
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/zoom-light-explore.png",
+    "width": 640,
+    "height": 2455
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/zoom-light-portfolio.png",
+    "width": 640,
+    "height": 1142
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/zoom-light-screener.png",
+    "width": 640,
+    "height": 1534
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/regression/zoom-light-stock.png",
+    "width": 640,
+    "height": 1894
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/zoom-dark-desktop.png",
+    "width": 640,
+    "height": 1534
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/zoom-dark-mobile.png",
+    "width": 1920,
+    "height": 4602
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/zoom-light-desktop.png",
+    "width": 640,
+    "height": 1534
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/regression/zoom-light-mobile.png",
+    "width": 1920,
+    "height": 4602
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-account-error-dark-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-account-error-dark-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-account-error-light-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-account-error-light-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-account-loading-dark-1280.png",
+    "width": 1280,
+    "height": 1031
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-account-loading-dark-360.png",
+    "width": 360,
+    "height": 1124
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-account-loading-light-1280.png",
+    "width": 1280,
+    "height": 1031
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-account-loading-light-360.png",
+    "width": 360,
+    "height": 1124
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-chart-data-dark-1280.png",
+    "width": 1280,
+    "height": 1968
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-chart-data-dark-360.png",
+    "width": 360,
+    "height": 2473
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-chart-data-light-1280.png",
+    "width": 1280,
+    "height": 1968
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-chart-data-light-360.png",
+    "width": 360,
+    "height": 2473
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-filters-sheet-dark-1280.png",
+    "width": 1280,
+    "height": 1314
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-filters-sheet-dark-360.png",
+    "width": 360,
+    "height": 1730
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-filters-sheet-light-1280.png",
+    "width": 1280,
+    "height": 1314
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-filters-sheet-light-360.png",
+    "width": 360,
+    "height": 1730
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-order-form-dark-1280.png",
+    "width": 1280,
+    "height": 1968
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-order-form-dark-360.png",
+    "width": 360,
+    "height": 2473
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-order-form-light-1280.png",
+    "width": 1280,
+    "height": 1968
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-order-form-light-360.png",
+    "width": 360,
+    "height": 2473
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-orders-empty-dark-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-orders-empty-dark-360.png",
+    "width": 360,
+    "height": 1205
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-orders-empty-light-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-orders-empty-light-360.png",
+    "width": 360,
+    "height": 1205
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-portfolio-empty-dark-1280.png",
+    "width": 1280,
+    "height": 1037
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-portfolio-empty-dark-360.png",
+    "width": 360,
+    "height": 1330
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-portfolio-empty-light-1280.png",
+    "width": 1280,
+    "height": 1037
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-portfolio-empty-light-360.png",
+    "width": 360,
+    "height": 1330
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-search-empty-dark-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-search-empty-dark-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-search-empty-light-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-search-empty-light-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-success-toast-dark-1280.png",
+    "width": 1280,
+    "height": 1037
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-success-toast-dark-360.png",
+    "width": 360,
+    "height": 1411
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-success-toast-light-1280.png",
+    "width": 1280,
+    "height": 1037
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-success-toast-light-360.png",
+    "width": 360,
+    "height": 1411
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-watchlist-empty-dark-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-watchlist-empty-dark-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-watchlist-empty-light-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-watchlist-empty-light-360.png",
+    "width": 360,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-watchlist-search-empty-dark-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-watchlist-search-empty-dark-360.png",
+    "width": 360,
+    "height": 1040
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-watchlist-search-empty-light-1280.png",
+    "width": 1280,
+    "height": 1000
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/state-watchlist-search-empty-light-360.png",
+    "width": 360,
+    "height": 1040
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-dark-activity-desktop.png",
+    "width": 640,
+    "height": 852
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-dark-activity-mobile.png",
+    "width": 1920,
+    "height": 2556
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-dark-auth-desktop.png",
+    "width": 640,
+    "height": 896
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-dark-auth-mobile.png",
+    "width": 1920,
+    "height": 2688
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-dark-explore-desktop.png",
+    "width": 640,
+    "height": 2455
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-dark-explore-mobile.png",
+    "width": 1920,
+    "height": 7365
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-dark-portfolio-desktop.png",
+    "width": 640,
+    "height": 1124
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-dark-portfolio-mobile.png",
+    "width": 1920,
+    "height": 5409
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-dark-screener-desktop.png",
+    "width": 640,
+    "height": 1534
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-dark-screener-mobile.png",
+    "width": 1920,
+    "height": 4602
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-dark-settings-desktop.png",
+    "width": 640,
+    "height": 1183
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-dark-settings-mobile.png",
+    "width": 1920,
+    "height": 3549
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-dark-stock-desktop.png",
+    "width": 640,
+    "height": 1894
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-dark-stock-mobile.png",
+    "width": 1920,
+    "height": 5682
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-dark-watchlists-desktop.png",
+    "width": 640,
+    "height": 678
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-dark-watchlists-mobile.png",
+    "width": 1920,
+    "height": 2034
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-light-activity-desktop.png",
+    "width": 640,
+    "height": 852
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-light-activity-mobile.png",
+    "width": 1920,
+    "height": 2556
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-light-auth-desktop.png",
+    "width": 640,
+    "height": 896
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-light-auth-mobile.png",
+    "width": 1920,
+    "height": 2688
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-light-explore-desktop.png",
+    "width": 640,
+    "height": 2455
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-light-explore-mobile.png",
+    "width": 1920,
+    "height": 7365
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-light-portfolio-desktop.png",
+    "width": 640,
+    "height": 1747
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-light-portfolio-mobile.png",
+    "width": 1920,
+    "height": 5409
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-light-screener-desktop.png",
+    "width": 640,
+    "height": 1534
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-light-screener-mobile.png",
+    "width": 1920,
+    "height": 4602
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-light-settings-desktop.png",
+    "width": 640,
+    "height": 1183
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-light-settings-mobile.png",
+    "width": 1920,
+    "height": 3549
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-light-stock-desktop.png",
+    "width": 640,
+    "height": 1894
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-light-stock-mobile.png",
+    "width": 1920,
+    "height": 5682
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-light-watchlists-desktop.png",
+    "width": 640,
+    "height": 678
+  },
+  {
+    "path": "docs/ui-polish/iteration-8/zoom-light-watchlists-mobile.png",
+    "width": 1920,
+    "height": 2034
+  }
+]

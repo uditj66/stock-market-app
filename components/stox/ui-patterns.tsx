@@ -6,7 +6,6 @@ import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
@@ -14,6 +13,7 @@ import {
   Empty,
   EmptyDescription,
   EmptyHeader,
+  EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -32,10 +32,31 @@ import {
   type ScreenRow,
 } from "@/lib/stox/catalogue"
 import { percent } from "@/lib/stox/domain"
-import { formatInstrumentValue } from "@/lib/stox/market-format"
-import { quoteStatus } from "@/lib/stox/quote-state"
+import {
+  formatInstrumentValue,
+  formatMarketChange,
+  type MarketUnit,
+} from "@/lib/stox/market-format"
+import {
+  changeDirection,
+  displayName,
+  formatVolume,
+  symbolInitials,
+} from "@/lib/stox/format"
 import { cn } from "@/lib/utils"
-import { ArrowDownLeft, ArrowUpRight, Bookmark } from "lucide-react"
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Bookmark,
+  Info,
+  SearchX,
+  UserRound,
+} from "lucide-react"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import Link from "next/link"
 import { useClock } from "@/hooks/use-clock"
 import { useStox } from "./provider"
@@ -59,7 +80,11 @@ export const number = (value: number | null | undefined, suffix = "") =>
     : value.toLocaleString("en-IN", { maximumFractionDigits: 2 }) + suffix
 
 export function Mark({ i }: { i: Instrument }) {
-  return <span className="stock-mark">{i.symbol.slice(0, 3)}</span>
+  return (
+    <span className="stock-mark" aria-hidden="true">
+      {symbolInitials(i.symbol)}
+    </span>
+  )
 }
 
 export function Change({ value }: { value: number | null | undefined }) {
@@ -67,16 +92,39 @@ export function Change({ value }: { value: number | null | undefined }) {
     <span
       className={cn(
         "inline-flex items-center gap-1 text-xs tabular-nums",
-        value != null && (value >= 0 ? "positive" : "negative")
+        changeDirection(value)
       )}
     >
-      {value != null &&
-        (value >= 0 ? (
-          <ArrowUpRight className="size-3" />
+      {changeDirection(value) !== "neutral" &&
+        (value! > 0 ? (
+          <ArrowUpRight aria-hidden="true" className="size-3" />
         ) : (
-          <ArrowDownLeft className="size-3" />
+          <ArrowDownLeft aria-hidden="true" className="size-3" />
         ))}
       {percent(value)}
+    </span>
+  )
+}
+
+export function MarketChange({
+  amount,
+  percentage,
+  unit = "currency",
+}: {
+  amount: number | null | undefined
+  percentage: number | null | undefined
+  unit?: MarketUnit
+}) {
+  const text = formatMarketChange(amount, unit, percentage ?? null)
+  return (
+    <span
+      className={cn(
+        "market-change tabular-nums",
+        changeDirection(amount ?? percentage)
+      )}
+      title={text}
+    >
+      {text}
     </span>
   )
 }
@@ -84,16 +132,24 @@ export function Change({ value }: { value: number | null | undefined }) {
 export function Blank({
   title,
   description,
+  action,
+  icon,
 }: {
   title: string
   description: string
+  action?: React.ReactNode
+  icon?: React.ReactNode
 }) {
   return (
     <Empty className="py-12">
       <EmptyHeader>
+        <EmptyMedia variant="icon">
+          {icon ?? <SearchX aria-hidden="true" />}
+        </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
         <EmptyDescription>{description}</EmptyDescription>
       </EmptyHeader>
+      {action ?? <LinkButton href="/">Explore stocks</LinkButton>}
     </Empty>
   )
 }
@@ -120,12 +176,46 @@ export function ErrorBox({
   ) : null
 }
 
-export function Loading() {
+export function Loading({
+  layout = "list",
+  label = "Loading data",
+}: {
+  layout?: "list" | "stock" | "portfolio" | "watchlist" | "orders"
+  label?: string
+}) {
   return (
-    <div aria-label="Loading data" className="flex flex-col gap-3">
-      {[1, 2, 3].map((i) => (
-        <Skeleton key={i} className="h-16 w-full" />
-      ))}
+    <div
+      role="status"
+      aria-label={label}
+      aria-busy="true"
+      className="flex min-w-0 flex-col gap-4"
+    >
+      {layout === "stock" ? (
+        <>
+          <Skeleton className="h-12 w-60" />
+          <Skeleton className="stock-chart-placeholder w-full" />
+        </>
+      ) : (
+        <>
+          {layout === "portfolio" && (
+            <>
+              <Skeleton className="h-32 w-full" />
+              <Skeleton className="portfolio-chart-loading w-full" />
+            </>
+          )}
+          {layout === "orders" && (
+            <div className="grid gap-4 sm:grid-cols-3">
+              {[0, 1, 2].map((n) => (
+                <Skeleton key={n} className="h-24 w-full" />
+              ))}
+            </div>
+          )}
+          {layout === "watchlist" && <Skeleton className="h-12 w-full" />}
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-16 w-full" />
+          ))}
+        </>
+      )}
     </div>
   )
 }
@@ -165,10 +255,12 @@ export function Pagination({
   disabled?: boolean
 }) {
   return (
-    <div className="mt-5 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+    <div className="mt-4 flex items-center justify-between gap-3 text-xs text-muted-foreground">
       <span>
-        {total.toLocaleString("en-IN")} results · Page {page} of{" "}
-        {Math.max(1, Math.ceil(total / pageSize))}
+        <span role="status">
+          {total.toLocaleString("en-IN")} results · Page {page} of{" "}
+          {Math.max(1, Math.ceil(total / pageSize))}
+        </span>
       </span>
       <div className="flex gap-2">
         <Button
@@ -193,40 +285,50 @@ export function Pagination({
 }
 
 export function CoverageNote({ coverage: c }: { coverage: Coverage }) {
-  const now = useClock()
-  const stale = c.snapshotAt && now - Date.parse(c.snapshotAt) > 30 * 60000
   return (
-    <div className="flex flex-col gap-1 text-[11px] leading-relaxed text-muted-foreground">
+    <div className="flex items-center gap-1 text-xs leading-relaxed text-muted-foreground">
       <p>
-        {stale ? "Snapshot is stale · " : "Market snapshot · "}
-        {stamp(c.snapshotAt)} · {c.priced.toLocaleString("en-IN")} /{" "}
-        {c.snapshotListings.toLocaleString("en-IN")} listings priced
+        {c.snapshotAt
+          ? `Prices as of ${stamp(c.snapshotAt)}`
+          : "Prices not available"}
       </p>
-      <p>
-        Company ratios: {c.fundamentalsReady.toLocaleString("en-IN")} /{" "}
-        {c.fundamentalsCompanies.toLocaleString("en-IN")} companies · Missing
-        data stays unavailable while backfill progresses.
-      </p>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Price freshness details"
+            />
+          }
+        >
+          <Info aria-hidden="true" />
+        </TooltipTrigger>
+        <TooltipContent>
+          These are the latest available published snapshot prices. Individual
+          prices or company ratios may be unavailable; a timestamp does not
+          guarantee a live quote.
+        </TooltipContent>
+      </Tooltip>
     </div>
   )
 }
 
 export function Heading({
-  eyebrow,
   title,
   description,
 }: {
-  eyebrow: string
   title: string
-  description: string
+  description?: string
 }) {
   return (
     <div className="page-intro min-w-0">
-      <p className="eyebrow mb-2">{eyebrow}</p>
       <h1 className="page-heading">{title}</h1>
-      <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-        {description}
-      </p>
+      {description && (
+        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          {description}
+        </p>
+      )}
     </div>
   )
 }
@@ -234,23 +336,41 @@ export function Heading({
 export function StockTable({
   list,
   ratios = false,
+  layout = "standard",
+  emptyAction,
 }: {
   list: (Instrument | ScreenRow)[]
   ratios?: boolean
+  layout?: "standard" | "explore"
+  emptyAction?: React.ReactNode
 }) {
-  const { quotes, account, watch, notify, feedState } = useStox()
+  const { quotes, account, watch, notify } = useStox()
+  const stacked = layout === "explore"
   return !list.length ? (
     <Blank
       title="No matching listings"
       description="Try broadening the filters. Listings missing a required metric are excluded from that filter."
+      action={emptyAction}
     />
   ) : (
-    <Table>
+    <Table
+      data-density={ratios ? "dense" : "airy"}
+      className={stacked ? "explore-table" : undefined}
+    >
+      {stacked && (
+        <colgroup>
+          <col />
+          <col className="explore-price-column" />
+          <col className="explore-bookmark-column" />
+        </colgroup>
+      )}
       <TableHeader>
         <TableRow>
           <TableHead>Company</TableHead>
-          <TableHead className="text-right">Price</TableHead>
-          <TableHead className="text-right">1D change</TableHead>
+          <TableHead className="text-right">
+            {stacked ? "Price / 1D change" : "Price"}
+          </TableHead>
+          {!stacked && <TableHead className="text-right">1D change</TableHead>}
           {ratios && (
             <>
               <TableHead className="text-right">P/E</TableHead>
@@ -271,22 +391,25 @@ export function StockTable({
             q = quotes[i.key],
             saved = account?.watchlist.includes(i.key)
           return (
-            <TableRow key={i.key}>
+            <TableRow key={i.key} className="relative">
               <TableCell className="py-4">
                 <Link
                   href={stockUrl(i)}
-                  className="flex items-center gap-3"
-                  aria-label={`${i.name} ${i.symbol} ${i.exchange}`}
+                  className="flex items-center gap-3 after:absolute after:inset-0"
+                  aria-label={`${displayName(i.name)} ${i.symbol} ${i.exchange}`}
                 >
                   <span className="hidden sm:block">
                     <Mark i={i} />
                   </span>
-                  <span>
-                    <span className="hidden max-w-64 truncate font-medium sm:block">
-                      {i.name}
+                  <span className="min-w-0">
+                    <span
+                      className="block max-w-48 truncate font-medium sm:max-w-64"
+                      title={displayName(i.name)}
+                    >
+                      {displayName(i.name)}
                     </span>
-                    <span className="text-xs sm:text-[10px] sm:text-muted-foreground">
-                      {i.symbol} · {i.exchange} · {i.kind.toUpperCase()}
+                    <span className="text-xs sm:text-xs sm:text-muted-foreground">
+                      {stacked ? i.symbol : `${i.symbol} (${i.exchange})`}
                     </span>
                     {i.status !== "active" && (
                       <Badge variant="outline">{i.status}</Badge>
@@ -295,26 +418,29 @@ export function StockTable({
                 </Link>
               </TableCell>
               <TableCell className="text-right font-medium tabular-nums">
-                {formatInstrumentValue(
-                  ratios ? row.price : (q?.price ?? row.price),
-                  i.kind
-                )}
-                {!ratios && (
-                  <span
-                    className="ml-2 inline-block w-24 text-left text-[10px] text-muted-foreground"
-                    data-testid="quote-status"
-                  >
-                    {quoteStatus(q, feedState)}
-                  </span>
+                <span className={stacked ? "explore-price" : undefined}>
+                  {formatInstrumentValue(
+                    ratios ? row.price : (q?.price ?? row.price),
+                    i.kind
+                  )}
+                </span>
+                {stacked && (
+                  <MarketChange
+                    amount={q?.change}
+                    percentage={q?.changePct ?? row.changePct}
+                    unit={i.kind === "index" ? "index" : "currency"}
+                  />
                 )}
               </TableCell>
-              <TableCell className="text-right">
-                <Change
-                  value={
-                    ratios ? row.changePct : (q?.changePct ?? row.changePct)
-                  }
-                />
-              </TableCell>
+              {!stacked && (
+                <TableCell className="text-right">
+                  <Change
+                    value={
+                      ratios ? row.changePct : (q?.changePct ?? row.changePct)
+                    }
+                  />
+                </TableCell>
+              )}
               {ratios && (
                 <>
                   <TableCell className="text-right tabular-nums">
@@ -330,7 +456,7 @@ export function StockTable({
                     {number(row.roce, "%")}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {number(row.volume)}
+                    {formatVolume(row.volume)}
                   </TableCell>
                 </>
               )}
@@ -338,6 +464,7 @@ export function StockTable({
                 <Button
                   variant="ghost"
                   size="icon-sm"
+                  className="relative"
                   aria-label={`${saved ? "Remove" : "Add"} ${i.symbol} ${i.exchange} ${saved ? "from" : "to"} watchlist`}
                   aria-pressed={!!saved}
                   onClick={() =>
@@ -357,32 +484,38 @@ export function StockTable({
   )
 }
 
-export function AccountGate({ children }: { children: React.ReactNode }) {
-  const { account, user } = useStox()
-  return account ? (
-    children
-  ) : (
-    <Card className="mx-auto max-w-xl">
-      <CardHeader>
-        <CardTitle>
-          {user ? "Your account is loading" : "Make your research personal"}
-        </CardTitle>
-        <CardDescription>
-          {user
-            ? "If this persists, retry the account connection or sign in again."
-            : "Sign in to save watchlists and build your paper portfolio."}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Blank
-          title="A fresh investing space"
-          description="Your saved account starts with virtual cash and no invented positions or trades."
-        />
-      </CardContent>
-      <CardFooter>
-        <LinkButton href="/auth">Sign in or create account</LinkButton>
-      </CardFooter>
-    </Card>
+export function AccountGate({
+  children,
+  layout = "portfolio",
+}: {
+  children: React.ReactNode
+  layout?: "portfolio" | "watchlist" | "orders"
+}) {
+  const { account, accountStatus, accountError, retryAccount, ready } =
+    useStox()
+  if (!ready || (!account && accountStatus === "loading"))
+    return (
+      <Loading
+        layout={layout}
+        label={`Loading ${layout === "orders" ? "orders" : layout}`}
+      />
+    )
+  if (accountStatus === "guest")
+    return (
+      <Blank
+        title="Sign in to continue"
+        description="Sign in to save watchlists and build your paper portfolio."
+        icon={<UserRound aria-hidden="true" />}
+        action={<LinkButton href="/auth">Sign in or create account</LinkButton>}
+      />
+    )
+  return (
+    <>
+      {accountError && (
+        <ErrorBox message={accountError} retry={() => void retryAccount()} />
+      )}
+      {account && children}
+    </>
   )
 }
 
@@ -411,7 +544,7 @@ export function Metric({
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <p className="text-[11px] leading-relaxed text-muted-foreground">
+        <p className="text-xs leading-relaxed text-muted-foreground">
           {description}
         </p>
       </CardContent>

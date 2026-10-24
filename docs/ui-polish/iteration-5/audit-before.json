@@ -1,0 +1,287 @@
+{
+  "scope": "app/globals.css, components/stox/*.tsx, components/ui/*.tsx",
+  "method": "Literal color occurrences outside theme blocks; Tailwind padding/margin/gap outside 0/4/8/12/16/24/32/48px; arbitrary radius declarations. Dimensions, chart geometry, negative positioning and borders are not spacing.",
+  "totals": {
+    "hardcodedColors": 0,
+    "offScaleSpacing": 0,
+    "oneOffRadii": 0
+  },
+  "details": [
+    {
+      "file": "app/globals.css",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/stox/account-pages.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/stox/app-shell.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/stox/auth-page.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/stox/candle-chart.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/stox/charts.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/stox/explore-page.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/stox/market-select.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/stox/market-workspace.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/stox/order-panel.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/stox/provider.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/stox/screener-page.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/stox/search-dialog.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/stox/settings-page.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/stox/stock-insights.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/stox/stock-page.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/stox/ui-patterns.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/stox/workspace.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/alert.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/badge.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/button.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/card.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/chart.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/checkbox.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/dialog.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/dropdown-menu.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/empty.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/field.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/input-group.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/input.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/label.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/native-select.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/select.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/separator.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/sheet.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/sidebar.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/skeleton.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/spinner.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/switch.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/table.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/tabs.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/textarea.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/toast.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/toggle-group.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/toggle.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    },
+    {
+      "file": "components/ui/tooltip.tsx",
+      "hardcodedColors": 0,
+      "offScaleSpacing": 0,
+      "oneOffRadii": 0
+    }
+  ]
+}

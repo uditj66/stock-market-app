@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 C:/Users/asus/OneDrive/Desktop/stock market app
+
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  21:13:26
+   Duration  6.12s (transform 99ms, setup 0ms, import 2.00s, tests 3.35s, environment 0ms)
+

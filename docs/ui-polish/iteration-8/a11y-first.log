@@ -1,0 +1,183 @@
+[WebServer] (node:19880) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:10948) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:12240) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 6 tests using 2 workers
+
+(node:20652) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:21044) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:9408) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:13160) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:23376) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:3184) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:6372) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:2920) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:2620) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:23540) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] [browser] Encountered a script tag while rendering React component. Scripts inside React components are never executed when rendering on the client. Consider using template tag instead (https://developer.mozilla.org/en-US/docs/Web/HTML/Element/template). 
+[WebServer] [browser] Encountered a script tag while rendering React component. Scripts inside React components are never executed when rendering on the client. Consider using template tag instead (https://developer.mozilla.org/en-US/docs/Web/HTML/Element/template). 
+[WebServer] (node:17340) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:2748) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:19984) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:26336) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:12352) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] [browser] Encountered a script tag while rendering React component. Scripts inside React components are never executed when rendering on the client. Consider using template tag instead (https://developer.mozilla.org/en-US/docs/Web/HTML/Element/template). 
+[WebServer] [browser] Encountered a script tag while rendering React component. Scripts inside React components are never executed when rendering on the client. Consider using template tag instead (https://developer.mozilla.org/en-US/docs/Web/HTML/Element/template). 
+  ok 2 [desktop] › tests\browser\app.spec.ts:3186:1 › iteration 8 contrast across screens and interactive states (42.4s)
+[WebServer] (node:17032) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  x  1 [mobile] › tests\browser\app.spec.ts:3186:1 › iteration 8 contrast across screens and interactive states (43.5s)
+(node:1324) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:21488) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:25204) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:12196) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:6648) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:11292) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:12352) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:9208) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:25724) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:13864) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:11784) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 3 [desktop] › tests\browser\app.spec.ts:3273:1 › iteration 8 viewport-equivalent zoom, reduced motion and safe feedback (32.9s)
+[WebServer] (node:25060) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 5 [desktop] › tests\browser\app.spec.ts:3341:1 › iteration 8 global error is actionable and recoverable (2.6s)
+[WebServer] (node:21840) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:17264) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:6116) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:10844) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 4 [mobile] › tests\browser\app.spec.ts:3273:1 › iteration 8 viewport-equivalent zoom, reduced motion and safe feedback (39.1s)
+[WebServer] (node:5064) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 6 [mobile] › tests\browser\app.spec.ts:3341:1 › iteration 8 global error is actionable and recoverable (2.2s)
+
+
+  1) [mobile] › tests\browser\app.spec.ts:3186:1 › iteration 8 contrast across screens and interactive states 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  -  1
+    + Received  + 65
+
+    - Array []
+    + Array [
+    +   Object {
+    +     "kind": "text",
+    +     "minimum": 4.5,
+    +     "ratio": 2.9116029258773515,
+    +     "route": "/portfolio",
+    +     "state": "rest/selected",
+    +     "text": "20 Oct",
+    +     "theme": "dark",
+    +   },
+    +   Object {
+    +     "kind": "text",
+    +     "minimum": 4.5,
+    +     "ratio": 2.9116029258773515,
+    +     "route": "/portfolio",
+    +     "state": "rest/selected",
+    +     "text": "21 Oct",
+    +     "theme": "dark",
+    +   },
+    +   Object {
+    +     "kind": "text",
+    +     "minimum": 4.5,
+    +     "ratio": 2.9116029258773515,
+    +     "route": "/portfolio",
+    +     "state": "rest/selected",
+    +     "text": "99.9K",
+    +     "theme": "dark",
+    +   },
+    +   Object {
+    +     "kind": "text",
+    +     "minimum": 4.5,
+    +     "ratio": 2.9116029258773515,
+    +     "route": "/portfolio",
+    +     "state": "rest/selected",
+    +     "text": "99.9K",
+    +     "theme": "dark",
+    +   },
+    +   Object {
+    +     "kind": "text",
+    +     "minimum": 4.5,
+    +     "ratio": 2.9116029258773515,
+    +     "route": "/portfolio",
+    +     "state": "rest/selected",
+    +     "text": "1L",
+    +     "theme": "dark",
+    +   },
+    +   Object {
+    +     "kind": "text",
+    +     "minimum": 4.5,
+    +     "ratio": 2.9116029258773515,
+    +     "route": "/portfolio",
+    +     "state": "rest/selected",
+    +     "text": "1L",
+    +     "theme": "dark",
+    +   },
+    +   Object {
+    +     "kind": "text",
+    +     "minimum": 4.5,
+    +     "ratio": 2.9116029258773515,
+    +     "route": "/portfolio",
+    +     "state": "rest/selected",
+    +     "text": "1L",
+    +     "theme": "dark",
+    +   },
+    + ]
+
+      3268 |     }))
+      3269 |   )
+    > 3270 |   expect(failures).toEqual([])
+           |                    ^
+      3271 | })
+      3272 |
+      3273 | test("iteration 8 viewport-equivalent zoom, reduced motion and safe feedback", async ({
+        at C:\Users\asus\OneDrive\Desktop\stock market app\tests\browser\app.spec.ts:3270:20
+
+    Error Context: test-results\app-iteration-8-contrast-a-84f7e-eens-and-interactive-states-mobile\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\app-iteration-8-contrast-a-84f7e-eens-and-interactive-states-mobile\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\app-iteration-8-contrast-a-84f7e-eens-and-interactive-states-mobile\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [mobile] › tests\browser\app.spec.ts:3186:1 › iteration 8 contrast across screens and interactive states 
+  5 passed (1.6m)

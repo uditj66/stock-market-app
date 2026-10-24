@@ -1,0 +1,255 @@
+[WebServer] (node:14068) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:24196) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:7260) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:23932) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 10 tests using 2 workers
+
+(node:6728) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:16740) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:26392) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+desktop: cached chart range rendered in 25.9 ms
+mobile: cached chart range rendered in 30.5 ms
+[WebServer] (node:2852) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok  1 [desktop] › tests\browser\app.spec.ts:589:1 › cached chart ranges survive delayed requests, reloads and new tabs (13.3s)
+  ok  2 [mobile] › tests\browser\app.spec.ts:589:1 › cached chart ranges survive delayed requests, reloads and new tabs (13.8s)
+[WebServer] (node:25332) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  x   4 [mobile] › tests\browser\app.spec.ts:2984:1 › iteration 8 account loading, independent failure, retry and retained data (18.9s)
+  x   3 [desktop] › tests\browser\app.spec.ts:2984:1 › iteration 8 account loading, independent failure, retry and retained data (18.7s)
+(node:22464) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:24348) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:26116) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:19716) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok  5 [mobile] › tests\browser\app.spec.ts:3046:1 › iteration 8 an old account response cannot restore a signed-out owner (7.1s)
+  ok  6 [desktop] › tests\browser\app.spec.ts:3046:1 › iteration 8 an old account response cannot restore a signed-out owner (7.3s)
+[WebServer] (node:19384) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  x   8 [desktop] › tests\browser\app.spec.ts:3086:1 › iteration 8 chart data is keyboard accessible, paginated locally and refresh stable (17.2s)
+  x   7 [mobile] › tests\browser\app.spec.ts:3086:1 › iteration 8 chart data is keyboard accessible, paginated locally and refresh stable (16.5s)
+(node:15796) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:8504) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x   9 [mobile] › tests\browser\app.spec.ts:3156:1 › iteration 8 search links, empty recovery and Orders empty action (18.8s)
+  x  10 [desktop] › tests\browser\app.spec.ts:3156:1 › iteration 8 search links, empty recovery and Orders empty action (18.8s)
+
+
+  1) [desktop] › tests\browser\app.spec.ts:2984:1 › iteration 8 account loading, independent failure, retry and retained data 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('alert').filter({ hasText: 'Account connection failed' })
+    Expected: visible
+    Timeout: 15000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('alert').filter({ hasText: 'Account connection failed' }) with timeout 15000ms
+      - waiting for getByRole('alert').filter({ hasText: 'Account connection failed' })
+
+
+      3038 |   await page.clock.install()
+      3039 |   await page.clock.fastForward(300001)
+    > 3040 |   await expect(error).toBeVisible()
+           |                       ^
+      3041 |   await expect(
+      3042 |     page.getByLabel("Portfolio summary", { exact: true })
+      3043 |   ).toBeVisible()
+        at C:\Users\asus\OneDrive\Desktop\stock market app\tests\browser\app.spec.ts:3040:23
+
+    Error Context: test-results\app-iteration-8-account-lo-5e010-ure-retry-and-retained-data-desktop\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\app-iteration-8-account-lo-5e010-ure-retry-and-retained-data-desktop\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\app-iteration-8-account-lo-5e010-ure-retry-and-retained-data-desktop\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [desktop] › tests\browser\app.spec.ts:3086:1 › iteration 8 chart data is keyboard accessible, paginated locally and refresh stable 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('button', { name: 'View chart data', exact: true })
+    Expected: visible
+    Timeout: 15000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('button', { name: 'View chart data', exact: true }) with timeout 15000ms
+      - waiting for getByRole('button', { name: 'View chart data', exact: true })
+
+
+      3109 |     exact: true,
+      3110 |   })
+    > 3111 |   await expect(toggle).toBeVisible()
+           |                        ^
+      3112 |   await expect(
+      3113 |     page.getByRole("region", { name: "Chart data table", exact: true })
+      3114 |   ).toHaveCount(0)
+        at C:\Users\asus\OneDrive\Desktop\stock market app\tests\browser\app.spec.ts:3111:24
+
+    Error Context: test-results\app-iteration-8-chart-data-80000--locally-and-refresh-stable-desktop\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\app-iteration-8-chart-data-80000--locally-and-refresh-stable-desktop\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\app-iteration-8-chart-data-80000--locally-and-refresh-stable-desktop\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [desktop] › tests\browser\app.spec.ts:3156:1 › iteration 8 search links, empty recovery and Orders empty action 
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator: getByRole('dialog', { name: 'Search stocks and ETFs' }).getByRole('link').first()
+    Expected pattern: /stocks/
+    Timeout: 15000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toHaveAttribute" getByRole('dialog', { name: 'Search stocks and ETFs' }).getByRole('link').first() with timeout 15000ms
+      - waiting for getByRole('dialog', { name: 'Search stocks and ETFs' }).getByRole('link').first()
+
+
+      3168 |   await expect(input).toHaveValue("")
+      3169 |   await input.fill(listing.symbol)
+    > 3170 |   await expect(dialog.getByRole("link").first()).toHaveAttribute(
+           |                                                  ^
+      3171 |     "href",
+      3172 |     /stocks/
+      3173 |   )
+        at C:\Users\asus\OneDrive\Desktop\stock market app\tests\browser\app.spec.ts:3170:50
+
+    Error Context: test-results\app-iteration-8-search-lin-b00dc-ery-and-Orders-empty-action-desktop\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\app-iteration-8-search-lin-b00dc-ery-and-Orders-empty-action-desktop\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\app-iteration-8-search-lin-b00dc-ery-and-Orders-empty-action-desktop\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [mobile] › tests\browser\app.spec.ts:2984:1 › iteration 8 account loading, independent failure, retry and retained data 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('alert').filter({ hasText: 'Account connection failed' })
+    Expected: visible
+    Timeout: 15000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('alert').filter({ hasText: 'Account connection failed' }) with timeout 15000ms
+      - waiting for getByRole('alert').filter({ hasText: 'Account connection failed' })
+
+
+      3038 |   await page.clock.install()
+      3039 |   await page.clock.fastForward(300001)
+    > 3040 |   await expect(error).toBeVisible()
+           |                       ^
+      3041 |   await expect(
+      3042 |     page.getByLabel("Portfolio summary", { exact: true })
+      3043 |   ).toBeVisible()
+        at C:\Users\asus\OneDrive\Desktop\stock market app\tests\browser\app.spec.ts:3040:23
+
+    Error Context: test-results\app-iteration-8-account-lo-5e010-ure-retry-and-retained-data-mobile\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\app-iteration-8-account-lo-5e010-ure-retry-and-retained-data-mobile\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\app-iteration-8-account-lo-5e010-ure-retry-and-retained-data-mobile\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) [mobile] › tests\browser\app.spec.ts:3086:1 › iteration 8 chart data is keyboard accessible, paginated locally and refresh stable 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('button', { name: 'View chart data', exact: true })
+    Expected: visible
+    Timeout: 15000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('button', { name: 'View chart data', exact: true }) with timeout 15000ms
+      - waiting for getByRole('button', { name: 'View chart data', exact: true })
+
+
+      3109 |     exact: true,
+      3110 |   })
+    > 3111 |   await expect(toggle).toBeVisible()
+           |                        ^
+      3112 |   await expect(
+      3113 |     page.getByRole("region", { name: "Chart data table", exact: true })
+      3114 |   ).toHaveCount(0)
+        at C:\Users\asus\OneDrive\Desktop\stock market app\tests\browser\app.spec.ts:3111:24
+
+    Error Context: test-results\app-iteration-8-chart-data-80000--locally-and-refresh-stable-mobile\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\app-iteration-8-chart-data-80000--locally-and-refresh-stable-mobile\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\app-iteration-8-chart-data-80000--locally-and-refresh-stable-mobile\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6) [mobile] › tests\browser\app.spec.ts:3156:1 › iteration 8 search links, empty recovery and Orders empty action 
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator: getByRole('dialog', { name: 'Search stocks and ETFs' }).getByRole('link').first()
+    Expected pattern: /stocks/
+    Timeout: 15000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toHaveAttribute" getByRole('dialog', { name: 'Search stocks and ETFs' }).getByRole('link').first() with timeout 15000ms
+      - waiting for getByRole('dialog', { name: 'Search stocks and ETFs' }).getByRole('link').first()
+
+
+      3168 |   await expect(input).toHaveValue("")
+      3169 |   await input.fill(listing.symbol)
+    > 3170 |   await expect(dialog.getByRole("link").first()).toHaveAttribute(
+           |                                                  ^
+      3171 |     "href",
+      3172 |     /stocks/
+      3173 |   )
+        at C:\Users\asus\OneDrive\Desktop\stock market app\tests\browser\app.spec.ts:3170:50
+
+    Error Context: test-results\app-iteration-8-search-lin-b00dc-ery-and-Orders-empty-action-mobile\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\app-iteration-8-search-lin-b00dc-ery-and-Orders-empty-action-mobile\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\app-iteration-8-search-lin-b00dc-ery-and-Orders-empty-action-mobile\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6 failed
+    [desktop] › tests\browser\app.spec.ts:2984:1 › iteration 8 account loading, independent failure, retry and retained data 
+    [desktop] › tests\browser\app.spec.ts:3086:1 › iteration 8 chart data is keyboard accessible, paginated locally and refresh stable 
+    [desktop] › tests\browser\app.spec.ts:3156:1 › iteration 8 search links, empty recovery and Orders empty action 
+    [mobile] › tests\browser\app.spec.ts:2984:1 › iteration 8 account loading, independent failure, retry and retained data 
+    [mobile] › tests\browser\app.spec.ts:3086:1 › iteration 8 chart data is keyboard accessible, paginated locally and refresh stable 
+    [mobile] › tests\browser\app.spec.ts:3156:1 › iteration 8 search links, empty recovery and Orders empty action 
+  4 passed (1.5m)

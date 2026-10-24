@@ -1,5 +1,6 @@
 import type { Instrument } from "./catalogue"
 import { money } from "./domain"
+import { changeDirection, formatChange, formatPercent } from "./format"
 
 export type MarketUnit = "currency" | "index"
 
@@ -25,8 +26,22 @@ export function formatInstrumentValue(
 
 export function formatMarketChange(
   value: number | null | undefined,
-  unit: MarketUnit = "currency"
+  unit: MarketUnit = "currency",
+  percentage?: number | null
 ) {
-  if (value == null || !Number.isFinite(value)) return "—"
-  return `${value < 0 ? "−" : "+"}${formatMarketValue(Math.abs(value), unit)}`
+  const direction = changeDirection(value)
+  const amount =
+    value == null || !Number.isFinite(value)
+      ? "—"
+      : unit === "currency"
+        ? formatChange(value).replace("-", "−")
+        : `${direction === "negative" ? "−" : direction === "positive" ? "+" : ""}${formatMarketValue(direction === "neutral" ? 0 : Math.abs(value), unit)}`
+  if (percentage === undefined) return amount
+  const percent =
+    percentage == null
+      ? "—"
+      : amount === "—"
+        ? formatPercent(percentage)
+        : formatPercent(Math.abs(percentage)).replace(/^\+/, "")
+  return `${amount} (${percent})`
 }

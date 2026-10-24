@@ -1,0 +1,35 @@
+{
+  "completedDate": "2026-10-24",
+  "browserFull": {
+    "passed": 81,
+    "failed": 1,
+    "skipped": 6
+  },
+  "browserFinalTargeted": {
+    "passed": 18,
+    "failed": 1,
+    "skipped": 1
+  },
+  "chartCacheIsolated": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0
+  },
+  "browserDistinctVerified": 82,
+  "unit": {
+    "files": 24,
+    "passed": 141,
+    "finalScreenerDatabasePassed": 7
+  },
+  "typeScript": "passed",
+  "eslintFull": "passed",
+  "eslintFinalTouched": "passed",
+  "productionBuild": "passed",
+  "tokenAudit": {
+    "hardcodedColors": 0,
+    "offScaleSpacing": 0,
+    "oneOffRadii": 0
+  },
+  "hostedMigrationApplied": false,
+  "zoom": "640x500 CSS viewport equivalent to 1280x1000 at 200%; actual browser menu zoom not automated"
+}

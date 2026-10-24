@@ -1,5 +1,4 @@
 "use client"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -7,7 +6,6 @@ import {
   CardDescription,
   CardFooter,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card"
 import {
   Field,
@@ -25,7 +23,7 @@ import { useStox } from "./provider"
 import { LinkButton } from "./ui-patterns"
 
 export function AuthPage() {
-  const { user } = useStox(),
+  const { user, notify } = useStox(),
     router = useRouter(),
     db = browserDatabase()
   const [flow, setFlow] = useState("signin"),
@@ -71,10 +69,12 @@ export function AuthPage() {
         })
         if (error) throw error
         setMessage("Check your email for a password reset link.")
+        notify("Password reset requested.")
       } else if (flow === "update") {
         const { error } = await db.auth.updateUser({ password })
         if (error) throw error
         setMessage("Password updated.")
+        notify("Password updated.")
         setFlow("signin")
       } else {
         const { data, error } =
@@ -86,9 +86,13 @@ export function AuthPage() {
               })
             : await db.auth.signInWithPassword({ email, password })
         if (error) throw error
-        if (data.session) router.push("/portfolio")
-        else
+        if (data.session) {
+          notify(flow === "signup" ? "Account ready." : "Signed in.")
+          router.push("/portfolio")
+        } else {
           setMessage("Check your email to confirm your account, then sign in.")
+          notify("Check your email to continue.")
+        }
       }
     } catch (e) {
       setFailed(true)
@@ -98,39 +102,21 @@ export function AuthPage() {
     }
   }
   return (
-    <div className="auth-layout mx-auto grid w-full max-w-5xl items-center gap-10 py-8 lg:grid-cols-2">
-      <div>
-        <Badge variant="secondary" className="mb-5">
-          A more thoughtful way to start
-        </Badge>
-        <h1 className="page-heading">
-          Your curiosity.
-          <br />
-          Your investing journey.
-        </h1>
-        <p className="mt-5 max-w-sm text-sm leading-relaxed text-muted-foreground">
-          Research real businesses. Keep your own watchlist. Practise with
-          virtual capital and understand every decision through your portfolio.
-        </p>
-        <p className="mt-6 text-xs text-muted-foreground">
-          New accounts begin with ₹1,00,000 virtual cash and no seeded
-          positions.
-        </p>
-      </div>
+    <div className="auth-layout mx-auto w-full max-w-xl">
       <Card>
         <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
+          <h1 className="page-heading">
             {flow === "signup"
               ? "Create your Stox account"
               : flow === "reset"
                 ? "Reset your password"
                 : flow === "update"
                   ? "Choose a new password"
-                  : "Welcome to Stox"}
-          </CardTitle>
+                  : "Sign in"}
+          </h1>
           <CardDescription>
             {db
-              ? "A personal home for your research."
+              ? "Save your watchlist and practise with virtual cash."
               : "Account services are not configured."}
           </CardDescription>
         </CardHeader>

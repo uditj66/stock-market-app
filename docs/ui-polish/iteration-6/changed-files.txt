@@ -1,0 +1,10 @@
+components/stox/watchlist-page.tsx
+components/stox/account-pages.tsx
+components/stox/provider.tsx
+components/stox/order-panel.tsx
+lib/stox/watchlist.ts
+app/globals.css
+tests/watchlist.test.ts
+tests/browser/app.spec.ts
+STOX_UI_POLISH.md
+docs/ui-polish/iteration-6/

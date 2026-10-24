@@ -22,6 +22,9 @@ type Store = {
   user: User | null
   ready: boolean
   account: Account | null
+  accountStatus: "loading" | "ready" | "error" | "guest"
+  accountError: string | null
+  retryAccount: () => Promise<void>
   quotes: Record<string, Quote>
   feedState: FeedState
   instruments: Record<string, Instrument>
@@ -30,7 +33,10 @@ type Store = {
   error: string | null
   notice: string | null
   refresh: () => Promise<void>
-  watch: (key: string) => Promise<void>
+  watch: (
+    key: string,
+    options?: { saved?: boolean; notify?: boolean }
+  ) => Promise<void>
   trade: (
     key: string,
     side: "buy" | "sell",
@@ -46,6 +52,9 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null),
     [ready, setReady] = useState(false),
     [account, setAccount] = useState<Account | null>(null)
+  const [accountStatus, setAccountStatus] =
+    useState<Store["accountStatus"]>("loading")
+  const [accountError, setAccountError] = useState<string | null>(null)
   const [quotes, setQuotes] = useState<Record<string, Quote>>({}),
     [instruments, setInstruments] = useState<Record<string, Instrument>>({}),
     [sessions, setSessions] = useState<Record<string, Session>>({})
@@ -146,9 +155,12 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(timer)
   }, [])
   useEffect(() => {
-    setReady(true)
     const db = browserDatabase()
-    if (!db) return
+    if (!db) {
+      setReady(true)
+      setAccountStatus("guest")
+      return
+    }
     const { data } = db.auth.onAuthStateChange((_event, session) => {
       const nextOwner = session?.user.id ?? null
       if (owner.current !== nextOwner) {
@@ -156,8 +168,12 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
         owner.current = nextOwner
         accountInFlight.current = null
         setAccount(null)
+        setAccountError(null)
+        setAccountStatus(nextOwner ? "loading" : "guest")
         setUser(session?.user ?? null)
       }
+      if (!nextOwner) setAccountStatus("guest")
+      setReady(true)
     })
     return () => data.subscription.unsubscribe()
   }, [])
@@ -194,33 +210,45 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
         if (!force) return
       }
       const current = generation.current
+      setAccountStatus("loading")
+      setAccountError(null)
       const task = (async () => {
         const j = await accountRequest()
         if (current !== generation.current) return
         setAccount(j.data)
+        setAccountStatus("ready")
         mergeInstruments(j.instruments ?? [])
       })()
       accountInFlight.current = task
       try {
         await task
+      } catch (error) {
+        if (current === generation.current) {
+          setAccountStatus("error")
+          setAccountError(
+            error instanceof Error
+              ? error.message
+              : "Your account could not be loaded. Retry the connection."
+          )
+        }
+        throw error
       } finally {
         if (accountInFlight.current === task) accountInFlight.current = null
       }
     },
     [accountRequest, mergeInstruments]
   )
+  const retryAccount = useCallback(async () => {
+    await loadAccount().catch(() => {})
+  }, [loadAccount])
   useEffect(() => {
     if (!user) return
-    let active = true
-    void loadAccount().catch((e) => {
-      if (active) setError(e.message)
-    })
+    void loadAccount().catch(() => {})
     const timer = setInterval(() => {
       if (document.visibilityState === "visible")
         void loadAccount().catch(() => {})
     }, MARKET.accountPollMs)
     return () => {
-      active = false
       clearInterval(timer)
     }
   }, [user, loadAccount])
@@ -314,16 +342,25 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
       document.removeEventListener("visibilitychange", visible)
     }
   }, [refresh, ready])
-  async function watch(key: string) {
+  async function watch(
+    key: string,
+    options?: { saved?: boolean; notify?: boolean }
+  ) {
     if (!account) throw new Error("Sign in to save your watchlist.")
-    if (watchLocks.current.has(key)) return
+    if (watchLocks.current.has(key)) {
+      if (options?.saved !== undefined)
+        throw new Error("This listing is being updated. Try again.")
+      return
+    }
     watchLocks.current.add(key)
-    const saved = !account.watchlist.includes(key),
+    const saved = options?.saved ?? !account.watchlist.includes(key),
       current = generation.current
     try {
       await accountRequest({ action: "watchlist", key, saved })
       await loadAccount(true)
-      if (current === generation.current)
+      if (current !== generation.current)
+        throw new Error("Your account changed. Try again.")
+      if (options?.notify !== false)
         notify(saved ? "Added to watchlist." : "Removed from watchlist.")
     } finally {
       watchLocks.current.delete(key)
@@ -353,6 +390,8 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
     owner.current = null
     accountInFlight.current = null
     setAccount(null)
+    setAccountStatus("guest")
+    setAccountError(null)
     setUser(null)
     notify("Signed out.")
   }
@@ -362,6 +401,9 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
         user,
         ready,
         account,
+        accountStatus,
+        accountError,
+        retryAccount,
         quotes,
         feedState: live.priceState ?? live.state,
         instruments,

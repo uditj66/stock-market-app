@@ -1,3 +1,4 @@
+import { displayName } from "../../lib/stox/format"
 import { expect, test } from "@playwright/test"
 import {
   listings,
@@ -12,27 +13,46 @@ import {
 import type { Account } from "../../lib/stox/domain"
 import type { Page } from "@playwright/test"
 
+async function waitForAuthHydration(page: Page) {
+  // Confirm React state updates before filling controlled inputs during dev compilation.
+  await page
+    .getByRole("button", { name: "Create an account", exact: true })
+    .click()
+  await expect(
+    page.getByRole("heading", { name: "Create your Stox account", exact: true })
+  ).toBeVisible()
+  await page
+    .getByRole("button", { name: "Already have an account?", exact: true })
+    .click()
+}
+
+async function openOrder(page: Page, side: "buy" | "sell") {
+  const name = side === "buy" ? "Buy" : "Sell"
+  const mobile = page
+    .locator(".stock-mobile-actions")
+    .getByRole("button", { name, exact: true })
+  await expect
+    .poll(
+      async () =>
+        (await mobile.isVisible()) ||
+        (await page
+          .getByRole("group", { name: "Order side", exact: true })
+          .isVisible())
+    )
+    .toBe(true)
+  if (await mobile.isVisible()) await mobile.click()
+  else
+    await page
+      .getByRole("group", { name: "Order side", exact: true })
+      .getByRole("button", { name, exact: true })
+      .click()
+}
+
 async function selectMarketOption(page: Page, label: string, option: string) {
   await page.getByRole("combobox", { name: label, exact: true }).click()
   await page.getByRole("option", { name: option, exact: true }).click()
 }
-async function openFilters(page: Page) {
-  const trigger = page.getByRole("button", {
-    name: "Filters & sort",
-    exact: true,
-  })
-  if (
-    (await trigger.isVisible()) &&
-    !(await page.getByRole("dialog").isVisible())
-  )
-    await trigger.click()
-}
-async function navigateSidebar(page: Page, name: string) {
-  const link = page.getByRole("link", { name, exact: true }).first()
-  if (!(await link.isVisible()))
-    await page
-      .getByRole("button", { name: "Toggle Sidebar", exact: true })
-      .click()
+async function navigateMain(page: Page, name: string) {
   await page.getByRole("link", { name, exact: true }).first().click()
 }
 
@@ -42,6 +62,16 @@ const feeds = new WeakMap<
 >()
 
 async function mockMarket(page: Page) {
+  const screenerListings = [
+    ...listings,
+    ...Array.from({ length: 130 }, (_, n) => ({
+      ...listing,
+      key: `NSE_EQ|SCREEN${n}`,
+      symbol: `SCREEN${n}`,
+      name: `Screener Company ${n}`,
+    })),
+  ]
+
   await page.route("**/api/market*", async (route) => {
     const p = new URL(route.request().url()).searchParams,
       type = p.get("type") ?? "quotes"
@@ -80,21 +110,24 @@ async function mockMarket(page: Page) {
         },
       })
     if (type === "search" || type === "screen") {
-      let items = listings.filter(
+      let items = (type === "screen" ? screenerListings : listings).filter(
         (i) =>
           (type === "search" || i.kind !== "index") &&
           (!p.get("q") ||
             `${i.name} ${i.symbol} ${i.isin}`
               .toLowerCase()
               .includes(p.get("q")!.toLowerCase())) &&
-          (!p.get("exchange") || i.exchange === p.get("exchange")) &&
+          (!p.get("exchange") ||
+            p.get("exchange") === "both" ||
+            i.exchange === p.get("exchange")) &&
           (!p.get("kind") || i.kind === p.get("kind"))
       )
       if (p.get("priceMin") && Number(p.get("priceMin")) > 100) items = []
-      const n = Number(p.get("page") ?? 1)
+      const n = Number(p.get("page") ?? 1),
+        size = type === "screen" ? Number(p.get("pageSize") ?? 20) : 20
       return route.fulfill({
         json: {
-          data: items.slice((n - 1) * 20, n * 20).map((i) =>
+          data: items.slice((n - 1) * size, n * size).map((i) =>
             type === "screen"
               ? {
                   ...i,
@@ -112,7 +145,7 @@ async function mockMarket(page: Page) {
           ),
           total: items.length,
           page: n,
-          pageSize: 20,
+          pageSize: size,
           coverage: fixtureCoverage,
         },
       })
@@ -133,7 +166,7 @@ async function mockMarket(page: Page) {
     })
   })
 }
-async function mockAccount(page: Page) {
+async function mockAccount(page: Page, account: Account = emptyAccount()) {
   const user = {
     id: "00000000-0000-4000-8000-000000000099",
     aud: "authenticated",
@@ -168,7 +201,6 @@ async function mockAccount(page: Page) {
     })
   )
   await page.route("**/auth/v1/user", (route) => route.fulfill({ json: user }))
-  const account: Account = emptyAccount()
   await page.route("**/api/account", async (route) => {
     if (route.request().method() === "POST") {
       const body = route.request().postDataJSON()
@@ -263,24 +295,25 @@ test("shared feed uses one socket through navigation and subscription changes", 
   const stats = feeds.get(page)!
   stats.live = true
   await page.goto("/auth")
+  await waitForAuthHydration(page)
   await page.getByLabel("Email address").fill("evaluator@example.test")
   await page
     .getByLabel("Password", { exact: true })
     .fill("fixture-password-123")
   await page.getByRole("button", { name: "Sign in", exact: true }).click()
   await expect(
-    page.getByRole("heading", { name: "Your portfolio" })
+    page.getByRole("heading", { name: "Portfolio", exact: true })
   ).toBeVisible()
   await expect.poll(() => stats.connections).toBe(1)
-  await navigateSidebar(page, "Explore")
+  await navigateMain(page, "Explore")
   await expect(page.getByText(/Live rankings/)).toBeVisible()
   await selectMarketOption(page, "Stock group", "Bank Nifty")
   await expect(page).toHaveURL(/universe=banknifty/)
   await page
-    .getByRole("link", { name: "CANARA BANK CANBK NSE", exact: true })
+    .getByRole("link", { name: "Canara Bank CANBK NSE", exact: true })
     .click()
   await expect(
-    page.getByRole("heading", { name: "CANARA BANK", exact: true })
+    page.getByRole("heading", { name: "Canara Bank", exact: true })
   ).toBeVisible()
   await page.getByRole("button", { name: "1M", exact: true }).click()
   await page.evaluate(() => window.dispatchEvent(new Event("focus")))
@@ -315,7 +348,7 @@ test("full-universe search, exchange distinction and a stock outside the old cat
 }, info) => {
   await page.goto("/")
   await expect(
-    page.getByRole("heading", { name: "Explore the market" })
+    page.getByRole("heading", { name: "Explore", exact: true })
   ).toBeVisible()
   expect(
     await page.evaluate(
@@ -326,23 +359,24 @@ test("full-universe search, exchange distinction and a stock outside the old cat
   await page.getByRole("button", { name: "Search stocks", exact: true }).click()
   await page.getByLabel("Search instruments").fill("CANBK")
   await expect(
-    page.getByRole("button", { name: /CANARA BANK CANBK · NSE/ })
+    page.getByRole("link", { name: /Canara Bank CANBK \(NSE\)/ })
   ).toBeVisible()
   await expect(
-    page.getByRole("button", { name: /CANARA BANK CANBK · BSE/ })
+    page.getByRole("link", { name: /Canara Bank CANBK \(BSE\)/ })
   ).toBeVisible()
-  await page.getByRole("button", { name: /CANARA BANK CANBK · BSE/ }).click()
+  await page.getByRole("link", { name: /Canara Bank CANBK \(BSE\)/ }).click()
   await expect(page).toHaveURL(
     new RegExp(encodeURIComponent(bseListing.key).replaceAll("%", "%"))
   )
   await expect(
-    page.getByRole("heading", { name: "CANARA BANK", exact: true })
+    page.getByRole("heading", { name: "Canara Bank", exact: true })
   ).toBeVisible()
   await expect(
     page.getByText("Canara Bank is an Indian banking company.")
   ).toBeVisible()
   await expect(page.locator("body")).not.toContainText("NaN")
   await page.screenshot({
+    caret: "initial",
     path: `test-results/stock-${info.project.name}.png`,
     fullPage: true,
   })
@@ -351,51 +385,68 @@ test("stock groups persist in URLs and chart controls work", async ({
   page,
 }) => {
   await page.goto("/")
-  await expect(page.getByLabel("Stock group", { exact: true })).toHaveText(
-    "Nifty 50"
-  )
-  await page.getByLabel("Stock group", { exact: true }).focus()
+  await expect(
+    page.getByRole("combobox", { name: "Stock group", exact: true })
+  ).toHaveText("Nifty 50")
+  await expect(
+    page.locator('[data-slot="table-body"] tr').first()
+  ).toBeVisible()
+  await page.getByRole("combobox", { name: "Stock group", exact: true }).focus()
   await page.keyboard.press("Space")
+  await expect(
+    page.getByRole("option", { name: "Nifty 50", exact: true })
+  ).toBeFocused()
   await page.keyboard.press("b")
   await page.keyboard.press("Enter")
-  await expect(page.getByLabel("Stock group", { exact: true })).toHaveText(
-    "Bank Nifty"
-  )
+  await expect(
+    page.getByRole("combobox", { name: "Stock group", exact: true })
+  ).toHaveText("Bank Nifty")
   await expect(page).toHaveURL(/universe=banknifty/)
   await page.reload()
-  await expect(page.getByLabel("Stock group", { exact: true })).toHaveText(
-    "Bank Nifty"
-  )
+  await expect(
+    page.getByRole("combobox", { name: "Stock group", exact: true })
+  ).toHaveText("Bank Nifty")
   await expect(page.getByText(/Snapshot rankings — as of/)).toBeVisible()
   await page.getByRole("link", { name: "View all matching listings" }).click()
   await expect(page).toHaveURL(/universe=banknifty/)
-  await openFilters(page)
-  await expect(page.getByLabel("Stock group", { exact: true })).toHaveText(
-    "Bank Nifty"
-  )
+  await expect(
+    page.getByRole("combobox", { name: "Stock group", exact: true })
+  ).toHaveText("Bank Nifty")
   await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
   await expect(
     page.getByRole("img", { name: /Line price chart, 2 candles/ })
   ).toBeVisible()
-  await expect(page.getByLabel("Candle interval")).toHaveCount(0)
+  await expect(
+    page.getByRole("combobox", { name: "Candle interval", exact: true })
+  ).toHaveCount(0)
   await page.getByRole("button", { name: "Candles", exact: true }).click()
   await expect(
     page.getByRole("img", { name: /Candlestick price chart, 2 candles/ })
   ).toBeVisible()
-  await expect(page.getByLabel("Candle interval")).toHaveText("5 min")
+  await expect(
+    page.getByRole("combobox", { name: "Candle interval", exact: true })
+  ).toHaveText("5 min")
   await selectMarketOption(page, "Candle interval", "15 min")
   await page.getByRole("button", { name: "Line", exact: true }).click()
   await expect(
     page.getByRole("img", { name: /Line price chart, 2 candles/ })
   ).toBeVisible()
   await page.getByRole("button", { name: "1M", exact: true }).click()
-  await expect(page.getByLabel("Candle interval")).toHaveCount(0)
+  await expect(
+    page.getByRole("combobox", { name: "Candle interval", exact: true })
+  ).toHaveCount(0)
 })
 
 test("chart ranges, hover, volume and unavailable states", async ({
   page,
 }, info) => {
   const errors: string[] = []
+  const historyResponses = new Map<string, string>()
+  page.on("response", (response) => {
+    const url = new URL(response.url())
+    if (url.searchParams.get("type") === "history" && response.ok())
+      historyResponses.set(url.searchParams.get("range")!, response.url())
+  })
   page.on("pageerror", (e) => errors.push(e.message))
   await page.addInitScript(() => localStorage.setItem("theme", "dark"))
   await page.route("**/api/market*", async (route) => {
@@ -423,7 +474,7 @@ test("chart ranges, hover, volume and unavailable states", async ({
   await expect(plot).toBeVisible()
   await expect(page.getByText(/Showing last available session/)).toBeVisible()
   const box = await plot.boundingBox()
-  expect(box?.height).toBe(info.project.name === "mobile" ? 300 : 440)
+  expect(box?.height).toBe(info.project.name === "mobile" ? 240 : 360)
   await plot.scrollIntoViewIfNeeded()
   const lineBounds = await plot.boundingBox()
   await page.mouse.move(
@@ -437,6 +488,7 @@ test("chart ranges, hover, volume and unavailable states", async ({
     lineBounds!.x + lineBounds!.width
   )
   await page.screenshot({
+    caret: "initial",
     path: `test-results/chart-line-${info.project.name}.png`,
     fullPage: true,
   })
@@ -456,7 +508,7 @@ test("chart ranges, hover, volume and unavailable states", async ({
   await expect(page.getByRole("tooltip")).toBeVisible()
   await expect(page.getByRole("tooltip")).toContainText("IST")
   await expect(page.getByTestId("chart-marker")).toBeVisible()
-  await expect(page.getByTestId("chart-baseline")).toContainText("%")
+  await expect(page.getByTestId("chart-baseline")).toHaveCount(0)
   await page.mouse.move(0, 0)
   await expect(page.getByRole("tooltip")).toBeHidden()
   if (info.project.name === "mobile") {
@@ -480,23 +532,25 @@ test("chart ranges, hover, volume and unavailable states", async ({
     await touch.detach()
   }
   await page.screenshot({
+    caret: "initial",
     path: `test-results/chart-candles-${info.project.name}.png`,
     fullPage: true,
   })
   for (const range of ["1W", "1M", "3M", "6M", "1Y", "3Y", "5Y", "All"]) {
-    const response = page.waitForResponse(
-      (r) =>
-        r.url().includes("type=history") &&
-        new URL(r.url()).searchParams.get("range") === range
-    )
     await page.getByRole("button", { name: range, exact: true }).click()
-    const result = await response
-    expect(new URL(result.url()).searchParams.get("interval")).toBe(
-      range === "1W" ? "5" : range === "1M" ? "60" : "day"
+    await expect(page.getByTestId(`chart-range-${range}`)).toHaveAttribute(
+      "aria-pressed",
+      "true"
     )
+    await expect.poll(() => historyResponses.has(range)).toBe(true)
+    expect(
+      new URL(historyResponses.get(range)!).searchParams.get("interval")
+    ).toBe(range === "1W" ? "5" : range === "1M" ? "60" : "day")
     await expect(candles).toBeVisible()
     await expect(page.getByRole("tooltip")).toBeHidden()
-    await expect(page.getByLabel("Candle interval")).toHaveCount(0)
+    await expect(
+      page.getByRole("combobox", { name: "Candle interval", exact: true })
+    ).toHaveCount(0)
   }
   expect(
     await page.evaluate(
@@ -538,16 +592,21 @@ test("cached chart ranges survive delayed requests, reloads and new tabs", async
 }, info) => {
   test.setTimeout(90000)
   let delayAll = false
+  let releaseNetwork!: () => void
+  const heldNetwork = new Promise<void>((resolve) => {
+    releaseNetwork = resolve
+  })
   const counts: Record<string, number> = {}
   await page.route("**/api/market*", async (route) => {
     const p = new URL(route.request().url()).searchParams
     if (p.get("type") !== "history") {
-      if (delayAll) await new Promise((resolve) => setTimeout(resolve, 2000))
+      if (delayAll) await heldNetwork
       return route.fallback()
     }
     const range = p.get("range")!
     counts[range] = (counts[range] ?? 0) + 1
-    if (delayAll || range === "1Y" || range === "1M")
+    if (delayAll) await heldNetwork
+    else if (range === "1Y" || range === "1M")
       await new Promise((resolve) => setTimeout(resolve, 2000))
     if (range === "3M")
       return route.fulfill({
@@ -583,6 +642,7 @@ test("cached chart ranges survive delayed requests, reloads and new tabs", async
   await expect(page.getByText(/Showing 1D · Loading 1Y/)).toBeVisible()
   await expect(plot).toHaveAttribute("aria-label", /3 candles/)
   await page.screenshot({
+    caret: "initial",
     path: `test-results/chart-range-pending-${info.project.name}.png`,
     fullPage: true,
   })
@@ -617,27 +677,32 @@ test("cached chart ranges survive delayed requests, reloads and new tabs", async
     "true"
   )
   delayAll = true
-  await page.reload()
-  await expect(plot).toHaveAttribute("aria-label", /3 candles/, {
-    timeout: 1500,
-  })
-  await expect(page.getByText(/Cached ·/).first()).toBeVisible()
-  await expect(page.getByText("Cached quote", { exact: true })).toBeVisible()
-  const tab = await context.newPage()
-  await mockMarket(tab)
-  await tab.routeWebSocket("wss://stox-feed.example/test", (socket) =>
-    socket.onMessage(() => socket.send(JSON.stringify({ state: "Snapshot" })))
-  )
-  await tab.route("**/api/market*", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 2000))
-    return route.fallback()
-  })
-  await tab.goto(`/stocks/${encodeURIComponent(indices[0].key)}`)
-  await expect(
-    tab.getByRole("img", { name: /Line price chart, 3 candles/ })
-  ).toBeVisible({ timeout: 1500 })
-  await expect(tab.getByText(/Cached ·/).first()).toBeVisible()
-  await tab.close()
+  // API responses remain held: cached content must render without them,
+  // independently of development-server hydration or module-loading time.
+  try {
+    await page.reload()
+    await expect(plot).toHaveAttribute("aria-label", /3 candles/)
+    await expect(page.getByText(/Cached ·/).first()).toBeVisible()
+    await expect(page.getByText(/Cached quote · Updated/)).toBeVisible()
+    const tab = await context.newPage()
+    await mockMarket(tab)
+    await tab.routeWebSocket("wss://stox-feed.example/test", (socket) =>
+      socket.onMessage(() => socket.send(JSON.stringify({ state: "Snapshot" })))
+    )
+    await tab.route("**/api/market*", async (route) => {
+      await heldNetwork
+      return route.fallback()
+    })
+    await tab.goto(`/stocks/${encodeURIComponent(indices[0].key)}`)
+    await expect(
+      tab.getByRole("img", { name: /Line price chart, 3 candles/ })
+    ).toBeVisible()
+    await expect(tab.getByText(/Cached ·/).first()).toBeVisible()
+    releaseNetwork()
+    await tab.close()
+  } finally {
+    releaseNetwork()
+  }
 })
 
 test("charts load normally when persistent storage is unavailable", async ({
@@ -668,13 +733,14 @@ test("index pages use points and a full-width research layout", async ({
   await mockAccount(page)
   await page.addInitScript(() => localStorage.setItem("theme", "dark"))
   await page.goto("/auth")
+  await waitForAuthHydration(page)
   await page.getByLabel("Email address").fill("evaluator@example.test")
   await page
     .getByLabel("Password", { exact: true })
     .fill("fixture-password-123")
   await page.getByRole("button", { name: "Sign in", exact: true }).click()
   await expect(
-    page.getByRole("heading", { name: "Your portfolio" })
+    page.getByRole("heading", { name: "Portfolio", exact: true })
   ).toBeVisible()
   await page.goto("/")
   for (const i of indices) {
@@ -686,10 +752,10 @@ test("index pages use points and a full-width research layout", async ({
     await page.goto(`/stocks/${encodeURIComponent(i.key)}`)
     const detail = page.getByTestId("index-detail")
     await expect(
-      page.getByRole("heading", { name: i.name, exact: true })
+      page.getByRole("heading", { name: displayName(i.name), exact: true })
     ).toBeVisible()
     await expect(page.getByLabel("Index quote")).toContainText("100.00")
-    await expect(page.getByLabel("Index quote")).toContainText("+2.00 (+2.00%)")
+    await expect(page.getByLabel("Index quote")).toContainText("+2.00 (2.00%)")
     await expect(detail).not.toContainText("₹")
     await expect(
       detail.getByRole("button", { name: "Paper buy", exact: true })
@@ -715,7 +781,7 @@ test("index pages use points and a full-width research layout", async ({
     await page.mouse.move(box!.x + box!.width / 3, box!.y + box!.height / 2)
     await expect(page.getByRole("tooltip")).toBeVisible()
     await expect(page.getByRole("tooltip")).not.toContainText("₹")
-    await expect(page.getByTestId("chart-baseline")).not.toContainText("₹")
+    await expect(page.getByTestId("chart-baseline")).toHaveCount(0)
     await page.getByRole("button", { name: "Candles", exact: true }).click()
     await expect(page.getByLabel("Chart values")).toContainText("O")
     await expect(page.getByLabel("Chart values")).not.toContainText("₹")
@@ -734,28 +800,35 @@ test("index pages use points and a full-width research layout", async ({
     await expect(detail).not.toContainText("₹")
     await page.mouse.move(0, 0)
     await detail.screenshot({
+      caret: "initial",
       path: `test-results/index-${i.symbol.replaceAll(" ", "-")}-${info.project.name}.png`,
     })
   }
   await page.goto("/watchlists")
   for (const i of indices) {
-    const row = page.getByRole("row").filter({
+    const row = page.locator(".watchlist-row").filter({
       has: page.getByRole("link", {
-        name: `${i.name} ${i.symbol} ${i.exchange}`,
+        name: `${displayName(i.name)} ${i.symbol} ${i.exchange}`,
         exact: true,
       }),
     })
     await expect(row).toContainText("100.00")
     await expect(row).not.toContainText("₹")
+    await expect(
+      row.getByRole("button", {
+        name: `Buy ${i.symbol} ${i.exchange}`,
+        exact: true,
+      })
+    ).toBeDisabled()
   }
   await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
   await expect(page.getByTestId("stock-detail")).toContainText("₹100.00")
   await expect(
-    page.getByRole("button", { name: "Paper buy", exact: true })
+    page.getByRole("button", { name: "Buy", exact: true }).first()
   ).toBeVisible()
 })
 
-test("quote refreshes keep status visible and price column steady", async ({
+test("quote refreshes keep shared status visible and price column steady", async ({
   page,
 }) => {
   await page.clock.install()
@@ -788,14 +861,15 @@ test("quote refreshes keep status visible and price column steady", async ({
     })
   })
   await page.goto("/")
-  const status = page.getByTestId("quote-status").first()
-  await expect(status).toHaveText("Latest quote")
-  const before = await status.boundingBox()
+  const status = page.getByTestId("market-status")
+  const price = page.locator(".explore-price").first()
+  await expect(status).toHaveText("Snapshot")
+  const before = await price.boundingBox()
   const initialRequests = requests
   await page.clock.fastForward(16000)
   await expect.poll(() => requests).toBeGreaterThan(initialRequests)
-  await expect(status).toHaveText("Latest quote")
-  const after = await status.boundingBox()
+  await expect(status).toHaveText("Snapshot")
+  const after = await price.boundingBox()
   expect(after!.x).toBeCloseTo(before!.x, 0)
   expect(after!.width).toBe(before!.width)
 })
@@ -803,83 +877,60 @@ test("quote refreshes keep status visible and price column steady", async ({
 test("shareable screener filters, pagination, and empty results", async ({
   page,
 }, info) => {
-  await page.goto("/screener?exchange=NSE&sort=volume")
+  await page.goto("/screener?exchange=NSE&sort=volume&pageSize=25&kind=equity")
   await expect(
-    page.getByRole("heading", { name: "Stock screener" })
+    page.getByRole("heading", { name: "Screener", exact: true })
   ).toBeVisible()
-  await openFilters(page)
-  await expect(page.getByLabel("Exchange", { exact: true })).toHaveText("NSE")
-  if (await page.getByRole("dialog").isVisible())
-    await page.keyboard.press("Escape")
+  await expect(
+    page
+      .getByRole("group", { name: "Exchange", exact: true })
+      .getByRole("button", { name: "NSE", exact: true })
+  ).toHaveAttribute("aria-pressed", "true")
   await page.getByRole("button", { name: "Next", exact: true }).click()
   await expect(page).toHaveURL(/page=2/)
-  await openFilters(page)
-  // Hold the clear navigation open to exercise edits racing its URL update.
-  let finishClear!: () => void
-  const clearNavigation = new Promise<void>((resolve) => {
-    finishClear = resolve
-  })
-  await page.route("**/screener?*", async (route) => {
-    const request = route.request()
-    const params = new URL(request.url()).searchParams
-    if (request.headers().rsc === "1" && !params.has("exchange")) {
-      await clearNavigation
-    }
-    await route.continue()
-  })
-  try {
-    await page.getByRole("button", { name: "Clear filters" }).click()
-    await expect(page.getByLabel("Listing type")).toBeDisabled()
-    await expect(
-      page.getByRole("button", { name: "Apply filters" })
-    ).toBeDisabled()
-  } finally {
-    finishClear()
-  }
-  await expect(page).toHaveURL(/\/screener$/)
+  await page.getByRole("button", { name: "Clear all", exact: true }).click()
   await selectMarketOption(page, "Listing type", "ETFs")
-  await page.getByRole("button", { name: "Apply filters" }).click()
   await expect(page).toHaveURL(/kind=etf/)
   await expect(
-    page.getByRole("link", { name: /NIPPON GOLD ETF/ })
+    page.getByRole("link", { name: /Nippon Gold ETF/ })
   ).toBeVisible()
   await page.reload()
-  await openFilters(page)
-  await expect(page.getByLabel("Listing type")).toHaveText("ETFs")
-  await page
-    .getByRole("button", { name: "Show numeric & sector filters" })
-    .click()
+  await expect(
+    page.getByRole("combobox", { name: "Listing type", exact: true })
+  ).toHaveText("ETFs")
+  await page.getByRole("button", { name: "More filters", exact: true }).click()
   await page.getByLabel("Min price ₹", { exact: true }).fill("10000")
-  await page.getByRole("button", { name: "Apply filters" }).click()
+  await expect(page).toHaveURL(/priceMin=10000/)
+  await page.keyboard.press("Escape")
   await expect(
     page.getByText("No matching listings", { exact: true })
   ).toBeVisible()
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth + 1
+      () => document.documentElement.scrollWidth <= innerWidth
     )
   ).toBe(true)
   await page.screenshot({
-    path: `test-results/screener-${info.project.name}.png`,
+    path: info.outputPath("screener-empty.png"),
     fullPage: true,
   })
 })
+
 test("new account is empty; saving and paper trading work outside the old catalogue", async ({
   page,
 }) => {
   await mockAccount(page)
   await page.goto("/auth")
+  await waitForAuthHydration(page)
   await page.getByLabel("Email address").fill("evaluator@example.test")
   await page
     .getByLabel("Password", { exact: true })
     .fill("fixture-password-123")
   await page.getByRole("button", { name: "Sign in", exact: true }).click()
   await expect(
-    page.getByRole("heading", { name: "Your portfolio" })
+    page.getByRole("heading", { name: "Portfolio", exact: true })
   ).toBeVisible()
-  await expect(
-    page.getByText("Your first investment starts with research")
-  ).toBeVisible()
+  await expect(page.getByText("No holdings yet")).toBeVisible()
   await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
   await page
     .getByRole("button", { name: "Add to watchlist", exact: true })
@@ -887,22 +938,20 @@ test("new account is empty; saving and paper trading work outside the old catalo
   await expect(
     page.getByRole("button", { name: "Watching", exact: true })
   ).toBeVisible()
-  await page.getByRole("button", { name: "Paper buy", exact: true }).click()
-  await page.getByLabel("Number of shares").fill("2")
-  await page.getByRole("button", { name: "Confirm paper buy" }).click()
+  await openOrder(page, "buy")
+  await page.getByLabel("Quantity", { exact: true }).fill("2")
+  await page.getByRole("button", { name: "Place buy order" }).click()
   await expect(page.getByRole("dialog")).toHaveCount(0)
-  await page.getByRole("button", { name: "Paper sell", exact: true }).click()
-  await page.getByLabel("Number of shares").fill("1")
-  await page.getByRole("button", { name: "Confirm paper sell" }).click()
+  await openOrder(page, "sell")
+  await page.getByLabel("Quantity", { exact: true }).fill("1")
+  await page.getByRole("button", { name: "Place sell order" }).click()
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await page.goto("/portfolio")
   await expect(page.getByRole("link", { name: /CANBK/ })).toBeVisible()
-  await expect(
-    page.getByText("Unrealised profit / loss", { exact: true })
-  ).toBeVisible()
+  await expect(page.getByText("Unrealised P&L", { exact: true })).toBeVisible()
   await page.goto("/watchlists")
   await expect(
-    page.getByRole("link", { name: "CANARA BANK CANBK NSE", exact: true })
+    page.getByRole("link", { name: "Canara Bank CANBK NSE", exact: true })
   ).toBeVisible()
   await page.goto("/activity")
   await expect(page.getByText("Paper buy", { exact: true })).toBeVisible()
@@ -910,6 +959,7 @@ test("new account is empty; saving and paper trading work outside the old catalo
 })
 test("guest access protections and recovery UI", async ({ page, request }) => {
   await page.goto("/auth")
+  await waitForAuthHydration(page)
   await page.getByRole("button", { name: "Forgot password?" }).click()
   await expect(
     page.getByRole("heading", { name: "Reset your password" })
@@ -927,13 +977,14 @@ for (const mode of ["dark", "light"] as const) {
   test(`dashboard theme visual review: ${mode}`, async ({ page }, info) => {
     await mockAccount(page)
     await page.goto("/auth")
+    await waitForAuthHydration(page)
     await page.getByLabel("Email address").fill("evaluator@example.test")
     await page
       .getByLabel("Password", { exact: true })
       .fill("fixture-password-123")
     await page.getByRole("button", { name: "Sign in", exact: true }).click()
     await expect(
-      page.getByRole("heading", { name: "Your portfolio" })
+      page.getByRole("heading", { name: "Portfolio", exact: true })
     ).toBeVisible()
     if (
       await page
@@ -966,54 +1017,2666 @@ for (const mode of ["dark", "light"] as const) {
         )
       ).toBe(true)
       await page.screenshot({
+        caret: "initial",
         path: info.outputPath(`${mode}-${name}.png`),
         fullPage: true,
       })
     }
     await expect(page.locator("canvas").first()).toBeVisible()
-    await page.getByRole("button", { name: "Paper buy", exact: true }).click()
-    await expect(page.getByRole("dialog")).toBeVisible()
+    await openOrder(page, "buy")
+    await expect(
+      info.project.name === "mobile"
+        ? page.getByRole("dialog")
+        : page.locator(".stock-order-rail")
+    ).toBeVisible()
     await page.screenshot({
+      caret: "initial",
       path: info.outputPath(`${mode}-trade.png`),
       fullPage: true,
     })
   })
 }
 
-test("sidebar navigation, persistence, and custom controls", async ({
+test("iteration 4 responsive shell evidence", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop")
+  test.setTimeout(180000)
+  const phase = process.env.STOX_POLISH_PHASE ?? "after"
+  for (const width of [360, 768, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 1000 })
+    await page.goto("/")
+    await expect(
+      page.getByRole("heading", { name: "Across the market" })
+    ).toBeVisible()
+    await expect(
+      page.locator('[data-slot="table-body"] tr').first()
+    ).toBeVisible()
+    await page.screenshot({
+      caret: "initial",
+      path: `docs/ui-polish/iteration-8/regression/regression/${phase}-explore-${width}.png`,
+      fullPage: true,
+    })
+    await page.locator(".shell-search").click()
+    await expect(page.getByRole("dialog")).toBeVisible()
+    await page.screenshot({
+      caret: "initial",
+      path: `docs/ui-polish/iteration-8/regression/regression/${phase}-search-${width}.png`,
+      fullPage: false,
+    })
+    await page.keyboard.press("Escape")
+    await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+    await expect(page.getByTestId("chart-range-1D")).toBeVisible()
+    await expect(
+      page.getByRole("img", { name: /Line price chart, 2 candles/ })
+    ).toBeVisible()
+    await page.screenshot({
+      caret: "initial",
+      path: `docs/ui-polish/iteration-8/regression/regression/${phase}-stock-${width}.png`,
+      fullPage: true,
+    })
+    await page.goto("/auth")
+    await waitForAuthHydration(page)
+    await expect(page.locator("h1")).toBeVisible()
+    await page.screenshot({
+      caret: "initial",
+      path: `docs/ui-polish/iteration-8/regression/regression/${phase}-auth-${width}.png`,
+      fullPage: true,
+    })
+  }
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((value) => localStorage.setItem("theme", value), theme)
+    for (const width of [360, 768, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 1000 })
+      await page.goto("/")
+      await expect(page.locator("html")).toHaveClass(new RegExp(theme))
+      await expect(
+        page.locator(".explore-table tbody tr").first()
+      ).toBeVisible()
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth
+        )
+      ).toBe(true)
+      await page.screenshot({
+        caret: "initial",
+        path: `docs/ui-polish/iteration-8/regression/regression/${phase}-explore-${theme}-${width}.png`,
+        fullPage: true,
+      })
+    }
+  }
+})
+
+test("shared menus and selected ranges", async ({ page }, info) => {
+  await page.setViewportSize({
+    width: info.project.name === "mobile" ? 360 : 1280,
+    height: 900,
+  })
+  await page.goto("/")
+  for (const name of [
+    "Explore",
+    "Screener",
+    "Watchlist",
+    "Portfolio",
+    "Orders",
+  ]) {
+    await expect(
+      page.getByRole("link", { name, exact: true }).first()
+    ).toBeVisible()
+  }
+  const filter = page.getByRole("combobox", {
+    name: "Stock group",
+    exact: true,
+  })
+  const filterWidth = (await filter.boundingBox())!.width
+  expect(filterWidth).toBeGreaterThanOrEqual(160)
+  expect(filterWidth).toBeLessThanOrEqual(200)
+  await filter.focus()
+  await page.keyboard.press("Space")
+  if (info.project.name === "mobile")
+    await expect(page.getByRole("dialog")).toBeVisible()
+  else
+    expect(
+      (await page.locator('[data-slot="select-content"]').boundingBox())!.width
+    ).toBeLessThanOrEqual(280)
+  await page.keyboard.press("End")
+  const lastOption = page.getByRole("option").last()
+  await expect(lastOption).toBeFocused()
+  await expect(lastOption).toBeInViewport({ ratio: 1 })
+  await expect
+    .poll(() =>
+      lastOption.evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        const listBox = el.closest('[role="listbox"]')!.getBoundingClientRect()
+        const hit = document.elementFromPoint(
+          box.x + box.width / 2,
+          box.y + box.height / 2
+        )
+        return (
+          box.top >= listBox.top &&
+          box.bottom <= listBox.bottom &&
+          !!hit &&
+          el.contains(hit)
+        )
+      })
+    )
+    .toBe(true)
+  await page.screenshot({
+    caret: "initial",
+    path: `docs/ui-polish/iteration-8/regression/regression/after-filter-${info.project.name}.png`,
+  })
+  await page.keyboard.press("Escape")
+  await expect(filter).toBeFocused()
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  const ranges = page.getByRole("group", { name: "Chart time range" })
+  const first = page.getByTestId("chart-range-1D")
+  await expect(first).toHaveAttribute("aria-pressed", "true")
+  await expect(ranges.locator('[aria-pressed="true"]')).toHaveCount(1)
+  expect(await first.evaluate((el) => getComputedStyle(el).fontWeight)).toBe(
+    "600"
+  )
+  await first.focus()
+  await page.keyboard.press("Space")
+  await expect(first).toHaveAttribute("aria-pressed", "true")
+  await page.getByTestId("chart-range-1Y").focus()
+  await page.keyboard.press("Space")
+  await expect(page.getByTestId("chart-range-1Y")).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  )
+  await expect(
+    page.getByText("Intraday closing prices", { exact: true })
+  ).toHaveCount(0)
+  await expect(ranges.locator('[aria-pressed="true"]')).toHaveCount(1)
+})
+
+test("iteration 4 account screens and 200 percent zoom", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "desktop")
+  test.setTimeout(180000)
+  await mockAccount(page)
+  await page.goto("/auth")
+  await waitForAuthHydration(page)
+  await page.getByLabel("Email address").fill("evaluator@example.test")
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("fixture-password-123")
+  await page.getByRole("button", { name: "Sign in", exact: true }).click()
+  await expect(page).toHaveURL(/portfolio/)
+  for (const width of [360, 768, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 1000 })
+    for (const route of [
+      "/portfolio",
+      "/watchlists",
+      "/activity",
+      "/screener",
+      "/settings",
+    ]) {
+      await page.goto(route)
+      await expect(page.locator("h1")).toBeVisible()
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth
+          )
+        )
+        .toBe(true)
+      await page.screenshot({
+        caret: "initial",
+        path: `docs/ui-polish/iteration-8/regression/regression/after-${route.slice(1)}-${width}.png`,
+        fullPage: true,
+      })
+    }
+  }
+  // A 1280x1000 browser at 200% zoom has a 640x500 CSS viewport.
+  // CSS zoom alone leaves media queries at 1280px and cannot model reflow.
+  await page.setViewportSize({ width: 640, height: 500 })
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((value) => {
+      localStorage.setItem("theme", value)
+    }, theme)
+    for (const route of [
+      "/",
+      `/stocks/${encodeURIComponent(listing.key)}`,
+      "/portfolio",
+      "/screener",
+    ]) {
+      await page.goto(route)
+      await expect(page.locator("h1")).toBeVisible()
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              document.documentElement.scrollWidth <=
+              document.documentElement.clientWidth
+          )
+        )
+        .toBe(true)
+      await page.screenshot({
+        caret: "initial",
+        path: `docs/ui-polish/iteration-8/regression/regression/zoom-${theme}-${route === "/" ? "explore" : route.startsWith("/stocks") ? "stock" : route.slice(1)}.png`,
+        fullPage: true,
+      })
+    }
+  }
+})
+
+test("iteration 2 shell actions and status", async ({ page }, info) => {
+  await page.goto("/")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1)
+  await expect(
+    page.locator(
+      ".workspace-status, .eyebrow, .explore-hero, .research-callout"
+    )
+  ).toHaveCount(0)
+  await expect(page.getByText("No real orders", { exact: false })).toHaveCount(
+    1
+  )
+  const search = page.getByRole("button", {
+    name: "Search stocks",
+    exact: true,
+  })
+  await expect(search).toContainText("Search stocks, ETFs…")
+  if (info.project.name === "desktop") {
+    const width = (await search.boundingBox())!.width
+    expect(width).toBeGreaterThanOrEqual(360)
+    expect(width).toBeLessThanOrEqual(480)
+  } else {
+    const nav = page.getByRole("navigation", { name: "Mobile navigation" })
+    await expect(nav.getByRole("link")).toHaveCount(5)
+    for (const link of await nav.getByRole("link").all()) {
+      const rect = (await link.boundingBox())!
+      expect(rect.width).toBeGreaterThanOrEqual(44)
+      expect(rect.height).toBeGreaterThanOrEqual(44)
+    }
+  }
+  await search.focus()
+  await page.keyboard.press("Control+k")
+  await expect(page.getByRole("dialog")).toBeVisible()
+  await expect(page.getByLabel("Search instruments")).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(search).toBeFocused()
+  const status = page.getByTestId("market-status")
+  await status.focus()
+  await expect(page.getByRole("tooltip")).toContainText("Prices as of")
+  await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: "Account menu" }).click()
+  await page.getByRole("menuitem", { name: "Settings", exact: true }).click()
+  await expect(page).toHaveURL(/settings/)
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Settings", exact: true })
+  ).toBeVisible()
+})
+
+test("iteration 2 authenticated live status and paper balance", async ({
+  page,
+}) => {
+  await mockAccount(page)
+  feeds.get(page)!.live = true
+  await page.goto("/auth")
+  await waitForAuthHydration(page)
+  await page.getByLabel("Email address").fill("evaluator@example.test")
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("fixture-password-123")
+  await page.getByRole("button", { name: "Sign in", exact: true }).click()
+  await expect(page).toHaveURL(/portfolio/)
+  await expect(page.getByTestId("market-status")).toHaveText("Live")
+  await page.getByRole("button", { name: "Account menu" }).click()
+  await expect(page.getByRole("menu")).toBeVisible()
+  await expect(page.getByLabel("Virtual cash", { exact: true })).toHaveText(
+    "₹1,00,000.00"
+  )
+  await expect(
+    page.locator(".shell-balance").getByText("Paper trading", { exact: true })
+  ).toHaveCount(1)
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("button", { name: "Account menu" })).toBeFocused()
+  feeds.get(page)!.live = false
+  await page.route("**/api/market*", async (route) => {
+    const params = new URL(route.request().url()).searchParams
+    if (params.get("type") && params.get("type") !== "quotes")
+      return route.fallback()
+    const keys = (params.get("keys") ?? "").split(",")
+    const selected = listings.filter((instrument) =>
+      keys.includes(instrument.key)
+    )
+    await route.fulfill({
+      json: {
+        data: Object.fromEntries(
+          selected.map((instrument) => [
+            instrument.key,
+            fixtureQuote(instrument.key),
+          ])
+        ),
+        instruments: selected,
+        sessions: {
+          NSE: { status: "CLOSED", asOf: new Date().toISOString() },
+          BSE: { status: "NORMAL_CLOSE", asOf: new Date().toISOString() },
+        },
+      },
+    })
+  })
+  for (const width of [360, 768, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 1000 })
+    await page.goto("/")
+    await expect(page.getByTestId("market-status")).toHaveText("Market closed")
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth
+      )
+    ).toBe(true)
+  }
+})
+
+test("top and mobile navigation and custom controls", async ({
   page,
 }, info) => {
   await page.goto("/")
-  const toggle = page.getByRole("button", {
-    name: "Toggle Sidebar",
+  const nav = page.getByRole("navigation", {
+    name:
+      info.project.name === "mobile" ? "Mobile navigation" : "Main navigation",
     exact: true,
   })
-  await toggle.click()
-  if (info.project.name === "mobile") {
-    await expect(page.getByRole("dialog")).toBeVisible()
-    await page.getByRole("link", { name: "Screener", exact: true }).click()
-    await expect(page.getByRole("dialog")).toHaveCount(0)
-    await expect(page).toHaveURL(/screener/)
-    await openFilters(page)
-  } else {
-    await expect(page.locator('[data-slot="sidebar"]').first()).toHaveAttribute(
-      "data-state",
-      "collapsed"
-    )
-    await page.reload()
-    await expect(page.locator('[data-slot="sidebar"]').first()).toHaveAttribute(
-      "data-state",
-      "collapsed"
-    )
-    await page.goto("/screener")
-  }
+  await expect(nav).toBeVisible()
+  await nav.getByRole("link", { name: "Screener", exact: true }).click()
+  await expect(page).toHaveURL(/screener/)
+  await page.reload()
+  await expect(
+    nav.getByRole("link", { name: "Screener", exact: true })
+  ).toHaveAttribute("aria-current", "page")
+  await expect(page.locator('[data-slot="sidebar"]')).toHaveCount(0)
   await expect(
     page.locator(
       "main select:visible, main datalist:visible, main input[type=checkbox]:visible"
     )
   ).toHaveCount(0)
-  await selectMarketOption(page, "Exchange", "BSE")
-  await page.getByRole("button", { name: "Apply filters", exact: true }).click()
+  await page
+    .getByRole("group", { name: "Exchange", exact: true })
+    .getByRole("button", { name: "BSE", exact: true })
+    .click()
   await expect(page).toHaveURL(/exchange=BSE/)
   await expect(page.getByLabel("Active filters")).toContainText("BSE")
+})
+
+test("iteration 3 Explore rows, discovery keyboard and sticky rail", async ({
+  page,
+}, info) => {
+  await page.goto("/")
+  const table = page.locator(".explore-table")
+  const row = table.locator("tbody tr").first()
+  await expect(row).toBeVisible()
+  await expect(table.getByRole("columnheader")).toHaveCount(3)
+  await expect(row.getByRole("cell")).toHaveCount(3)
+  await expect(row.locator(".explore-price")).toHaveText("₹100.00")
+  await expect(row.locator(".market-change")).toHaveText("+₹2.00 (2.00%)")
+  await expect(row.getByRole("link").locator("span.text-xs")).toHaveText(
+    "CANBK"
+  )
+  const rowHeight = (await row.boundingBox())!.height
+  expect(rowHeight).toBeGreaterThanOrEqual(64)
+  expect(rowHeight).toBeLessThanOrEqual(72)
+  expect(
+    await row
+      .locator(".explore-price")
+      .evaluate((el) => getComputedStyle(el).fontSize)
+  ).toBe("16px")
+  expect(
+    await row
+      .locator(".market-change")
+      .evaluate((el) => getComputedStyle(el).fontSize)
+  ).toBe("13px")
+  const indexCards = page.locator(".explore-indices .index-card")
+  await expect(indexCards).toHaveCount(3)
+  await expect(indexCards.first().locator(".market-change")).toHaveText(
+    "+2.00 (2.00%)"
+  )
+  const heights = await indexCards.evaluateAll((cards) =>
+    cards.map((card) => card.getBoundingClientRect().height)
+  )
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1)
+  await expect(
+    page.locator(".explore-portfolio-rail > [data-slot=card]")
+  ).toHaveCount(1)
+  const presets = page.getByRole("group", { name: "Discovery preset" })
+  await presets.getByRole("button", { name: "Gainers", exact: true }).focus()
+  await page.keyboard.press("ArrowLeft")
+  await expect(
+    presets.getByRole("button", { name: "Active", exact: true })
+  ).toBeFocused()
+  await page.keyboard.press("Space")
+  await expect(page).toHaveURL(/sort=volume/)
+  await expect(presets.locator('[aria-pressed="true"]')).toHaveCount(1)
+  const filter = page.getByRole("combobox", {
+    name: "Stock group",
+    exact: true,
+  })
+  if (info.project.name === "desktop") {
+    const chips = (await presets.boundingBox())!
+    const select = (await filter.boundingBox())!
+    expect(Math.abs(select.y - chips.y)).toBeLessThanOrEqual(8)
+    expect(select.x).toBeGreaterThan(chips.x + chips.width)
+    await page.evaluate(() => scrollTo(0, 600))
+    const rail = (await page.locator(".explore-portfolio-rail").boundingBox())!
+    const header = (await page.locator(".top-shell").boundingBox())!
+    expect(rail.y).toBeGreaterThanOrEqual(header.height)
+    expect(
+      (await table.getByRole("columnheader").first().boundingBox())!.y
+    ).toBeGreaterThanOrEqual(header.height - 1)
+  }
+  await page.evaluate(() => scrollTo(0, 0))
+  await row.getByRole("link").focus()
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(new RegExp(encodeURIComponent(listing.key)))
+})
+
+test("iteration 4 order validation, ranges and disclosure keyboard", async ({
+  page,
+}, info) => {
+  let marketPhase = "open"
+  await mockAccount(page)
+  await page.route("**/api/market*", async (route) => {
+    const params = new URL(route.request().url()).searchParams
+    if (params.get("type") === "instrument")
+      return route.fulfill({
+        json: {
+          data: listing,
+          fundamentals: {
+            ...company,
+            description: `${company.description} `.repeat(30),
+          },
+        },
+      })
+    if (params.get("type")) return route.fallback()
+    const selected = listings.filter((i) =>
+      (params.get("keys") ?? "").split(",").includes(i.key)
+    )
+    return route.fulfill({
+      json: {
+        data: Object.fromEntries(
+          selected.map((i) => [
+            i.key,
+            {
+              ...fixtureQuote(i.key),
+              weekLow: 90,
+              weekHigh: 110,
+              ...(marketPhase === "stale"
+                ? { asOf: new Date(Date.now() - 120000).toISOString() }
+                : {}),
+            },
+          ])
+        ),
+        instruments: selected,
+        sessions: {
+          NSE: {
+            status: marketPhase === "closed" ? "CLOSED" : "NORMAL_OPEN",
+            asOf: new Date().toISOString(),
+          },
+          BSE: {
+            status: marketPhase === "closed" ? "CLOSED" : "NORMAL_OPEN",
+            asOf: new Date().toISOString(),
+          },
+        },
+      },
+    })
+  })
+  await page.goto("/auth")
+  await waitForAuthHydration(page)
+  await page.getByLabel("Email address").fill("evaluator@example.test")
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("fixture-password-123")
+  await page.getByRole("button", { name: "Sign in", exact: true }).click()
+  await expect(page).toHaveURL(/portfolio/)
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  await expect(page.locator(".stock-main-price")).toHaveCount(1)
+  await expect(page.locator(".stock-range")).toHaveCount(2)
+  await expect(
+    page.getByLabel("52-week range").locator(".range-marker")
+  ).toHaveAttribute("style", /left: 50%/)
+  const more = page.getByRole("button", { name: "Read more", exact: true })
+  await more.focus()
+  await page.keyboard.press("Enter")
+  await expect(
+    page.getByRole("button", { name: "Read less", exact: true })
+  ).toHaveAttribute("aria-expanded", "true")
+  const details = page.getByRole("button", {
+    name: "Listing details",
+    exact: true,
+  })
+  await details.focus()
+  await page.keyboard.press("Enter")
+  await expect(page.getByText(listing.isin!, { exact: true })).toBeVisible()
+  await page
+    .getByRole("button", { name: "P/E definition", exact: true })
+    .focus()
+  await expect(page.getByRole("tooltip")).toContainText("earnings per share")
+  await openOrder(page, "buy")
+  const quantity = page.getByLabel("Quantity", { exact: true })
+  await quantity.fill("0")
+  await expect(quantity).toHaveAttribute("aria-invalid", "true")
+  await expect(
+    page.getByRole("button", { name: "Place buy order" })
+  ).toBeDisabled()
+  await quantity.fill("1001")
+  await expect(
+    page.getByText("Not enough virtual cash. Reduce the quantity.")
+  ).toBeVisible()
+  await quantity.fill("1")
+  await expect(
+    page.getByRole("button", { name: "Place buy order" })
+  ).toBeEnabled()
+  await expect(
+    page.getByRole("button", { name: "Limit", exact: true })
+  ).toBeDisabled()
+  await page
+    .getByRole("group", { name: "Order side", exact: true })
+    .getByRole("button", { name: "Sell", exact: true })
+    .click()
+  await expect(
+    page.getByText("You don’t own enough shares to sell this quantity.")
+  ).toBeVisible()
+  await expect(
+    page.getByRole("button", { name: "Place sell order" })
+  ).toBeDisabled()
+  await page.screenshot({
+    caret: "initial",
+    path: `docs/ui-polish/iteration-8/regression/regression/order-validation-${info.project.name}.png`,
+  })
+  if (info.project.name === "mobile") {
+    await page.keyboard.press("Escape")
+    await expect(
+      page
+        .locator(".stock-mobile-actions")
+        .getByRole("button", { name: "Sell", exact: true })
+    ).toBeFocused()
+  }
+  marketPhase = "closed"
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  await openOrder(page, "buy")
+  await expect(
+    page.getByText("The regular NSE session is closed or unavailable.")
+  ).toBeVisible()
+  await expect(
+    page.getByRole("button", { name: "Place buy order" })
+  ).toBeDisabled()
+  marketPhase = "stale"
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  await openOrder(page, "buy")
+  await expect(
+    page.getByText("Waiting for a current, verifiable quote.")
+  ).toBeVisible()
+  await expect(
+    page.getByRole("button", { name: "Place buy order" })
+  ).toBeDisabled()
+})
+
+test("iteration 4 authenticated order evidence", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop")
+  test.setTimeout(180000)
+  await mockAccount(page)
+  await page.goto("/auth")
+  await waitForAuthHydration(page)
+  await page.getByLabel("Email address").fill("evaluator@example.test")
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("fixture-password-123")
+  await page.getByRole("button", { name: "Sign in", exact: true }).click()
+  await expect(page).toHaveURL(/portfolio/)
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((value) => localStorage.setItem("theme", value), theme)
+    for (const width of [360, 768, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 1000 })
+      await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+      await expect(
+        page.getByRole("img", { name: /Line price chart, 2 candles/ })
+      ).toBeVisible()
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth
+        )
+      ).toBe(true)
+      await page.screenshot({
+        caret: "initial",
+        path: `docs/ui-polish/iteration-8/regression/regression/authenticated-stock-${theme}-${width}.png`,
+        fullPage: true,
+      })
+      await openOrder(page, "buy")
+      await expect(page.getByLabel("Quantity", { exact: true })).toBeVisible()
+      if (width < 768)
+        await expect(page.getByRole("dialog")).toHaveCSS("opacity", "1")
+      await page.screenshot({
+        caret: "initial",
+        path: `docs/ui-polish/iteration-8/regression/regression/order-${theme}-${width}.png`,
+      })
+      if (width < 768) await page.keyboard.press("Escape")
+    }
+  }
+})
+
+async function signIntoPortfolio(page: Page, account: Account) {
+  await mockAccount(page, account)
+  await page.goto("/auth")
+  await waitForAuthHydration(page)
+  await page.getByLabel("Email address").fill("evaluator@example.test")
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("fixture-password-123")
+  await page.getByRole("button", { name: "Sign in", exact: true }).click()
+  await expect(page).toHaveURL(/portfolio/)
+  await expect(page.getByText("No account data yet")).toHaveCount(0)
+}
+
+function portfolioFixture(): Account {
+  return {
+    ...emptyAccount(),
+    cashPaise: 9940000,
+    holdings: [
+      { key: listing.key, quantity: 2, costPaise: 18000 },
+      { key: bseListing.key, quantity: 2, costPaise: 22000 },
+      { key: listings[2].key, quantity: 2, costPaise: 20000 },
+    ],
+    snapshots: [
+      { time: "2026-10-20T09:00:00Z", value: 99900 },
+      { time: "2026-10-21T09:00:00Z", value: 100000 },
+    ],
+  }
+}
+
+test("iteration 5 portfolio responsive evidence", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop")
+  test.setTimeout(240000)
+  const phase = process.env.STOX_POLISH_PHASE ?? "after"
+  const account = emptyAccount()
+  await signIntoPortfolio(page, account)
+  for (const state of ["empty", "populated"]) {
+    if (state === "populated") Object.assign(account, portfolioFixture())
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate(
+        (value) => localStorage.setItem("theme", value),
+        theme
+      )
+      for (const width of [360, 768, 1280, 1920]) {
+        await page.setViewportSize({ width, height: 1000 })
+        await page.goto("/portfolio")
+        await expect(page.locator("h1")).toBeVisible()
+        if (state === "populated")
+          await expect(
+            page.getByRole("link", { name: /Canara Bank CANBK NSE/ })
+          ).toBeVisible()
+        else await expect(page.getByText("No holdings yet")).toBeVisible()
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth
+            )
+          )
+          .toBe(true)
+        await page.screenshot({
+          path: `docs/ui-polish/iteration-8/regression/regression/portfolio/${phase}-${state}-${theme}-${width}.png`,
+          fullPage: true,
+        })
+      }
+    }
+  }
+})
+
+test("iteration 5 portfolio empty, single observation and keyboard tooltips", async ({
+  page,
+}, info) => {
+  const account = emptyAccount()
+  await signIntoPortfolio(page, account)
+  await expect(
+    page.getByRole("heading", { name: "Portfolio", exact: true })
+  ).toBeVisible()
+  await expect(page.locator(".portfolio-summary")).toHaveCount(1)
+  await expect(page.locator(".portfolio-allocation")).toHaveCount(0)
+  await expect(page.locator(".portfolio-history-empty")).toHaveCSS(
+    "height",
+    "192px"
+  )
+  await expect(
+    page.getByRole("link", { name: "Explore stocks", exact: true })
+  ).toHaveAttribute("href", "/")
+  const summary = page.locator(".portfolio-summary")
+  await expect(summary.locator("dd.neutral")).toHaveCount(2)
+  await expect(summary.locator("dd.positive, dd.negative")).toHaveCount(0)
+  await expect(summary).not.toContainText("+₹0.00")
+  const infoButton = page.getByRole("button", {
+    name: "Current value definition",
+    exact: true,
+  })
+  await page.getByRole("link", { name: "Trade history", exact: true }).focus()
+  await page.keyboard.press("Tab")
+  await expect(infoButton).toBeFocused()
+  await expect(page.locator('[role="tooltip"][data-open]')).toContainText(
+    "plus available virtual cash"
+  )
+  await page.keyboard.press("Escape")
+  await expect(page.locator('[role="tooltip"][data-open]')).toHaveCount(0)
+  await expect(infoButton).toBeFocused()
+  await page.keyboard.press("Tab")
+  await expect(
+    page.getByRole("button", { name: "Invested definition", exact: true })
+  ).toBeFocused()
+  if (info.project.name === "mobile") {
+    const box = (await infoButton.boundingBox())!
+    expect(box.width).toBeGreaterThanOrEqual(44)
+    expect(box.height).toBeGreaterThanOrEqual(44)
+  }
+  account.snapshots.push({ time: "2026-10-20T09:00:00Z", value: 100000 })
+  await page.reload()
+  await expect(
+    page.getByText("More history needed", { exact: true })
+  ).toBeVisible()
+  await expect(page.locator(".portfolio-history-empty")).toHaveCSS(
+    "height",
+    "192px"
+  )
+  await expect(
+    page.getByRole("img", { name: /Recorded portfolio value:/ })
+  ).toHaveCount(0)
+  await page
+    .getByRole("button", { name: "Realised P&L definition", exact: true })
+    .focus()
+  await page.keyboard.press("Tab")
+  await expect(page.locator('[role="tooltip"][data-open]')).toContainText(
+    "once every five minutes"
+  )
+  await page.keyboard.press("Escape")
+  await page.getByRole("link", { name: "Explore stocks", exact: true }).focus()
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL("/")
+})
+
+test("iteration 5 portfolio returns, allocation and whole row links", async ({
+  page,
+}) => {
+  await signIntoPortfolio(page, portfolioFixture())
+  const table = page.locator(".portfolio-holdings")
+  await expect(table.getByRole("columnheader")).toHaveText([
+    "Company",
+    "Market price (1D %)",
+    "Returns (₹ and %)",
+    "Current / Invested",
+  ])
+  await expect(page.locator(".portfolio-total")).toHaveText("₹1,00,000.00")
+  const rows = table.locator("tbody tr")
+  await expect(rows).toHaveCount(3)
+  await expect(rows.nth(0).locator("td").nth(2)).toContainText("+₹20.00")
+  await expect(rows.nth(1).locator("td").nth(2)).toContainText("-₹20.00")
+  await expect(
+    rows.nth(2).locator("td").nth(2).locator(".neutral")
+  ).toHaveCount(2)
+  await expect(rows.nth(0).locator("td").nth(1)).toContainText("₹100.00")
+  await expect(rows.nth(0).locator("td").nth(3)).toContainText("₹180.00")
+  await expect(page.locator(".portfolio-allocation-track").first()).toHaveCSS(
+    "height",
+    "8px"
+  )
+  await expect(
+    page.getByRole("img", { name: /Recorded portfolio value: 2 observations/ })
+  ).toBeVisible()
+  for (const row of await rows.all())
+    expect((await row.boundingBox())!.height).toBe(64)
+  await expect(
+    page.locator(".portfolio-allocation-track > div").first()
+  ).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+  const link = rows.first().getByRole("link")
+  await link.focus()
+  await expect(link).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(/stocks/)
+  await page.goto("/portfolio")
+  const lastCell = page
+    .locator(".portfolio-holdings tbody tr")
+    .first()
+    .locator("td")
+    .last()
+  await lastCell.scrollIntoViewIfNeeded()
+  const cellBox = (await lastCell.boundingBox())!
+  await page.mouse.click(
+    cellBox.x + cellBox.width / 2,
+    cellBox.y + cellBox.height / 2
+  )
+  await expect(page).toHaveURL(/stocks/)
+})
+
+test("iteration 5 portfolio unavailable prices, stale quotes and zoom reflow", async ({
+  page,
+}, info) => {
+  test.setTimeout(120000)
+  const account = portfolioFixture()
+  let unavailable = true
+  const longName =
+    "A Very Long Company Name With Several Words And A Complete Qualifier (India) Ltd"
+  await page.route("**/api/market*", async (route) => {
+    const params = new URL(route.request().url()).searchParams
+    if (params.get("type") && params.get("type") !== "quotes")
+      return route.fallback()
+    const keys = (params.get("keys") ?? "").split(",")
+    return route.fulfill({
+      json: {
+        data: Object.fromEntries(
+          keys.filter(Boolean).map((key) => [
+            key,
+            {
+              ...fixtureQuote(key),
+              price: unavailable && key === listing.key ? null : 100,
+              changePct: unavailable && key === listing.key ? null : 2,
+              asOf: "2026-10-19T09:00:00Z",
+            },
+          ])
+        ),
+        instruments: listings.map((i) =>
+          i.key === listing.key ? { ...i, name: longName } : i
+        ),
+      },
+    })
+  })
+  await signIntoPortfolio(page, account)
+  await expect(
+    page.getByText("Valuation is incomplete", { exact: true })
+  ).toBeVisible()
+  await expect(page.locator(".portfolio-total")).toHaveText("—")
+  await expect(
+    page.getByText("Allocation requires complete prices.")
+  ).toBeVisible()
+  await expect(page.locator(".portfolio-allocation-track")).toHaveCount(0)
+  const row = page.locator(".portfolio-holdings tbody tr").first()
+  await expect(row.locator("td").nth(1)).toHaveText("——")
+  await expect(row.locator("td").nth(2)).toHaveText("——")
+  await page
+    .getByRole("button", { name: "Realised P&L definition", exact: true })
+    .focus()
+  await page.keyboard.press("Tab")
+  await expect(page.locator('[role="tooltip"][data-open]')).toContainText(
+    "Some quotes are stale"
+  )
+  await page.keyboard.press("Escape")
+  unavailable = false
+  await page.reload()
+  await expect(
+    page.getByText("Valuation is incomplete", { exact: true })
+  ).toHaveCount(0)
+  await expect(page.locator(".portfolio-allocation-track")).toHaveCount(4)
+  await expect(
+    page.locator(".portfolio-holding-link [title]").first()
+  ).toHaveAttribute("title", displayName(longName))
+  await expect(page.locator(".portfolio-holdings tbody tr").first()).toHaveCSS(
+    "height",
+    "64px"
+  )
+  // Reflow equivalent of a 1280x1000 viewport at 200%; browser zoom UI is not automated.
+  await page.setViewportSize({ width: 640, height: 500 })
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((value) => localStorage.setItem("theme", value), theme)
+    await page.reload()
+    await expect(page.locator(".portfolio-total")).toHaveText("₹1,00,000.00")
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth
+      )
+    ).toBe(true)
+    await page.screenshot({
+      path: `docs/ui-polish/iteration-8/regression/regression/portfolio/zoom-${theme}-${info.project.name}.png`,
+      fullPage: true,
+    })
+  }
+})
+
+test("iteration 5 long holdings table sticky header and contrast", async ({
+  page,
+}, info) => {
+  const account = portfolioFixture()
+  account.holdings = listings
+    .filter((i) => i.kind !== "index")
+    .map((i) => ({ key: i.key, quantity: 2, costPaise: 20000 }))
+  await signIntoPortfolio(page, account)
+  const scroll = page.getByRole("region", {
+    name: "Holdings table",
+    exact: true,
+  })
+  await scroll.scrollIntoViewIfNeeded()
+  await scroll.evaluate((el) => {
+    el.scrollTop = 200
+  })
+  const header = scroll.getByRole("columnheader", {
+    name: "Company",
+    exact: true,
+  })
+  const scrollBox = (await scroll.boundingBox())!
+  expect(
+    Math.abs((await header.boundingBox())!.y - scrollBox.y)
+  ).toBeLessThanOrEqual(1)
+  const last = page.locator(".portfolio-holding-link").last()
+  await last.focus()
+  const lastBox = (await last.boundingBox())!
+  expect(lastBox.y).toBeGreaterThanOrEqual(
+    (await header.boundingBox())!.y + (await header.boundingBox())!.height
+  )
+  const measurements = []
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((value) => localStorage.setItem("theme", value), theme)
+    await page.reload()
+    await expect(page.locator(".portfolio-summary")).toBeVisible()
+    const values = await page.evaluate(() => {
+      const root = getComputedStyle(document.documentElement)
+      const probe = document.createElement("span")
+      document.body.append(probe)
+      function rgb(token: string) {
+        probe.style.color = root.getPropertyValue(token)
+        return getComputedStyle(probe)
+          .color.match(/[\d.]+/g)!
+          .slice(0, 3)
+          .map(Number)
+      }
+      function luminance(rgb: number[]) {
+        const c = rgb
+          .map((v) => v / 255)
+          .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        return c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722
+      }
+      function ratio(a: number[], b: number[]) {
+        const x = luminance(a),
+          y = luminance(b)
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+      }
+      const results = ["--text-muted", "--gain", "--loss", "--neutral"].flatMap(
+        (token) =>
+          ["--bg", "--surface"].map((background) => ({
+            token,
+            background,
+            ratio: ratio(rgb(token), rgb(background)),
+          }))
+      )
+      probe.remove()
+      return results
+    })
+    for (const value of values) expect(value.ratio).toBeGreaterThanOrEqual(4.5)
+    measurements.push({ theme, values })
+  }
+  const { writeFile } = await import("node:fs/promises")
+  await writeFile(
+    `docs/ui-polish/iteration-8/regression/regression/portfolio/contrast-${info.project.name}.json`,
+    JSON.stringify(measurements, null, 2)
+  )
+})
+
+test("iteration 6 watchlist responsive evidence", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop")
+  test.setTimeout(180000)
+  const account = emptyAccount()
+  await signIntoPortfolio(page, account)
+  const phase = process.env.STOX_POLISH_PHASE ?? "after"
+  for (const state of ["empty", "populated"]) {
+    if (state === "populated")
+      account.watchlist = [listing.key, bseListing.key, listings[2].key]
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate(
+        (value) => localStorage.setItem("theme", value),
+        theme
+      )
+      for (const width of [360, 768, 1280, 1920]) {
+        await page.setViewportSize({ width, height: 1000 })
+        await page.goto("/watchlists")
+        await expect(page.locator("h1")).toBeVisible()
+        if (state === "empty")
+          await expect(
+            page.getByText("Your watchlist is empty", { exact: true })
+          ).toBeVisible()
+        else
+          await expect(
+            page.getByRole("link", {
+              name: "Canara Bank CANBK NSE",
+              exact: true,
+            })
+          ).toBeVisible()
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth
+            )
+          )
+          .toBe(true)
+        await page.screenshot({
+          path: `docs/ui-polish/iteration-8/regression/regression/watchlist/${phase}-${state}-${theme}-${width}.png`,
+          fullPage: true,
+        })
+      }
+    }
+  }
+})
+
+test("iteration 6 inline add, duplicate prevention, removal and Undo", async ({
+  page,
+}) => {
+  const account = emptyAccount()
+  await signIntoPortfolio(page, account)
+  await page.goto("/watchlists")
+  await expect(
+    page.getByRole("heading", { name: "Watchlist", exact: true })
+  ).toBeVisible()
+  await expect(
+    page.getByRole("link", { name: "Explore stocks", exact: true })
+  ).toBeVisible()
+  const search = page.getByLabel("Search and add stocks", { exact: true })
+  await search.fill("CANBK")
+  const results = page.getByRole("region", {
+    name: "Search results",
+    exact: true,
+  })
+  const add = results.getByRole("button", {
+    name: "Add CANBK NSE",
+    exact: true,
+  })
+  await add.click()
+  await expect(
+    results.getByRole("button", { name: "Saved CANBK NSE", exact: true })
+  ).toBeDisabled()
+  await expect.poll(() => account.watchlist).toEqual([listing.key])
+  await results
+    .getByRole("button", { name: "Add CANBK BSE", exact: true })
+    .click()
+  await expect.poll(() => account.watchlist.length).toBe(2)
+  await search.focus()
+  await page.keyboard.press("Escape")
+  await expect(results).toHaveCount(0)
+  const saved = page.getByRole("region", { name: "Saved stocks", exact: true })
+  await expect(
+    saved.getByRole("link", { name: "Canara Bank CANBK NSE", exact: true })
+  ).toBeVisible()
+  await page
+    .getByRole("button", {
+      name: "Remove CANBK NSE from watchlist",
+      exact: true,
+    })
+    .click()
+  await expect(
+    saved.getByRole("link", { name: "Canara Bank CANBK NSE", exact: true })
+  ).toHaveCount(0)
+  await expect(
+    page.getByText("Removed from watchlist", { exact: true })
+  ).toHaveCount(1)
+  await page.getByRole("button", { name: "Undo", exact: true }).click()
+  await expect
+    .poll(() => account.watchlist.filter((key) => key === listing.key).length)
+    .toBe(1)
+  await expect(
+    saved.getByRole("link", { name: "Canara Bank CANBK NSE", exact: true })
+  ).toBeVisible()
+  await expect(
+    page.getByText("Restored to watchlist", { exact: true })
+  ).toBeVisible()
+})
+
+test("iteration 6 mutation failures, pending actions and idempotent Undo", async ({
+  page,
+}) => {
+  const account = emptyAccount()
+  account.watchlist = [listing.key]
+  await signIntoPortfolio(page, account)
+  let failing = true,
+    writes = 0
+  await page.route("**/api/account", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback()
+    writes++
+    if (failing)
+      return route.fulfill({
+        status: 503,
+        json: { error: { message: "Please retry the update." } },
+      })
+    const body = route.request().postDataJSON()
+    // Simulate another client already restoring the listing; saved=true stays idempotent.
+    account.watchlist = body.saved
+      ? [...new Set([...account.watchlist, body.key])]
+      : account.watchlist.filter((key) => key !== body.key)
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    return route.fulfill({ json: { ok: true } })
+  })
+  await page.goto("/watchlists")
+  const remove = page.getByRole("button", {
+    name: "Remove CANBK NSE from watchlist",
+    exact: true,
+  })
+  await remove.click()
+  await expect(
+    page.getByText("Could not update watchlist", { exact: true })
+  ).toBeVisible()
+  await expect(remove).toBeEnabled()
+  expect(account.watchlist).toEqual([listing.key])
+  failing = false
+  await page.getByRole("button", { name: "Retry", exact: true }).click()
+  await expect(remove).toBeDisabled()
+  await expect(
+    page.getByRole("button", { name: "Undo", exact: true })
+  ).toBeVisible()
+  account.watchlist = [listing.key]
+  const undo = page.getByRole("button", { name: "Undo", exact: true })
+  failing = true
+  await undo.click()
+  await expect(
+    page.getByText("Could not restore listing", { exact: true })
+  ).toBeVisible()
+  failing = false
+  await page.getByRole("button", { name: "Retry", exact: true }).click()
+  await expect(
+    page.getByText("Restored to watchlist", { exact: true })
+  ).toBeVisible()
+  expect(account.watchlist).toEqual([listing.key])
+  expect(writes).toBe(4)
+})
+
+test("iteration 6 Buy sheet reuses paper order safeguards and restores focus", async ({
+  page,
+}, info) => {
+  const account = emptyAccount()
+  account.watchlist = [listing.key]
+  await signIntoPortfolio(page, account)
+  await page.goto("/watchlists")
+  const buy = page.getByRole("button", { name: "Buy CANBK NSE", exact: true })
+  await buy.focus()
+  await page.keyboard.press("Enter")
+  const sheet = page.getByRole("dialog")
+  await expect(sheet).toBeVisible()
+  await expect(sheet).toHaveAttribute(
+    "data-side",
+    info.project.name === "mobile" ? "bottom" : "right"
+  )
+  await expect(
+    sheet.getByRole("button", { name: "Buy", exact: true })
+  ).toHaveAttribute("aria-pressed", "true")
+  await sheet.getByLabel("Quantity", { exact: true }).fill("0")
+  await expect(
+    sheet.getByRole("button", { name: "Place buy order", exact: true })
+  ).toBeDisabled()
+  await sheet.getByLabel("Quantity", { exact: true }).fill("100000")
+  await expect(
+    sheet.getByText("Not enough virtual cash. Reduce the quantity.")
+  ).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(sheet).toHaveCount(0)
+  await expect(buy).toBeFocused()
+  await page.keyboard.press("Enter")
+  await sheet.getByLabel("Quantity", { exact: true }).fill("2")
+  await sheet
+    .getByRole("button", { name: "Place buy order", exact: true })
+    .click()
+  await expect(sheet).toHaveCount(0)
+  await expect.poll(() => account.holdings[0]?.quantity).toBe(2)
+  await expect(buy).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(sheet).toHaveCSS("opacity", "1")
+  await page.screenshot({
+    path: `docs/ui-polish/iteration-8/regression/regression/watchlist/order-${info.project.name}.png`,
+  })
+})
+
+test("iteration 6 search cancellation, empty results and retry", async ({
+  page,
+}) => {
+  await signIntoPortfolio(page, emptyAccount())
+  let failSearch = true
+  const queries: string[] = []
+  await page.route("**/api/market*", async (route) => {
+    const p = new URL(route.request().url()).searchParams
+    if (p.get("type") !== "search") return route.fallback()
+    const q = p.get("q") ?? ""
+    queries.push(q)
+    if (q === "error" && failSearch)
+      return route.fulfill({
+        status: 503,
+        json: { error: { message: "Search unavailable." } },
+      })
+    if (q === "slow") {
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      return route
+        .fulfill({ json: { data: [listing], total: 1, page: 1, pageSize: 20 } })
+        .catch(() => {})
+    }
+    return route.fallback()
+  })
+  await page.goto("/watchlists")
+  const input = page.getByLabel("Search and add stocks", { exact: true })
+  await input.fill("slow")
+  await expect.poll(() => queries.includes("slow")).toBe(true)
+  await input.fill("no-match")
+  await expect(
+    page.getByText("No matching listings", { exact: true })
+  ).toBeVisible()
+  await expect(
+    page
+      .getByRole("region", { name: "Search results", exact: true })
+      .getByRole("link")
+  ).toHaveCount(0)
+  await page.getByRole("button", { name: "Reset search", exact: true }).click()
+  await expect(input).toBeFocused()
+  await expect(input).toHaveValue("")
+  await input.fill("error")
+  await expect(
+    page
+      .getByRole("region", { name: "Search results", exact: true })
+      .getByRole("alert")
+  ).toContainText("Search unavailable.")
+  failSearch = false
+  await page.getByRole("button", { name: "Retry", exact: true }).click()
+  await expect(
+    page.getByText("No matching listings", { exact: true })
+  ).toBeVisible()
+  await input.fill("Research")
+  await expect(page.getByText(/Page 1 of 2/)).toBeVisible()
+  await page.getByRole("button", { name: "Next", exact: true }).click()
+  await expect(page.getByText(/Page 2 of 2/)).toBeVisible()
+})
+
+test("iteration 6 sorting, unavailable quotes, long names and zoom", async ({
+  page,
+}, info) => {
+  test.setTimeout(120000)
+  const account = emptyAccount()
+  account.watchlist = [listing.key, bseListing.key, listings[2].key]
+  const longName = "A Very Long Company Name With Several Words (India) Ltd"
+  await page.route("**/api/market*", async (route) => {
+    const p = new URL(route.request().url()).searchParams
+    if (p.get("type") && p.get("type") !== "quotes") return route.fallback()
+    const selected = listings.filter((i) =>
+      (p.get("keys") ?? "").split(",").includes(i.key)
+    )
+    return route.fulfill({
+      json: {
+        data: Object.fromEntries(
+          selected.map((i) => [
+            i.key,
+            {
+              ...fixtureQuote(i.key),
+              price:
+                i.key === listing.key
+                  ? null
+                  : i.key === bseListing.key
+                    ? 0
+                    : -5,
+              changePct:
+                i.key === listing.key
+                  ? null
+                  : i.key === bseListing.key
+                    ? 0
+                    : -2,
+            },
+          ])
+        ),
+        sessions: {
+          NSE: { status: "NORMAL_OPEN", asOf: new Date().toISOString() },
+          BSE: { status: "NORMAL_OPEN", asOf: new Date().toISOString() },
+        },
+        instruments: selected.map((i) =>
+          i.key === listing.key ? { ...i, name: longName } : i
+        ),
+      },
+    })
+  })
+  await signIntoPortfolio(page, account)
+  await page.goto("/watchlists")
+  const rows = page.locator(".watchlist-row")
+  await expect(rows).toHaveCount(3)
+  const long = page.getByRole("link", {
+    name: `${displayName(longName)} CANBK NSE`,
+    exact: true,
+  })
+  await expect(long).toHaveAttribute("title", displayName(longName))
+  for (const row of await rows.all())
+    expect((await row.boundingBox())!.height).toBe(64)
+  await selectMarketOption(page, "Sort watchlist", "Price highest first")
+  await expect(rows.first()).toContainText("CANBK BSE")
+  await expect(rows.last()).toContainText("CANBK NSE")
+  await expect(rows.first().locator(".watchlist-price")).toHaveText(
+    "₹0.000.00%"
+  )
+  await expect(rows.first().locator(".watchlist-price .neutral")).toHaveCount(1)
+  await expect(rows.last().locator(".watchlist-price")).toHaveText("——")
+  await selectMarketOption(page, "Sort watchlist", "1D change highest first")
+  await expect(rows.nth(1)).toContainText("GOLDBEES NSE")
+  await expect(rows.nth(1).locator(".negative")).toContainText("-2.00%")
+  expect(account.watchlist).toEqual([
+    listing.key,
+    bseListing.key,
+    listings[2].key,
+  ])
+  const button = page.getByRole("button", {
+    name: "Buy CANBK NSE",
+    exact: true,
+  })
+  if (info.project.name === "mobile") {
+    await expect(button).toHaveCSS("opacity", "1")
+    const box = (await button.boundingBox())!
+    expect(box.width).toBeGreaterThanOrEqual(44)
+    expect(box.height).toBeGreaterThanOrEqual(44)
+  }
+  await button.focus()
+  await page.keyboard.press("Enter")
+  await expect(
+    page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Place buy order", exact: true })
+  ).toBeDisabled()
+  await expect(
+    page.getByText("Waiting for a current, verifiable quote.", { exact: true })
+  ).toBeVisible()
+  await page.keyboard.press("Escape")
+  await page.setViewportSize({ width: 640, height: 500 })
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((value) => localStorage.setItem("theme", value), theme)
+    await page.reload()
+    await expect(page.locator(".watchlist-row")).toHaveCount(3)
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth
+      )
+    ).toBe(true)
+    await page.screenshot({
+      path: `docs/ui-polish/iteration-8/regression/regression/watchlist/zoom-${theme}-${info.project.name}.png`,
+      fullPage: true,
+    })
+  }
+})
+
+test("iteration 6 watchlist contrast", async ({ page }, info) => {
+  const account = emptyAccount()
+  account.watchlist = [listing.key]
+  await signIntoPortfolio(page, account)
+  const measurements = []
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((value) => localStorage.setItem("theme", value), theme)
+    await page.goto("/watchlists")
+    await expect(
+      page.getByRole("heading", { name: "Watchlist", exact: true })
+    ).toBeVisible()
+    await page.locator(".watchlist-row").first().hover()
+    const values = await page.evaluate(() => {
+      const root = getComputedStyle(document.documentElement)
+      const probe = document.createElement("span")
+      document.body.append(probe)
+      function rgb(token: string) {
+        probe.style.color = root.getPropertyValue(token)
+        return getComputedStyle(probe)
+          .color.match(/[\d.]+/g)!
+          .slice(0, 3)
+          .map(Number)
+      }
+      function luminance(rgb: number[]) {
+        const c = rgb
+          .map((v) => v / 255)
+          .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        return c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722
+      }
+      function ratio(a: number[], b: number[]) {
+        const x = luminance(a),
+          y = luminance(b)
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+      }
+      const results = ["--text-muted", "--gain", "--loss", "--neutral"].flatMap(
+        (token) =>
+          ["--bg", "--surface"].map((background) => ({
+            token,
+            background,
+            ratio: ratio(rgb(token), rgb(background)),
+          }))
+      )
+      const row = document.querySelector(".watchlist-row")!
+      const muted = row.querySelector(".text-muted-foreground")!
+      const parseColor = (color: string) =>
+        color
+          .match(/[\d.]+/g)!
+          .slice(0, 3)
+          .map(Number)
+      results.push({
+        token: "rendered muted text",
+        background: "row hover",
+        ratio: ratio(
+          parseColor(getComputedStyle(muted).color),
+          parseColor(getComputedStyle(row).backgroundColor)
+        ),
+      })
+      probe.remove()
+      return results
+    })
+    for (const value of values) expect(value.ratio).toBeGreaterThanOrEqual(4.5)
+    measurements.push({ theme, values })
+  }
+  const { writeFile } = await import("node:fs/promises")
+  await writeFile(
+    `docs/ui-polish/iteration-8/regression/regression/watchlist/contrast-${info.project.name}.json`,
+    JSON.stringify(measurements, null, 2)
+  )
+})
+
+test("iteration 7 screener responsive evidence", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop")
+  test.setTimeout(180000)
+  const phase = process.env.STOX_POLISH_PHASE ?? "after"
+  await page.goto("/screener")
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((value) => localStorage.setItem("theme", value), theme)
+    for (const width of [360, 768, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 1000 })
+      await page.goto("/screener")
+      await expect(page.locator("h1")).toBeVisible()
+      await expect(page.getByRole("table")).toBeVisible()
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth
+        )
+      ).toBe(true)
+      await page.screenshot({
+        path: `docs/ui-polish/iteration-8/regression/${phase}-${theme}-${width}.png`,
+        fullPage: true,
+      })
+    }
+  }
+})
+
+test("iteration 7 screener contrast", async ({ page }, info) => {
+  await page.goto("/screener")
+  const measurements = []
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((value) => localStorage.setItem("theme", value), theme)
+    await page.goto("/screener")
+    await expect(
+      page.getByRole("heading", { name: "Screener", exact: true })
+    ).toBeVisible()
+    await page.locator(".screener-table tbody tr").first().hover()
+    const values = await page.evaluate(() => {
+      const root = getComputedStyle(document.documentElement)
+      const probe = document.createElement("span")
+      document.body.append(probe)
+      function rgb(token: string) {
+        probe.style.color = root.getPropertyValue(token)
+        return getComputedStyle(probe)
+          .color.match(/[\d.]+/g)!
+          .slice(0, 3)
+          .map(Number)
+      }
+      function luminance(rgb: number[]) {
+        const c = rgb
+          .map((v) => v / 255)
+          .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        return c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722
+      }
+      function ratio(a: number[], b: number[]) {
+        const x = luminance(a),
+          y = luminance(b)
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+      }
+      const results = ["--text-muted", "--gain", "--loss", "--neutral"].flatMap(
+        (token) =>
+          ["--bg", "--surface"].map((background) => ({
+            token,
+            background,
+            ratio: ratio(rgb(token), rgb(background)),
+          }))
+      )
+      const row = document.querySelector(".screener-table tbody tr")!
+      const muted = row.querySelector(".text-muted-foreground")!
+      const parseColor = (color: string) =>
+        color
+          .match(/[\d.]+/g)!
+          .slice(0, 3)
+          .map(Number)
+      results.push({
+        token: "rendered muted text",
+        background: "row hover",
+        ratio: ratio(
+          parseColor(getComputedStyle(muted).color),
+          parseColor(getComputedStyle(row).backgroundColor)
+        ),
+      })
+      probe.remove()
+      return results
+    })
+    for (const value of values) expect(value.ratio).toBeGreaterThanOrEqual(4.5)
+    measurements.push({ theme, values })
+  }
+  const { writeFile } = await import("node:fs/promises")
+  await writeFile(
+    `docs/ui-polish/iteration-8/regression/contrast-${info.project.name}.json`,
+    JSON.stringify(measurements, null, 2)
+  )
+})
+
+test("iteration 7 presets, removable legacy filters and defaults", async ({
+  page,
+}) => {
+  await page.goto("/screener?pageSize=&sort=&direction=&page=&universe=")
+  await expect(page.getByRole("table")).toBeVisible()
+  await expect(
+    page.getByRole("combobox", { name: "Rows per page", exact: true })
+  ).toHaveText("50")
+  await page.goto("/screener?q=Bank")
+  await expect(page.getByRole("table")).toBeVisible()
+  await expect(
+    page.getByRole("button", { name: "NSE", exact: true })
+  ).toHaveAttribute("aria-pressed", "true")
+  await page.getByRole("button", { name: "Remove Search filter" }).click()
+  await expect(page).not.toHaveURL(/[?&]q=/)
+  const value = page.getByRole("button", {
+    name: "Value & profitability",
+    exact: true,
+  })
+  await value.click()
+  await expect(page).toHaveURL(/hasFinancialData=true/)
+  await expect(value).toHaveAttribute("aria-pressed", "true")
+  await page.getByRole("button", { name: "BSE", exact: true }).click()
+  await expect(value).toHaveAttribute("aria-pressed", "true")
+  await value.click()
+  await expect(page).not.toHaveURL(/peMax=/)
+  await expect(page).toHaveURL(/exchange=BSE/)
+  await page.getByRole("button", { name: "Clear all", exact: true }).click()
+  await expect(page).toHaveURL(/exchange=NSE/)
+  await expect(page).toHaveURL(/pageSize=50/)
+  await expect(page).toHaveURL(/sort=volume/)
+  await expect(
+    page.getByRole("button", { name: "Clear all", exact: true })
+  ).toHaveCount(0)
+  for (const name of ["Gainers", "Losers", "High volume"]) {
+    const preset = page.getByRole("button", { name, exact: true })
+    await preset.click()
+    await expect(preset).toHaveAttribute("aria-pressed", "true")
+    await preset.click()
+    await expect(preset).toHaveAttribute("aria-pressed", "false")
+  }
+})
+
+test("iteration 7 numeric debounce, invalid ranges and history races", async ({
+  page,
+}, info) => {
+  const requests: string[] = []
+  page.on("request", (request) => {
+    if (request.url().includes("type=screen")) requests.push(request.url())
+  })
+  await page.goto("/screener")
+  await expect(page.getByRole("table")).toBeVisible()
+  await page.getByRole("button", { name: "More filters", exact: true }).click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog).toHaveAttribute(
+    "data-side",
+    info.project.name === "mobile" ? "bottom" : "right"
+  )
+  const min = dialog.getByLabel("Min price ₹", { exact: true })
+  const max = dialog.getByLabel("Max price ₹", { exact: true })
+  await page.clock.install()
+  await page.clock.pauseAt(new Date())
+  await min.fill("1")
+  await min.fill("10")
+  await min.fill("20")
+  await page.clock.fastForward(301)
+  await page.clock.resume()
+  await expect(page).toHaveURL(/priceMin=20/)
+  await expect(page.locator(".screener-table")).toBeVisible()
+  expect(requests.some((url) => /priceMin=1(&|$)/.test(url))).toBe(false)
+  await max.fill("10")
+  await expect(max).toHaveAttribute("aria-invalid", "true")
+  await page.waitForTimeout(400)
+  expect(
+    requests.some((url) => new URL(url).searchParams.get("priceMax") === "10")
+  ).toBe(false)
+  await max.fill("90")
+  await expect(page).toHaveURL(/priceMax=90/)
+  await min.fill("-")
+  await expect(min).toHaveAttribute("aria-invalid", "true")
+  await page.waitForTimeout(350)
+  await expect(page).toHaveURL(/priceMin=20/)
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 10000))
+  await min.fill("30")
+  await dialog.getByRole("switch", { name: "Has financial data" }).click()
+  await expect(page).toHaveURL(/priceMin=30/)
+  await expect(page).toHaveURL(/hasFinancialData=true/)
+  await min.fill("40")
+  await page.goBack()
+  await page.clock.resume()
+  await expect(min).toHaveValue("20")
+  await page.waitForTimeout(400)
+  await expect(page).not.toHaveURL(/priceMin=40/)
+  await page.goForward()
+  await expect(min).toHaveValue("30")
+  await page.keyboard.press("Escape")
+  await expect(dialog).not.toBeVisible()
+  await expect(
+    page.getByRole("button", { name: "More filters", exact: true })
+  ).toBeFocused()
+  await page.reload()
+  await page.getByRole("button", { name: "More filters", exact: true }).click()
+  await expect(page.getByLabel("Min price ₹", { exact: true })).toHaveValue(
+    "30"
+  )
+  await page.screenshot({
+    path: `docs/ui-polish/iteration-8/regression/filters-${info.project.name}.png`,
+    fullPage: true,
+  })
+})
+
+test("iteration 7 sorting, columns and listing pagination", async ({
+  page,
+}) => {
+  await page.goto("/screener")
+  await expect(page.getByRole("table")).toBeVisible()
+  const volume = page.getByRole("button", {
+    name: "Sort by Volume",
+    exact: true,
+  })
+  await volume.focus()
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(/direction=asc/)
+  await expect(
+    page.getByRole("columnheader").filter({ has: volume })
+  ).toHaveAttribute("aria-sort", "ascending")
+  await selectMarketOption(page, "Rows per page", "100")
+  await expect(page.getByText("1–100 of 154", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Next", exact: true }).click()
+  await expect(page.getByText("101–154 of 154", { exact: true })).toBeVisible()
+  await expect(
+    page.getByRole("button", { name: "Next", exact: true })
+  ).toBeDisabled()
+  await selectMarketOption(page, "Rows per page", "25")
+  await expect(page).toHaveURL(/page=1(&|$)/)
+  await expect(page.getByText("1–25 of 154", { exact: true })).toBeVisible()
+  const input = page.getByRole("spinbutton", { name: "Page", exact: true })
+  await input.fill("999")
+  await input.press("Enter")
+  await expect(input).toHaveAttribute("aria-invalid", "true")
+  await input.fill("3")
+  await input.press("Enter")
+  await expect(page.getByText("51–75 of 154", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Columns", exact: true }).click()
+  await page.getByRole("checkbox", { name: "P/B", exact: true }).uncheck()
+  await page.keyboard.press("Escape")
+  await expect(
+    page.getByRole("button", { name: "Columns", exact: true })
+  ).toBeFocused()
+  await expect(
+    page.getByRole("columnheader", { name: "Sort by P/B" })
+  ).toHaveCount(0)
+  await page.reload()
+  await expect(
+    page.getByRole("button", { name: "Sort by P/B", exact: true })
+  ).toBeVisible()
+})
+
+test("iteration 7 Both grouping preserves exchange quotes, zero and missing ratios", async ({
+  page,
+}) => {
+  await page.route("**/api/market?type=screen*", (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            ...listing,
+            name: "A very long company name that must truncate within the company column",
+            price: 0,
+            changePct: 0,
+            pe: null,
+            pb: null,
+            roe: null,
+            roce: null,
+            volume: 0,
+          },
+          {
+            ...listing,
+            key: "NSE_EQ|OTHER",
+            isin: null,
+            symbol: "OTHER",
+            price: null,
+            changePct: null,
+            pe: null,
+            pb: null,
+            roe: null,
+            roce: null,
+            volume: null,
+          },
+          {
+            ...bseListing,
+            price: 99,
+            changePct: -2,
+            pe: null,
+            pb: null,
+            roe: null,
+            roce: null,
+            volume: 100,
+          },
+        ],
+        total: 3,
+        page: 1,
+        pageSize: 50,
+        coverage: fixtureCoverage,
+      },
+    })
+  )
+  await page.goto("/screener?exchange=both")
+  const groups = page.locator(".screener-company-group")
+  await expect(groups).toHaveCount(2)
+  await expect(groups.first().locator("tr")).toHaveCount(2)
+  await expect(groups.first()).toContainText("₹0.00")
+  await expect(
+    groups.first().locator("tr").first().locator("td").nth(7)
+  ).toHaveText("0")
+  await expect(groups.first()).toContainText("₹99.00")
+  await expect(groups.nth(1)).toContainText("—")
+  await expect(groups.first().getByRole("link").first()).toHaveAttribute(
+    "title",
+    /A very long company/i
+  )
+  const ratio = page.getByRole("button", { name: "Sort by P/E", exact: true })
+  await ratio.focus()
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Financial data is unavailable"
+  )
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("tooltip")).not.toBeVisible()
+  await page
+    .getByRole("button", {
+      name: `Add to watchlist: ${listing.symbol} NSE`,
+      exact: true,
+    })
+    .click()
+  await expect(page).toHaveURL(/screener/)
+  await expect(
+    page.getByText("Sign in to save your watchlist.", { exact: true })
+  ).toBeVisible()
+})
+
+test("iteration 7 copy link success and failure", async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          sessionStorage.setItem("copied", text)
+        },
+      },
+    })
+  )
+  await page.goto("/screener?exchange=BSE")
+  await page.getByRole("button", { name: "Copy view link" }).click()
+  await expect(
+    page.getByText("View link copied.", { exact: true })
+  ).toBeVisible()
+  expect(await page.evaluate(() => sessionStorage.getItem("copied"))).toContain(
+    "exchange=BSE"
+  )
+  await expect(
+    page.getByRole("button", { name: "Copy view link" })
+  ).toBeFocused()
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async () => {
+          throw new Error("Denied")
+        },
+      },
+    })
+  )
+  await page.getByRole("button", { name: "Copy view link" }).click()
+  await expect(
+    page.getByText(
+      "Copy the page URL from your address bar to share this view.",
+      { exact: true }
+    )
+  ).toBeVisible()
+})
+
+test("iteration 7 geometry, sticky header and viewport-equivalent 200 percent reflow", async ({
+  page,
+}, info) => {
+  await page.goto("/screener")
+  const scroll = page.getByRole("region", { name: "Screener results table" })
+  await expect(scroll).toBeVisible()
+  const row = page.locator(".screener-table tbody tr").first()
+  expect((await row.boundingBox())!.height).toBe(56)
+  expect(
+    (await page.locator(".screener-table th").first().boundingBox())!.width
+  ).toBeGreaterThanOrEqual(260)
+  await scroll.evaluate((node) => {
+    node.scrollTop = 300
+    node.scrollLeft = 150
+  })
+  const geometry = await scroll.evaluate((node) => ({
+    top: node.getBoundingClientRect().top,
+    header: node.querySelector("th")!.getBoundingClientRect().top,
+  }))
+  expect(Math.abs(geometry.top - geometry.header)).toBeLessThan(2)
+  if (info.project.name === "mobile") {
+    for (const target of [
+      page.getByRole("button", { name: "Copy view link" }),
+      page.getByRole("button", { name: "Gainers", exact: true }),
+      page.getByRole("button", { name: "NSE", exact: true }),
+      page.getByRole("button", { name: "Sort by Price", exact: true }),
+      page.locator(".screener-bookmark button").first(),
+    ]) {
+      const box = (await target.boundingBox())!
+      expect(box.height).toBeGreaterThanOrEqual(44)
+      expect(box.width).toBeGreaterThanOrEqual(44)
+    }
+  }
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((value) => localStorage.setItem("theme", value), theme)
+    await page.setViewportSize({ width: 640, height: 500 })
+    await page.goto("/screener")
+    await expect(page.getByRole("table")).toBeVisible()
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth
+      )
+    ).toBe(true)
+    await page.screenshot({
+      path: `docs/ui-polish/iteration-8/regression/zoom-${theme}-${info.project.name}.png`,
+      fullPage: true,
+    })
+  }
+})
+
+test("iteration 7 loading, failure retry and obsolete response cancellation", async ({
+  page,
+}) => {
+  let first = true
+  await page.route("**/api/market?type=screen*", async (route) => {
+    if (first) {
+      first = false
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      return route.fulfill({
+        status: 503,
+        json: { error: { message: "Fixture screen unavailable" } },
+      })
+    }
+    if (new URL(route.request().url()).searchParams.get("exchange") === "BSE") {
+      await new Promise((resolve) => setTimeout(resolve, 800))
+      return route.fulfill({
+        json: {
+          data: [],
+          total: 0,
+          page: 1,
+          pageSize: 50,
+          coverage: fixtureCoverage,
+        },
+      })
+    }
+    return route.fallback()
+  })
+  await page.goto("/screener?page=0")
+  await expect(
+    page.getByRole("button", { name: "Reset view", exact: true })
+  ).toBeVisible()
+  expect(first).toBe(true)
+  await page.getByRole("button", { name: "Reset view", exact: true }).click()
+  await expect(
+    page.getByRole("status", { name: "Loading screener results" })
+  ).toBeVisible()
+  await expect(
+    page.getByText("Fixture screen unavailable", { exact: false })
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Retry", exact: true }).click()
+  await expect(page.getByRole("table")).toBeVisible()
+  await page.getByRole("button", { name: "BSE", exact: true }).click()
+  await expect(
+    page.getByRole("status", { name: "Loading screener results" })
+  ).toBeVisible()
+  await page.getByRole("button", { name: "NSE", exact: true }).click()
+  await expect(page.getByRole("table")).toBeVisible()
+  await page.waitForTimeout(900)
+  await expect(page.getByRole("table")).toBeVisible()
+  await expect(
+    page.getByRole("status").filter({ hasText: "154 results" })
+  ).toBeVisible()
+})
+
+test("iteration 8 primary screen evidence", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop")
+  test.setTimeout(600000)
+  const phase = process.env.STOX_POLISH_PHASE ?? "after"
+  const account = portfolioFixture()
+  account.watchlist = [listing.key, bseListing.key]
+  account.trades = [
+    {
+      id: "00000000-0000-4000-8000-000000000088",
+      key: listing.key,
+      side: "buy",
+      quantity: 2,
+      pricePaise: 10000,
+      realisedPaise: 0,
+      createdAt: "2026-10-20T09:00:00Z",
+    },
+  ]
+  await signIntoPortfolio(page, account)
+  const routes = [
+    ["explore", "/"],
+    ["stock", `/stocks/${encodeURIComponent(listing.key)}`],
+    ["index", `/stocks/${encodeURIComponent(indices[0].key)}`],
+    ["screener", "/screener"],
+    ["watchlist", "/watchlists"],
+    ["portfolio", "/portfolio"],
+    ["orders", "/activity"],
+    ["auth", "/auth"],
+    ["settings", "/settings"],
+    ["not-found", "/missing-ui-polish-page"],
+  ]
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((value) => localStorage.setItem("theme", value), theme)
+    for (const width of [360, 768, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 1000 })
+      for (const [name, route] of routes) {
+        await page.goto(route)
+        await expect(page.locator("h1")).toBeVisible()
+        if (["stock", "index"].includes(name))
+          await expect(
+            page.getByRole("img", { name: /price chart/ })
+          ).toBeVisible()
+        if (["screener", "portfolio", "orders"].includes(name))
+          await expect(page.getByRole("table")).toBeVisible()
+        if (name === "watchlist")
+          await expect(page.locator(".watchlist-row").first()).toBeVisible()
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > innerWidth
+        )
+        if (phase !== "before")
+          expect(overflow, `${name} ${theme} ${width}`).toBe(false)
+        await page.screenshot({
+          path: `docs/ui-polish/iteration-8/${phase}-${name}-${theme}-${width}.png`,
+          fullPage: true,
+        })
+      }
+    }
+  }
+})
+
+test("iteration 8 account loading, independent failure, retry and retained data", async ({
+  page,
+}) => {
+  await page.clock.install()
+  const account = portfolioFixture()
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let mode = "loading"
+  await mockAccount(page, account)
+  await page.route("**/api/account", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback()
+    if (mode === "loading") await held
+    if (mode === "failure")
+      return route.fulfill({
+        status: 503,
+        json: {
+          error: {
+            message: "Account connection failed. Retry the connection.",
+          },
+        },
+      })
+    return route.fallback()
+  })
+  await page.goto("/auth")
+  await waitForAuthHydration(page)
+  await page.getByLabel("Email address").fill("evaluator@example.test")
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("fixture-password-123")
+  await page.getByRole("button", { name: "Sign in", exact: true }).click()
+  await expect(
+    page.getByRole("status", { name: "Loading portfolio", exact: true })
+  ).toBeVisible()
+  await expect(
+    page.getByText("Sign in to continue", { exact: true })
+  ).toHaveCount(0)
+  mode = "failure"
+  release()
+  const error = page
+    .getByRole("alert")
+    .filter({ hasText: "Account connection failed" })
+  await expect(error).toBeVisible()
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange"))
+  )
+  await expect(error).toBeVisible()
+  mode = "success"
+  await error.getByRole("button", { name: "Retry", exact: true }).click()
+  await expect(
+    page.getByLabel("Portfolio summary", { exact: true })
+  ).toBeVisible()
+  await expect(error).toHaveCount(0)
+  mode = "failure"
+  await page.clock.fastForward(300001)
+  await expect(error).toBeVisible()
+  await expect(
+    page.getByLabel("Portfolio summary", { exact: true })
+  ).toBeVisible()
+})
+
+test("iteration 8 an old account response cannot restore a signed-out owner", async ({
+  page,
+}) => {
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await mockAccount(page, portfolioFixture())
+  await page.route("**/api/account", async (route) => {
+    await held
+    return route.fallback()
+  })
+  await page.route("**/auth/v1/logout*", (route) =>
+    route.fulfill({ status: 204 })
+  )
+  await page.goto("/auth")
+  await waitForAuthHydration(page)
+  await page.getByLabel("Email address").fill("evaluator@example.test")
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("fixture-password-123")
+  await page.getByRole("button", { name: "Sign in", exact: true }).click()
+  await expect(
+    page.getByRole("status", { name: "Loading portfolio", exact: true })
+  ).toBeVisible()
+  await page.goto("/settings")
+  await page.getByRole("button", { name: "Sign out", exact: true }).click()
+  await expect(
+    page.getByText("You’re signed out.", { exact: true })
+  ).toBeVisible()
+  release()
+  await page.goto("/portfolio")
+  await expect(
+    page.getByText("Sign in to continue", { exact: true })
+  ).toBeVisible()
+  await expect(
+    page.getByLabel("Portfolio summary", { exact: true })
+  ).toHaveCount(0)
+})
+
+test("iteration 8 chart data is keyboard accessible, paginated locally and refresh stable", async ({
+  page,
+}) => {
+  await page.clock.install()
+  let calls = 0
+  const candles = Array.from({ length: 61 }, (_, n) => ({
+    time: new Date(
+      Date.parse("2026-10-20T03:45:00Z") + n * 60000
+    ).toISOString(),
+    open: 100,
+    high: 200,
+    low: 90,
+    close: 100 + n,
+    volume: n === 0 ? 0 : n === 1 ? null : n * 100,
+  }))
+  await page.route("**/api/market*", (route) => {
+    if (new URL(route.request().url()).searchParams.get("type") !== "history")
+      return route.fallback()
+    calls++
+    return route.fulfill({ json: { data: candles } })
+  })
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  const toggle = page.getByRole("button", {
+    name: "View chart data",
+    exact: true,
+  })
+  await expect(toggle).toBeVisible()
+  await expect(
+    page.getByRole("region", { name: "Chart data table", exact: true })
+  ).toHaveCount(0)
+  const before = calls
+  await toggle.focus()
+  await page.keyboard.press("Enter")
+  const table = page.getByRole("region", {
+    name: "Chart data table",
+    exact: true,
+  })
+  await expect(table).toBeVisible()
+  await expect(table.locator("tbody tr")).toHaveCount(25)
+  await expect(
+    table.locator("tbody tr").first().locator("td").last()
+  ).toHaveText("0")
+  await expect(
+    table.locator("tbody tr").nth(1).locator("td").last()
+  ).toHaveText("—")
+  await page.getByRole("button", { name: "Next chart data page" }).focus()
+  await page.keyboard.press("Enter")
+  await expect(
+    page.getByText("26–50 of 61 observations", { exact: true })
+  ).toBeVisible()
+  expect(calls).toBe(before)
+  await page.clock.fastForward(60001)
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange"))
+  )
+  await expect.poll(() => calls).toBeGreaterThan(before)
+  await expect(
+    page.getByText("26–50 of 61 observations", { exact: true })
+  ).toBeVisible()
+  await toggle.focus()
+  await page.keyboard.press("Enter")
+  await expect(table).not.toBeVisible()
+  await expect(toggle).toBeFocused()
+  await page.getByTestId("chart-range-1W").click()
+  await toggle.click()
+  await expect(
+    page.getByText("1–25 of 61 observations", { exact: true })
+  ).toBeVisible()
+  await signIntoPortfolio(page, portfolioFixture())
+  await page
+    .getByRole("button", { name: "View chart data", exact: true })
+    .click()
+  await expect(
+    page
+      .getByRole("region", { name: "Chart data table", exact: true })
+      .locator("tbody tr")
+  ).toHaveCount(2)
+})
+
+test("iteration 8 search links, empty recovery and Orders empty action", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await page.getByRole("button", { name: "Search stocks", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "Search stocks and ETFs" })
+  const input = dialog.getByRole("textbox", { name: "Search instruments" })
+  await input.fill("zzzz-no-instrument")
+  await dialog
+    .getByRole("button", { name: "Reset search", exact: true })
+    .click()
+  await expect(input).toBeFocused()
+  await expect(input).toHaveValue("")
+  await input.fill(listing.symbol)
+  await expect(dialog.getByRole("link").first()).toHaveAttribute(
+    "href",
+    /stocks/
+  )
+  await page.keyboard.press("Escape")
+  await expect(
+    page.getByRole("button", { name: "Search stocks", exact: true })
+  ).toBeFocused()
+  await signIntoPortfolio(page, emptyAccount())
+  await page.goto("/activity")
+  await expect(page.getByText("No trades yet", { exact: true })).toBeVisible()
+  await expect(
+    page.getByRole("link", { name: "Explore stocks", exact: true })
+  ).toHaveAttribute("href", "/")
+})
+
+test("iteration 8 contrast across screens and interactive states", async ({
+  page,
+}, info) => {
+  test.setTimeout(240000)
+  const { auditContrast } = await import("./contrast")
+  const { writeFile } = await import("node:fs/promises")
+  const account = portfolioFixture()
+  account.watchlist = [listing.key]
+  account.trades = [
+    {
+      id: "00000000-0000-4000-8000-000000000088",
+      key: listing.key,
+      side: "buy",
+      quantity: 2,
+      pricePaise: 10000,
+      realisedPaise: 0,
+      createdAt: "2026-10-20T09:00:00Z",
+    },
+  ]
+  await signIntoPortfolio(page, account)
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const measurements = []
+  const routes = [
+    "/",
+    `/stocks/${encodeURIComponent(listing.key)}`,
+    `/stocks/${encodeURIComponent(indices[0].key)}`,
+    "/screener",
+    "/watchlists",
+    "/portfolio",
+    "/activity",
+    "/auth",
+    "/settings",
+    "/missing-ui-polish-page",
+  ]
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((value) => localStorage.setItem("theme", value), theme)
+    for (const route of routes) {
+      await page.goto(route)
+      await expect(page.locator("h1")).toBeVisible()
+      if (route.startsWith("/stocks"))
+        await expect(
+          page.getByRole("img", { name: /price chart/ })
+        ).toBeVisible()
+      if (["/screener", "/portfolio", "/activity"].includes(route))
+        await expect(page.getByRole("table")).toBeVisible()
+      if (route === "/portfolio")
+        await expect(
+          page.getByRole("img", { name: /Recorded portfolio value:/ })
+        ).toBeVisible()
+      const rest = await auditContrast(page)
+      measurements.push({ theme, route, state: "rest/selected", ...rest })
+      const control = page
+        .locator(
+          'button[data-variant="default"]:not([disabled]),button[data-variant="buy"]:not([disabled]),button[data-variant="sell"]:not([disabled])'
+        )
+        .first()
+      if (await control.isVisible()) {
+        await control.hover()
+        await page.waitForTimeout(30)
+        measurements.push({
+          theme,
+          route,
+          state: "hover",
+          ...(await auditContrast(page)),
+        })
+        await page.keyboard.press("Tab")
+        await control.focus()
+        const focus = await control.evaluate((el) => ({
+          width: getComputedStyle(el).outlineWidth,
+          style: getComputedStyle(el).outlineStyle,
+        }))
+        expect(parseFloat(focus.width)).toBeGreaterThanOrEqual(2)
+        expect(focus.style).not.toBe("none")
+        measurements.push({
+          theme,
+          route,
+          state: "focus",
+          ...(await auditContrast(page)),
+        })
+      }
+    }
+  }
+  await writeFile(
+    `docs/ui-polish/iteration-8/contrast-${info.project.name}.json`,
+    JSON.stringify(measurements, null, 2)
+  )
+  const failures = measurements.flatMap((m) =>
+    m.failures.map((f) => ({
+      theme: m.theme,
+      route: m.route,
+      state: m.state,
+      ...f,
+    }))
+  )
+  expect(failures).toEqual([])
+})
+
+test("iteration 8 viewport-equivalent zoom, reduced motion and safe feedback", async ({
+  page,
+}, info) => {
+  test.setTimeout(180000)
+  const account = portfolioFixture()
+  account.watchlist = [listing.key]
+  await signIntoPortfolio(page, account)
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((value) => localStorage.setItem("theme", value), theme)
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await page.setViewportSize({ width: 640, height: 500 })
+    for (const route of [
+      "/",
+      `/stocks/${encodeURIComponent(listing.key)}`,
+      "/screener",
+      "/watchlists",
+      "/portfolio",
+      "/activity",
+      "/auth",
+      "/settings",
+    ]) {
+      await page.goto(route)
+      await expect(page.locator("h1")).toBeVisible()
+      await expect(page.locator(".fade-in")).toHaveCSS("animation-name", "none")
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth
+        ),
+        route
+      ).toBe(true)
+      await page.screenshot({
+        path: `docs/ui-polish/iteration-8/zoom-${theme}-${route === "/" ? "explore" : route.startsWith("/stocks") ? "stock" : route.slice(1)}-${info.project.name}.png`,
+        fullPage: true,
+      })
+    }
+  }
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto("/settings")
+  const toggle = page.getByRole("button", { name: "dark", exact: true })
+  await toggle.evaluate((el) =>
+    window.scrollTo(0, scrollY + el.getBoundingClientRect().top - 160)
+  )
+  await toggle.focus()
+  await page.keyboard.press("Space")
+  await expect(
+    page.getByText("Appearance updated.", { exact: true })
+  ).toBeVisible()
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const focused = document.activeElement!.getBoundingClientRect()
+        const toast = document
+          .querySelector('[data-slot="toast"]')!
+          .getBoundingClientRect()
+        return !(
+          focused.left < toast.right &&
+          focused.right > toast.left &&
+          focused.top < toast.bottom &&
+          focused.bottom > toast.top
+        )
+      })
+    )
+    .toBe(true)
+  await page.getByRole("button", { name: "Account menu", exact: true }).focus()
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("menu")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(
+    page.getByRole("button", { name: "Account menu", exact: true })
+  ).toBeFocused()
+})
+
+test("iteration 8 global error is actionable and recoverable", async ({
+  page,
+}, info) => {
+  let corrupt = true
+  await page.route("**/api/market*", (route) => {
+    const params = new URL(route.request().url()).searchParams
+    if (params.get("type") === "instrument" && corrupt)
+      return route.fulfill({
+        json: {
+          data: { ...listing, name: { broken: true } },
+          fundamentals: company,
+        },
+      })
+    return route.fallback()
+  })
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  await page.keyboard.press("Escape")
+  await expect(
+    page.getByRole("heading", { name: /try that again/i })
+  ).toBeVisible()
+  await expect(
+    page.getByText("Your saved account data is safe.", { exact: false })
+  ).toHaveCount(0)
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 1000 })
+    await page.screenshot({
+      path: `docs/ui-polish/iteration-8/error-${width}-${info.project.name}.png`,
+      fullPage: true,
+    })
+  }
+  corrupt = false
+  await page.getByRole("button", { name: "Reload this view" }).click()
+  await expect(page.getByRole("img", { name: /price chart/ })).toBeVisible()
+})
+
+test("iteration 8 keyboard-only research, save and paper-order journey", async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const account = emptyAccount()
+  await signIntoPortfolio(page, account)
+  await page.goto("/")
+  const reach = async (target: ReturnType<Page["getByRole"]>) => {
+    await expect(target).toBeVisible()
+    for (let n = 0; n < 120; n++) {
+      if (await target.evaluate((el) => el === document.activeElement)) return
+      await page.keyboard.press("Tab")
+    }
+    throw new Error("Control is not reachable in the keyboard tab order")
+  }
+  await reach(page.getByRole("button", { name: "Search stocks", exact: true }))
+  await page.keyboard.press("Enter")
+  await expect(
+    page.getByRole("textbox", { name: "Search instruments" })
+  ).toBeFocused()
+  await page.keyboard.type("CANBK")
+  const result = page
+    .getByRole("dialog")
+    .getByRole("link", { name: /Canara Bank CANBK \(NSE\)/ })
+  await reach(result)
+  await page.keyboard.press("Enter")
+  const save = page.getByRole("button", {
+    name: "Add to watchlist",
+    exact: true,
+  })
+  await reach(save)
+  await page.keyboard.press("Enter")
+  await expect(
+    page.getByRole("button", { name: "Watching", exact: true })
+  ).toHaveAttribute("aria-pressed", "true")
+  const mobileBuy = page
+    .locator(".stock-mobile-actions")
+    .getByRole("button", { name: "Buy", exact: true })
+  if (await mobileBuy.isVisible()) {
+    await reach(mobileBuy)
+    await page.keyboard.press("Enter")
+  }
+  const submit = page.getByRole("button", {
+    name: "Place buy order",
+    exact: true,
+  })
+  await reach(submit)
+  await expect(submit).toBeEnabled()
+  await page.keyboard.press("Enter")
+  await expect(
+    page.getByText("Paper buy completed.", { exact: true })
+  ).toBeVisible()
+  expect(account.trades).toHaveLength(1)
+  expect(account.watchlist).toContain(listing.key)
+})
+
+test("iteration 8 mobile hit areas and overlay focus semantics", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "mobile")
+  test.setTimeout(180000)
+  const account = portfolioFixture()
+  account.watchlist = [listing.key]
+  account.trades = [
+    {
+      id: "00000000-0000-4000-8000-000000000088",
+      key: listing.key,
+      side: "buy",
+      quantity: 2,
+      pricePaise: 10000,
+      realisedPaise: 0,
+      createdAt: "2026-10-20T09:00:00Z",
+    },
+  ]
+  await signIntoPortfolio(page, account)
+  const failures = []
+  for (const route of [
+    "/",
+    `/stocks/${encodeURIComponent(listing.key)}`,
+    "/screener",
+    "/watchlists",
+    "/portfolio",
+    "/activity",
+    "/auth",
+    "/settings",
+  ]) {
+    await page.goto(route)
+    await expect(page.locator("h1")).toBeVisible()
+    if (route.startsWith("/stocks"))
+      await expect(page.getByRole("img", { name: /price chart/ })).toBeVisible()
+    if (["/screener", "/portfolio", "/activity"].includes(route))
+      await expect(page.getByRole("table")).toBeVisible()
+    const bad = await page.evaluate(() =>
+      [
+        ...document.querySelectorAll<HTMLElement>(
+          'button,a[href],input,[role="combobox"],[role="checkbox"],[role="switch"]'
+        ),
+      ].flatMap((el) => {
+        const rect = el.getBoundingClientRect(),
+          style = getComputedStyle(el)
+        if (
+          !rect.width ||
+          !rect.height ||
+          style.display === "none" ||
+          style.visibility === "hidden" ||
+          el.closest(
+            '.sr-only,[hidden],[disabled],[aria-disabled="true"],nextjs-portal'
+          ) ||
+          rect.bottom <= 0 ||
+          rect.top >= innerHeight
+        )
+          return []
+        const after = getComputedStyle(el, "::after")
+        const width = Math.max(
+          rect.width,
+          after.content !== "none" ? parseFloat(after.width) || 0 : 0
+        )
+        const height = Math.max(
+          rect.height,
+          after.content !== "none" ? parseFloat(after.height) || 0 : 0
+        )
+        return width >= 43.9 && height >= 43.9
+          ? []
+          : [
+              {
+                text:
+                  el.getAttribute("aria-label") ??
+                  el.textContent?.trim().slice(0, 70),
+                width,
+                height,
+                slot: el.dataset.slot,
+              },
+            ]
+      })
+    )
+    failures.push(...bad.map((b) => ({ route, ...b })))
+  }
+  const { writeFile } = await import("node:fs/promises")
+  await writeFile(
+    "docs/ui-polish/iteration-8/touch-targets.json",
+    JSON.stringify(failures, null, 2)
+  )
+  expect(failures).toEqual([])
+})
+
+test("iteration 8 transient and overlay evidence", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop")
+  test.setTimeout(240000)
+  const account = emptyAccount()
+  let mode = "success"
+  let release = () => {}
+  let held = Promise.resolve()
+  const { auditContrast } = await import("./contrast")
+  const { writeFile } = await import("node:fs/promises")
+  const contrast: unknown[] = []
+  await signIntoPortfolio(page, account)
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.route("**/api/account", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback()
+    if (mode === "loading") await held
+    if (mode === "failure")
+      return route.fulfill({
+        status: 503,
+        json: {
+          error: {
+            message: "Account connection failed. Retry the connection.",
+          },
+        },
+      })
+    return route.fallback()
+  })
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((value) => localStorage.setItem("theme", value), theme)
+    for (const width of [360, 1280]) {
+      await page.setViewportSize({ width, height: 1000 })
+      const capture = async (name: string) => {
+        const measured = await auditContrast(page)
+        contrast.push({ name, theme, width, ...measured })
+        expect(measured.failures, name).toEqual([])
+        await page.screenshot({
+          path: `docs/ui-polish/iteration-8/state-${name}-${theme}-${width}.png`,
+          fullPage: true,
+        })
+      }
+      mode = "loading"
+      held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      await page.goto("/portfolio")
+      await expect(
+        page.getByRole("status", { name: "Loading portfolio", exact: true })
+      ).toBeVisible()
+      await capture("account-loading")
+      mode = "failure"
+      release()
+      const error = page
+        .getByRole("alert")
+        .filter({ hasText: "Account connection failed" })
+      await expect(error).toBeVisible()
+      await capture("account-error")
+      mode = "success"
+      await error.getByRole("button", { name: "Retry", exact: true }).click()
+      await expect(error).toHaveCount(0)
+      for (const [name, route] of [
+        ["portfolio-empty", "/portfolio"],
+        ["orders-empty", "/activity"],
+        ["watchlist-empty", "/watchlists"],
+      ]) {
+        await page.goto(route)
+        await expect(
+          page.getByRole("link", { name: "Explore stocks", exact: true })
+        ).toBeVisible()
+        await capture(name)
+      }
+      const inlineSearch = page.getByLabel("Search and add stocks", {
+        exact: true,
+      })
+      await inlineSearch.fill("no-matching-instrument")
+      const resetSearch = page.getByRole("button", {
+        name: "Reset search",
+        exact: true,
+      })
+      await expect(resetSearch).toBeVisible()
+      await capture("watchlist-search-empty")
+      await resetSearch.click()
+      await expect(inlineSearch).toBeFocused()
+      await expect(inlineSearch).toHaveValue("")
+      await page
+        .getByRole("button", { name: "Search stocks", exact: true })
+        .click()
+      const dialog = page.getByRole("dialog", {
+        name: "Search stocks and ETFs",
+      })
+      await dialog
+        .getByRole("textbox", { name: "Search instruments" })
+        .fill("no-matching-instrument")
+      await expect(
+        dialog.getByRole("button", { name: "Reset search", exact: true })
+      ).toBeVisible()
+      await capture("search-empty")
+      await page.keyboard.press("Escape")
+      await page.goto("/screener")
+      await page
+        .getByRole("button", { name: "More filters", exact: true })
+        .click()
+      await expect(
+        page.getByRole("dialog", { name: "More filters", exact: true })
+      ).toBeVisible()
+      await capture("filters-sheet")
+      await page.keyboard.press("Escape")
+      await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+      await expect(
+        page.getByRole("button", { name: "View chart data", exact: true })
+      ).toBeVisible()
+      await page
+        .getByRole("button", { name: "View chart data", exact: true })
+        .click()
+      await capture("chart-data")
+      await openOrder(page, "buy")
+      await capture("order-form")
+      await page.goto("/settings")
+      const appearance = page.getByRole("button", {
+        name: theme === "dark" ? "light" : "dark",
+        exact: true,
+      })
+      await appearance.click()
+      await expect(
+        page.getByText("Appearance updated.", { exact: true })
+      ).toBeVisible()
+      await capture("success-toast")
+      await page.evaluate(
+        (value) => localStorage.setItem("theme", value),
+        theme
+      )
+    }
+  }
+  await writeFile(
+    "docs/ui-polish/iteration-8/contrast-overlays.json",
+    JSON.stringify(contrast, null, 2)
+  )
 })

@@ -1,0 +1,13 @@
+app/api/market/route.ts
+app/globals.css (iteration 7 styles only; earlier iteration work preserved)
+components/stox/screener-page.tsx
+components/stox/screener-results.tsx
+hooks/use-screener-state.ts
+lib/stox/query.ts
+lib/stox/screener.ts
+lib/stox/market-data.ts
+supabase/migrations/20261023193000_screener_controls.sql
+tests/screener.test.ts
+tests/browser/app.spec.ts
+STOX_UI_POLISH.md
+docs/ui-polish/iteration-7/

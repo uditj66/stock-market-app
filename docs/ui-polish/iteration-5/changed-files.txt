@@ -1,0 +1,7 @@
+components/stox/portfolio-page.tsx
+components/stox/account-pages.tsx
+components/stox/charts.tsx
+app/globals.css
+tests/browser/app.spec.ts
+STOX_UI_POLISH.md
+docs/ui-polish/iteration-5/

@@ -17,7 +17,7 @@ import {
 const toast = ToastPrimitive.createToastManager()
 
 function ToastProvider({ ...props }: ToastPrimitive.Provider.Props) {
-  return <ToastPrimitive.Provider {...props} />
+  return <ToastPrimitive.Provider timeout={4000} {...props} />
 }
 
 function ToastPortal({ ...props }: ToastPrimitive.Portal.Props) {
@@ -25,11 +25,84 @@ function ToastPortal({ ...props }: ToastPrimitive.Portal.Props) {
 }
 
 function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
+  const viewport = React.useRef<HTMLDivElement>(null)
+  const [placement, setPlacement] = React.useState("top")
+  React.useEffect(() => {
+    const node = viewport.current
+    if (!node) return
+    let frame = 0
+    const measure = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const mobile = window.matchMedia("(max-width: 767px)").matches
+        const preferred = mobile ? "top" : "bottom"
+        const focused = document.activeElement
+        const toasts = [
+          ...node.querySelectorAll<HTMLElement>(
+            '[data-slot="toast"]:not([data-limited])'
+          ),
+        ]
+        if (
+          !(focused instanceof HTMLElement) ||
+          focused === document.body ||
+          !toasts.length ||
+          node.contains(focused)
+        ) {
+          setPlacement(preferred)
+          return
+        }
+        const rect = focused.getBoundingClientRect()
+        const bounds = node.getBoundingClientRect()
+        if (rect.right <= bounds.left || rect.left >= bounds.right) {
+          setPlacement(preferred)
+          return
+        }
+        const height =
+          Math.max(...toasts.map((t) => t.getBoundingClientRect().height)) +
+          Math.max(0, toasts.length - 1) * 12
+        const top =
+          (document.querySelector(".top-shell")?.getBoundingClientRect()
+            .bottom ?? 0) + 16
+        const nav = document
+          .querySelector(".mobile-navigation")
+          ?.getBoundingClientRect()
+        const bottom =
+          Math.min(
+            window.visualViewport?.height ?? innerHeight,
+            mobile && nav?.height ? nav.top : innerHeight
+          ) - 16
+        const overlaps = (start: number) =>
+          rect.bottom > start - 8 && rect.top < start + height + 8
+        const collision =
+          preferred === "top" ? overlaps(top) : overlaps(bottom - height)
+        setPlacement(
+          collision ? (preferred === "top" ? "bottom" : "top") : preferred
+        )
+      })
+    }
+    const observer = new MutationObserver(measure)
+    observer.observe(node, { childList: true, subtree: true })
+    document.addEventListener("focusin", measure)
+    document.addEventListener("scroll", measure, true)
+    window.addEventListener("resize", measure)
+    window.visualViewport?.addEventListener("resize", measure)
+    measure()
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+      document.removeEventListener("focusin", measure)
+      document.removeEventListener("scroll", measure, true)
+      window.removeEventListener("resize", measure)
+      window.visualViewport?.removeEventListener("resize", measure)
+    }
+  }, [])
   return (
     <ToastPrimitive.Viewport
+      ref={viewport}
+      data-placement={placement}
       data-slot="toast-viewport"
       className={cn(
-        "pointer-events-none fixed inset-x-4 bottom-4 z-50 mx-auto w-auto max-w-sm outline-none sm:right-4 sm:left-auto sm:mx-0 sm:w-full",
+        "pointer-events-none fixed inset-x-4 top-(--toast-mobile-top) z-50 mx-auto w-auto max-w-sm outline-none sm:top-auto sm:right-4 sm:bottom-4 sm:left-auto sm:mx-0 sm:w-full",
         className
       )}
       {...props}
@@ -42,9 +115,9 @@ function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
     <ToastPrimitive.Root
       data-slot="toast"
       className={cn(
-        "group/toast pointer-events-auto absolute right-0 bottom-0 z-[calc(1000-var(--toast-index))] w-full origin-bottom rounded-2xl border bg-popover text-popover-foreground shadow-lg will-change-transform outline-none select-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
-        "[--gap:0.75rem] [--height:var(--toast-frontmost-height,var(--toast-height))] [--offset-y:calc(var(--toast-offset-y)*-1+calc(var(--toast-index)*var(--gap)*-1)+var(--toast-swipe-movement-y))] [--peek:0.75rem] [--scale:calc(max(0,1-(var(--toast-index)*0.1)))] [--shrink:calc(1-var(--scale))]",
-        "h-(--height) [transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)-(var(--toast-index)*var(--peek))-(var(--shrink)*var(--height))))_scale(var(--scale))] [transition:transform_500ms_cubic-bezier(0.22,1,0.36,1),opacity_500ms,height_150ms]",
+        "group/toast pointer-events-auto absolute top-0 right-0 z-[calc(1000-var(--toast-index))] w-full origin-bottom rounded-2xl border bg-popover text-popover-foreground shadow-lg will-change-transform outline-none select-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:top-auto sm:bottom-0",
+        "[--gap:0.75rem] [--height:var(--toast-frontmost-height,var(--toast-height))] [--offset-y:calc(var(--toast-offset-y)+var(--toast-index)*var(--gap)+var(--toast-swipe-movement-y))] [--peek:0.75rem] [--scale:calc(max(0,1-(var(--toast-index)*0.1)))] [--shrink:calc(1-var(--scale))] sm:[--offset-y:calc(var(--toast-offset-y)*-1+calc(var(--toast-index)*var(--gap)*-1)+var(--toast-swipe-movement-y))]",
+        "h-(--height) [transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)-(var(--toast-index)*var(--peek))-(var(--shrink)*var(--height))))_scale(var(--scale))] [transition:transform_var(--motion-duration)_ease,opacity_var(--motion-duration),height_var(--motion-duration)]",
         "after:absolute after:top-full after:left-0 after:h-[calc(var(--gap)+1px)] after:w-full after:content-['']",
         "data-expanded:h-(--toast-height) data-expanded:[transform:translateX(var(--toast-swipe-movement-x))_translateY(var(--offset-y))]",
         "data-limited:opacity-0 data-starting-style:[transform:translateY(150%)]",
@@ -69,7 +142,7 @@ function ToastContent({ className, ...props }: ToastPrimitive.Content.Props) {
     <ToastPrimitive.Content
       data-slot="toast-content"
       className={cn(
-        "flex h-full items-center gap-3 overflow-hidden p-4 transition-opacity duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] data-behind:opacity-0 data-expanded:opacity-100",
+        "flex h-full items-center gap-3 overflow-hidden p-4 transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] data-behind:opacity-0 data-expanded:opacity-100",
         className
       )}
       {...props}

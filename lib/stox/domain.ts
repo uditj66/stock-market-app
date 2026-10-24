@@ -1,5 +1,6 @@
 import { parseTimestamp } from "./instrument-data"
 import { isCurrentQuote } from "./quote-freshness"
+import { formatCurrency, formatPercent } from "./format"
 
 export type Quote = {
   cached?: boolean
@@ -39,16 +40,8 @@ export type Account = {
   snapshots: Point[]
   watchlist: string[]
 }
-export const money = (value: number | null | undefined) =>
-  value == null || !Number.isFinite(value)
-    ? "—"
-    : new Intl.NumberFormat("en-IN", {
-        style: "currency",
-        currency: "INR",
-        maximumFractionDigits: 2,
-      }).format(value)
-export const percent = (value: number | null | undefined) =>
-  value == null ? "—" : `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`
+export const money = formatCurrency
+export const percent = formatPercent
 export const finite = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) ? value : null
 

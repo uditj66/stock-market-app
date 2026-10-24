@@ -52,7 +52,23 @@ export function Workspace({
           <ErrorBox message={store.error} retry={() => void store.refresh()} />
         </div>
       )}
-      <Suspense fallback={<Loading />}>
+      <Suspense
+        fallback={
+          <Loading
+            layout={
+              path.startsWith("/stocks/")
+                ? "stock"
+                : path === "/portfolio"
+                  ? "portfolio"
+                  : path === "/watchlists"
+                    ? "watchlist"
+                    : path === "/activity"
+                      ? "orders"
+                      : "list"
+            }
+          />
+        }
+      >
         <div className="fade-in" key={path}>
           {path.startsWith("/stocks/") ? (
             <StockResolver
@@ -72,7 +88,7 @@ export function Workspace({
           ) : path === "/settings" ? (
             <SettingsPage />
           ) : (
-            <ExplorePage openSearch={() => setSearch(true)} />
+            <ExplorePage />
           )}
         </div>
       </Suspense>

@@ -13,27 +13,48 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { LogOut } from "lucide-react"
 import { useTheme } from "next-themes"
-import { useSyncExternalStore } from "react"
+import { useState, useSyncExternalStore } from "react"
 import { useMarketKeys, useStox } from "./provider"
-import { Heading, LinkButton } from "./ui-patterns"
+import { ErrorBox, Heading, LinkButton } from "./ui-patterns"
 
 const subscribeThemeReady = () => () => {}
 const clientReady = () => true
 const serverReady = () => false
 
 export function SettingsPage() {
-  const { user, signOut } = useStox(),
+  const { user, ready: accountReady, signOut, notify } = useStox(),
     { theme, resolvedTheme, setTheme } = useTheme()
   const ready = useSyncExternalStore(
     subscribeThemeReady,
     clientReady,
     serverReady
   )
+  const [pending, setPending] = useState(false)
+  const [failure, setFailure] = useState("")
+  async function leave() {
+    if (pending) return
+    setPending(true)
+    setFailure("")
+    try {
+      await signOut()
+    } catch (error) {
+      setFailure(
+        error instanceof Error ? error.message : "Could not sign out. Retry."
+      )
+    } finally {
+      setPending(false)
+    }
+  }
+  function appearance(value: string) {
+    if (value !== theme) {
+      setTheme(value)
+      notify("Appearance updated.")
+    }
+  }
   useMarketKeys([])
   return (
-    <div className="settings-layout flex w-full max-w-4xl flex-col gap-7">
+    <div className="settings-layout flex w-full max-w-4xl flex-col gap-6">
       <Heading
-        eyebrow="Make yourself at home"
         title="Settings"
         description="Your account, appearance and investing assumptions."
       />
@@ -41,25 +62,37 @@ export function SettingsPage() {
         <CardHeader>
           <CardTitle>Your account</CardTitle>
           <CardDescription>
-            {user?.email ?? "You’re browsing real market research as a guest."}
+            {!accountReady
+              ? "Loading account…"
+              : (user?.email ?? "You’re signed out.")}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {user ? (
-            <Button variant="outline" onClick={() => void signOut()}>
-              <LogOut data-icon="inline-start" />
+          {!accountReady ? (
+            <Skeleton
+              className="h-12 w-full"
+              aria-label="Loading account settings"
+            />
+          ) : user ? (
+            <Button
+              variant="outline"
+              disabled={pending}
+              onClick={() => void leave()}
+            >
+              <LogOut data-icon="inline-start" aria-hidden="true" />
               Sign out
             </Button>
           ) : (
             <LinkButton href="/auth">Sign in or create an account</LinkButton>
           )}
+          <ErrorBox message={failure} />
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
           <CardTitle>Appearance</CardTitle>
           <CardDescription>
-            Choose the workspace that feels right for you.
+            Choose light, dark or your device setting.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -70,20 +103,20 @@ export function SettingsPage() {
             />
           ) : (
             <>
-              <Field orientation="horizontal" className="mb-5">
+              <Field orientation="horizontal" className="mb-4">
                 <FieldLabel htmlFor="dark-mode">Dark appearance</FieldLabel>
                 <Switch
                   id="dark-mode"
                   checked={resolvedTheme === "dark"}
                   onCheckedChange={(checked) =>
-                    setTheme(checked ? "dark" : "light")
+                    appearance(checked ? "dark" : "light")
                   }
                 />
               </Field>
               <ToggleGroup
                 value={[theme ?? "light"]}
                 onValueChange={(v) => {
-                  if (v[0]) setTheme(String(v[0]))
+                  if (v[0]) appearance(String(v[0]))
                 }}
                 aria-label="Theme"
               >
@@ -100,9 +133,6 @@ export function SettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle>How Stox works</CardTitle>
-          <CardDescription>
-            Clear assumptions make better experiments.
-          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4 text-sm leading-relaxed text-muted-foreground">
           <p>

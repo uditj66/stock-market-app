@@ -10,54 +10,86 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Separator } from "@/components/ui/separator"
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarInset,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarProvider,
-  SidebarTrigger,
-  useSidebar,
-} from "@/components/ui/sidebar"
 import { Toaster, toast } from "@/components/ui/toast"
-import { TooltipProvider } from "@/components/ui/tooltip"
 import {
-  Activity,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+import {
   Bookmark,
   ChartNoAxesCombined,
   Compass,
   LogOut,
   Moon,
+  ReceiptText,
   Search,
-  Settings2,
-  ShieldCheck,
+  Settings,
   SlidersHorizontal,
   Sun,
   UserRound,
   Wallet,
-  X,
 } from "lucide-react"
 import { useTheme } from "next-themes"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useEffect, useSyncExternalStore } from "react"
+import { useEffect } from "react"
 import { useClock } from "@/hooks/use-clock"
+import { formatCurrency } from "@/lib/stox/format"
+import { shellStatus } from "@/lib/stox/shell-status"
 import { useStox } from "./provider"
+import { stamp } from "./ui-patterns"
 
 const navigation = [
   { href: "/", name: "Explore", icon: Compass },
   { href: "/screener", name: "Screener", icon: SlidersHorizontal },
   { href: "/watchlists", name: "Watchlist", icon: Bookmark },
   { href: "/portfolio", name: "Portfolio", icon: Wallet },
-  { href: "/activity", name: "Activity", icon: Activity },
+  { href: "/activity", name: "Orders", icon: ReceiptText },
 ]
+
+function MarketStatus() {
+  const { quotes, sessions, feedState } = useStox()
+  const now = useClock()
+  const status = shellStatus(quotes, sessions, feedState, now)
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            type="button"
+            className="market-status-chip"
+            aria-label={`Market status: ${status.label}`}
+            data-testid="market-status"
+          />
+        }
+      >
+        {status.label}
+      </TooltipTrigger>
+      <TooltipContent>
+        <span className="flex flex-col gap-1">
+          <span>
+            {status.observedAt
+              ? `Prices as of ${stamp(status.observedAt)}`
+              : "Price timestamp not available"}
+          </span>
+          {status.receivedAt && (
+            <span>Received {stamp(status.receivedAt)}</span>
+          )}
+          {status.sessionAt && (
+            <span>Exchange status checked {stamp(status.sessionAt)}</span>
+          )}
+          <span>
+            {status.label === "Live"
+              ? "Live quotes are available. Other listings may use snapshots."
+              : "Showing the latest available prices."}
+          </span>
+        </span>
+      </TooltipContent>
+    </Tooltip>
+  )
+}
 
 function ShellContent({
   children,
@@ -67,208 +99,148 @@ function ShellContent({
   openSearch: () => void
 }) {
   const path = usePathname()
-  const { user, signOut, notice, notify, quotes, feedState } = useStox()
+  const { user, account, signOut, notice, notify } = useStox()
   const { resolvedTheme, setTheme } = useTheme()
-  const { setOpenMobile } = useSidebar()
-  const now = useClock()
   useEffect(() => {
     if (!notice) return
     toast.add({ title: notice, type: "info" })
     notify("")
   }, [notice, notify])
-  const last = Object.values(quotes).reduce<string | null>(
-    (latest, q) => (!latest || q.receivedAt > latest ? q.receivedAt : latest),
-    null
-  )
-  const stale = last && now - Date.parse(last) > 60000
-  const pageName = path.startsWith("/stocks/")
-    ? "Stock research"
-    : (navigation.find((n) => n.href === path)?.name ??
-      (path === "/auth" ? "Your account" : "Settings"))
-  const closeMenu = () => setOpenMobile(false)
   return (
     <>
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      <Sidebar collapsible="icon">
-        <SidebarHeader className="flex-row items-center justify-between p-4 group-data-[collapsible=icon]:p-2">
-          <Link
-            href="/"
-            aria-label="Stox home"
-            onClick={closeMenu}
-            className="brand-lockup"
+      <header className="top-shell">
+        <Link
+          href="/"
+          aria-label="Stox home"
+          className="brand-lockup shell-brand"
+        >
+          <span className="brand-mark">
+            <ChartNoAxesCombined aria-hidden="true" />
+          </span>
+          <span className="brand-wordmark">
+            stox<span className="text-primary">.</span>
+          </span>
+        </Link>
+        <nav className="desktop-navigation" aria-label="Main navigation">
+          {navigation.map(({ href, name }) => (
+            <Link
+              key={href}
+              href={href}
+              aria-current={
+                path === href || (href === "/" && path.startsWith("/stocks/"))
+                  ? "page"
+                  : undefined
+              }
+            >
+              {name}
+            </Link>
+          ))}
+        </nav>
+        <div className="shell-search-status">
+          <Button
+            variant="outline"
+            className="shell-search"
+            aria-label="Search stocks"
+            onClick={openSearch}
           >
-            <span className="brand-mark">
-              <ChartNoAxesCombined aria-hidden="true" />
+            <Search data-icon="inline-start" />
+            <span>Search stocks, ETFs…</span>
+            <kbd>Ctrl K</kbd>
+          </Button>
+          <MarketStatus />
+        </div>
+        <div className="shell-balance">
+          <Badge variant="secondary">Paper trading</Badge>
+          {account && (
+            <span className="tabular-nums" aria-label="Virtual cash">
+              {formatCurrency(account.cashPaise / 100)}
             </span>
-            <span className="brand-wordmark group-data-[collapsible=icon]:hidden">
-              stox<span className="text-primary">.</span>
-            </span>
-          </Link>
+          )}
+        </div>
+        <div className="shell-account-actions">
           <Button
             variant="ghost"
             size="icon"
-            className="md:hidden"
-            aria-label="Close navigation"
-            onClick={closeMenu}
+            aria-label="Toggle theme"
+            onClick={() =>
+              setTheme(resolvedTheme === "dark" ? "light" : "dark")
+            }
           >
-            <X />
+            <Sun aria-hidden="true" className="hidden dark:block" />
+            <Moon aria-hidden="true" className="dark:hidden" />
           </Button>
-        </SidebarHeader>
-        <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupLabel>Your workspace</SidebarGroupLabel>
-            <nav aria-label="Main navigation">
-              <SidebarMenu>
-                {navigation.map(({ href, name, icon: Icon }) => (
-                  <SidebarMenuItem key={href}>
-                    <SidebarMenuButton
-                      size="lg"
-                      tooltip={name}
-                      isActive={
-                        path === href ||
-                        (href === "/" && path.startsWith("/stocks/"))
-                      }
-                      render={<Link href={href} />}
-                      aria-current={path === href ? "page" : undefined}
-                      onClick={closeMenu}
-                    >
-                      <Icon aria-hidden="true" />
-                      <span>{name}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </nav>
-          </SidebarGroup>
-          <div className="sidebar-note mx-4 mt-auto group-data-[collapsible=icon]:hidden">
-            <ShieldCheck
-              aria-hidden="true"
-              className="mb-3 size-5 text-primary"
-            />
-            <p className="font-semibold">Real markets. Room to learn.</p>
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              Build conviction with research and virtual capital.
-            </p>
-            <Badge variant="outline" className="mt-4">
-              Paper investing
-            </Badge>
-          </div>
-        </SidebarContent>
-        <SidebarFooter className="p-2">
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                size="lg"
-                tooltip="Settings"
-                isActive={path === "/settings"}
-                render={<Link href="/settings" />}
-                onClick={closeMenu}
-              >
-                <Settings2 aria-hidden="true" />
-                <span>Settings</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-          <p className="px-3 pb-3 text-[10px] text-muted-foreground group-data-[collapsible=icon]:hidden">
-            NSE & BSE · Educational investing
-          </p>
-        </SidebarFooter>
-      </Sidebar>
-      <SidebarInset className="min-w-0 bg-background">
-        <header className="workspace-header">
-          <div className="flex min-w-0 items-center gap-3">
-            <SidebarTrigger />
-            <Separator orientation="vertical" className="h-5" />
-            <span className="truncate text-sm font-semibold">{pageName}</span>
-            <Badge variant="secondary" className="hidden sm:inline-flex">
-              Workspace
-            </Badge>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Button
-              variant="outline"
-              aria-label="Search stocks"
-              onClick={openSearch}
-            >
-              <Search data-icon="inline-start" />
-              <span className="hidden lg:inline">Search markets…</span>
-              <kbd className="hidden text-[10px] text-muted-foreground xl:inline">
-                Ctrl K
-              </kbd>
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Toggle theme"
-              onClick={() =>
-                setTheme(resolvedTheme === "dark" ? "light" : "dark")
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  aria-label="Account menu"
+                />
               }
             >
-              <Sun className="hidden dark:block" />
-              <Moon className="dark:hidden" />
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant="secondary"
-                    size="icon"
-                    aria-label="Account menu"
-                  />
-                }
-              >
-                <UserRound />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-60">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel className="truncate">
-                    {user?.email ?? "Welcome to Stox"}
-                  </DropdownMenuLabel>
-                  <DropdownMenuItem render={<Link href="/settings" />}>
-                    <Settings2 />
-                    Settings
+              <UserRound aria-hidden="true" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuGroup>
+                <DropdownMenuLabel className="truncate">
+                  {user?.email ?? "Welcome to Stox"}
+                </DropdownMenuLabel>
+                <DropdownMenuItem render={<Link href="/settings" />}>
+                  <Settings aria-hidden="true" />
+                  Settings
+                </DropdownMenuItem>
+                {user ? (
+                  <DropdownMenuItem
+                    onClick={() =>
+                      void signOut().catch((error) =>
+                        notify(
+                          error instanceof Error
+                            ? error.message
+                            : "Could not sign out. Retry."
+                        )
+                      )
+                    }
+                  >
+                    <LogOut aria-hidden="true" />
+                    Sign out
                   </DropdownMenuItem>
-                  {user ? (
-                    <DropdownMenuItem onClick={() => void signOut()}>
-                      <LogOut />
-                      Sign out
-                    </DropdownMenuItem>
-                  ) : (
-                    <DropdownMenuItem render={<Link href="/auth" />}>
-                      <UserRound />
-                      Sign in / Create account
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </header>
-        <div className="workspace-status">
-          <span className="flex items-center gap-2">
-            <span className="status-dot" aria-hidden="true" />
-            NSE & BSE
-            <span className="hidden sm:inline"> · Real market data</span>
-          </span>
-          <span>
-            {last
-              ? `${stale ? "Quotes may be stale" : "Quotes received"} · ${new Date(last).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })} IST`
-              : feedState}
-          </span>
+                ) : (
+                  <DropdownMenuItem render={<Link href="/auth" />}>
+                    <UserRound aria-hidden="true" />
+                    Sign in / Create account
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-        <div id="main" tabIndex={-1} className="app-width workspace-main">
-          {children}
-        </div>
-        <footer className="app-width workspace-footer">
-          <span className="flex items-center gap-2">
-            <ShieldCheck className="size-4" aria-hidden="true" />
-            Built for curiosity. Grounded in real data.
-          </span>
-          <span>Educational paper investing · No real orders</span>
-        </footer>
-      </SidebarInset>
+      </header>
+      <main id="main" tabIndex={-1} className="app-width workspace-main">
+        {children}
+      </main>
+      <footer className="app-width workspace-footer">
+        Paper trading · No real orders
+      </footer>
+      <nav className="mobile-navigation" aria-label="Mobile navigation">
+        {navigation.map(({ href, name, icon: Icon }) => (
+          <Link
+            key={href}
+            href={href}
+            aria-current={
+              path === href || (href === "/" && path.startsWith("/stocks/"))
+                ? "page"
+                : undefined
+            }
+          >
+            <Icon aria-hidden="true" />
+            <span>{name}</span>
+          </Link>
+        ))}
+      </nav>
     </>
   )
 }
@@ -280,45 +252,13 @@ export function AppShell({
   children: React.ReactNode
   openSearch: () => void
 }) {
-  const expanded = useSyncExternalStore(
-    subscribeSidebar,
-    readSidebar,
-    defaultSidebar
-  )
-  function changeExpanded(open: boolean) {
-    try {
-      localStorage.setItem("stox.sidebar.v1", open ? "expanded" : "collapsed")
-    } catch {
-      /* Browser storage may be unavailable. */
-    }
-    sidebarFallback = open
-    window.dispatchEvent(new Event("stox:sidebar"))
-  }
   return (
     <TooltipProvider>
       <Toaster>
-        <SidebarProvider open={expanded} onOpenChange={changeExpanded}>
+        <div className="global-shell">
           <ShellContent openSearch={openSearch}>{children}</ShellContent>
-        </SidebarProvider>
+        </div>
       </Toaster>
     </TooltipProvider>
   )
-}
-
-let sidebarFallback = true
-const defaultSidebar = () => true
-function readSidebar() {
-  try {
-    return localStorage.getItem("stox.sidebar.v1") !== "collapsed"
-  } catch {
-    return sidebarFallback
-  }
-}
-function subscribeSidebar(notify: () => void) {
-  window.addEventListener("storage", notify)
-  window.addEventListener("stox:sidebar", notify)
-  return () => {
-    window.removeEventListener("storage", notify)
-    window.removeEventListener("stox:sidebar", notify)
-  }
 }

@@ -1,0 +1,26 @@
+{
+  "light": {
+    "--surface": {
+      "--text-muted": 5.02,
+      "--gain": 5.26,
+      "--loss": 5.11
+    },
+    "--bg": {
+      "--text-muted": 4.68,
+      "--gain": 4.89,
+      "--loss": 4.76
+    }
+  },
+  "dark": {
+    "--surface": {
+      "--text-muted": 7.56,
+      "--gain": 9.13,
+      "--loss": 7.04
+    },
+    "--bg": {
+      "--text-muted": 8.38,
+      "--gain": 10.12,
+      "--loss": 7.8
+    }
+  }
+}

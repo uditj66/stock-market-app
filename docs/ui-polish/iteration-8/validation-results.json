@@ -1,0 +1,102 @@
+{
+  "date": "2026-10-24",
+  "status": "automated acceptance passed",
+  "unitDatabase": {
+    "files": 25,
+    "passed": 143,
+    "log": "unit-database.log"
+  },
+  "fullBrowser": {
+    "passed": 101,
+    "skipped": 9,
+    "failed": 0,
+    "minutes": 21.2,
+    "log": "browser-final.log",
+    "note": "Complete run before final Watchlist empty-search recovery and shared result-status announcement addition."
+  },
+  "finalAffectedBrowser": {
+    "passed": 8,
+    "skipped": 2,
+    "failed": 0,
+    "log": "browser-last.log",
+    "note": "Final source: universe search, Watchlist cancellation/reset-focus/retry, search links, mobile targets, state/overlay evidence and contrast. Ran after final production build."
+  },
+  "typeScript": {
+    "exit": 0,
+    "log": "typecheck-last.log"
+  },
+  "eslint": {
+    "exit": 0,
+    "log": "eslint-last.log"
+  },
+  "productionBuild": {
+    "exit": 0,
+    "log": "production-build-last.log",
+    "separateFromBrowser": true
+  },
+  "tokenAudit": {
+    "hardcodedColors": 0,
+    "offScaleSpacing": 0,
+    "oneOffRadii": 0
+  },
+  "contrast": {
+    "desktop": {
+      "states": 44,
+      "measurements": 6659,
+      "failures": 0,
+      "minimumByKind": {
+        "text": 4.531866048073324,
+        "border": 4.558902084447664,
+        "icon": 4.558902084447664,
+        "focus": 4.892201474942673
+      }
+    },
+    "mobile": {
+      "states": 44,
+      "measurements": 6614,
+      "failures": 0,
+      "minimumByKind": {
+        "text": 4.531866048073324,
+        "border": 4.558902084447664,
+        "icon": 4.558902084447664,
+        "focus": 4.892201474942673
+      }
+    },
+    "overlays": {
+      "states": 44,
+      "measurements": 4888,
+      "failures": 0,
+      "minimumByKind": {
+        "text": 4.558902084447664,
+        "border": 4.558902084447664,
+        "icon": 4.558902084447664,
+        "focus": 4.892201474942673
+      }
+    }
+  },
+  "screenshots": {
+    "before": 80,
+    "after": 80,
+    "states": 44,
+    "zoom": 32,
+    "globalError": 4,
+    "allIncludingRegression": 368,
+    "manifest": "screenshot-manifest.json"
+  },
+  "zoom": {
+    "automated": "640x500 CSS viewport, equivalent available CSS space to 1280x1000 at 200%",
+    "actualBrowserMenu": false
+  },
+  "manualFollowUps": "manual-follow-ups.md",
+  "hostedMigrationApplied": false,
+  "wcagCertificationClaimed": false,
+  "diffCheck": {
+    "exit": 0,
+    "log": "diff-check-last.log"
+  },
+  "deploymentUpdate": {
+    "date": "2026-10-24",
+    "migration": "User confirmed applied before authorizing code push",
+    "independentlyVerified": false
+  }
+}

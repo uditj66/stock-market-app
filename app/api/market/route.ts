@@ -38,8 +38,10 @@ export async function GET(request: Request) {
         throw new AppError("INVALID_INPUT", "Invalid search filters.")
       return Response.json(await searchMarket(q, exchange, kind, page))
     }
-    if (type === "screen")
-      return Response.json(await screenMarket(queryFilters(p), page))
+    if (type === "screen") {
+      const { pageSize, ...filters } = queryFilters(p)
+      return Response.json(await screenMarket(filters, page, pageSize ?? 20))
+    }
     if (type === "coverage") return Response.json({ data: await coverage() })
     if (type === "instrument") {
       const i = await resolveInstrument(p.get("key") ?? "")

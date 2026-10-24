@@ -1,0 +1,112 @@
+[WebServer] (node:19100) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:17768) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:21712) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 20 tests using 2 workers
+
+(node:15392) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:8848) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:2012) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+desktop: cached chart range rendered in 25.5 ms
+mobile: cached chart range rendered in 28.1 ms
+[WebServer] (node:22584) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok  2 [mobile] › tests\browser\app.spec.ts:589:1 › cached chart ranges survive delayed requests, reloads and new tabs (12.6s)
+  -   3 [mobile] › tests\browser\app.spec.ts:2438:1 › iteration 7 screener responsive evidence
+  x   1 [desktop] › tests\browser\app.spec.ts:589:1 › cached chart ranges survive delayed requests, reloads and new tabs (12.0s)
+[WebServer] (node:23180) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+(node:6176) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:21048) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok  4 [mobile] › tests\browser\app.spec.ts:2463:1 › iteration 7 screener contrast (6.7s)
+[WebServer] (node:21944) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:26040) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok  6 [mobile] › tests\browser\app.spec.ts:2531:1 › iteration 7 presets, removable legacy filters and defaults (10.7s)
+[WebServer] (node:7984) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:21320) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok  5 [desktop] › tests\browser\app.spec.ts:2438:1 › iteration 7 screener responsive evidence (24.2s)
+[WebServer] (node:13492) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok  7 [mobile] › tests\browser\app.spec.ts:2574:1 › iteration 7 numeric debounce, invalid ranges and history races (15.8s)
+  ok  8 [desktop] › tests\browser\app.spec.ts:2463:1 › iteration 7 screener contrast (8.0s)
+[WebServer] (node:22400) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:16888) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok  9 [mobile] › tests\browser\app.spec.ts:2642:1 › iteration 7 sorting, columns and listing pagination (13.1s)
+  ok 10 [desktop] › tests\browser\app.spec.ts:2531:1 › iteration 7 presets, removable legacy filters and defaults (13.5s)
+  ok 11 [mobile] › tests\browser\app.spec.ts:2689:1 › iteration 7 Both grouping preserves exchange quotes, zero and missing ratios (3.7s)
+[WebServer] (node:7952) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 13 [mobile] › tests\browser\app.spec.ts:2771:1 › iteration 7 copy link success and failure (3.6s)
+[WebServer] (node:19164) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:19344) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 12 [desktop] › tests\browser\app.spec.ts:2574:1 › iteration 7 numeric debounce, invalid ranges and history races (15.3s)
+  ok 14 [mobile] › tests\browser\app.spec.ts:2811:1 › iteration 7 geometry, sticky header and viewport-equivalent 200 percent reflow (10.3s)
+  ok 16 [mobile] › tests\browser\app.spec.ts:2861:1 › iteration 7 loading, failure retry and obsolete response cancellation (11.8s)
+[WebServer] (node:12796) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 15 [desktop] › tests\browser\app.spec.ts:2642:1 › iteration 7 sorting, columns and listing pagination (17.1s)
+  ok 17 [desktop] › tests\browser\app.spec.ts:2689:1 › iteration 7 Both grouping preserves exchange quotes, zero and missing ratios (3.3s)
+[WebServer] (node:18176) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 18 [desktop] › tests\browser\app.spec.ts:2771:1 › iteration 7 copy link success and failure (2.5s)
+[WebServer] (node:23924) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 19 [desktop] › tests\browser\app.spec.ts:2811:1 › iteration 7 geometry, sticky header and viewport-equivalent 200 percent reflow (7.7s)
+[WebServer] (node:11320) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ok 20 [desktop] › tests\browser\app.spec.ts:2861:1 › iteration 7 loading, failure retry and obsolete response cancellation (5.4s)
+
+
+  1) [desktop] › tests\browser\app.spec.ts:589:1 › cached chart ranges survive delayed requests, reloads and new tabs 
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator: getByRole('img', { name: /Line price chart/ })
+    Expected pattern: /3 candles/
+    Timeout: 1500ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toHaveAttribute" getByRole('img', { name: /Line price chart/ }) with timeout 1500ms
+      - waiting for getByRole('img', { name: /Line price chart/ })
+
+
+      674 |   delayAll = true
+      675 |   await page.reload()
+    > 676 |   await expect(plot).toHaveAttribute("aria-label", /3 candles/, {
+          |                      ^
+      677 |     timeout: 1500,
+      678 |   })
+      679 |   await expect(page.getByText(/Cached ·/).first()).toBeVisible()
+        at C:\Users\asus\OneDrive\Desktop\stock market app\tests\browser\app.spec.ts:676:22
+
+    Error Context: test-results\app-cached-chart-ranges-su-dcfa0-quests-reloads-and-new-tabs-desktop\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\app-cached-chart-ranges-su-dcfa0-quests-reloads-and-new-tabs-desktop\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\app-cached-chart-ranges-su-dcfa0-quests-reloads-and-new-tabs-desktop\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [desktop] › tests\browser\app.spec.ts:589:1 › cached chart ranges survive delayed requests, reloads and new tabs 
+  1 skipped
+  18 passed (2.2m)

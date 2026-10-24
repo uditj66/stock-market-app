@@ -119,34 +119,7 @@ export async function screenMarket(
       "The screener is temporarily unavailable.",
       503
     )
-  const sortFields: Record<
-    string,
-    "changePct" | "volume" | "price" | "pe" | "roe"
-  > = {
-    gainers: "changePct",
-    losers: "changePct",
-    volume: "volume",
-    price: "price",
-    pe: "pe",
-    roe: "roe",
-  }
-  const field = sortFields[String(filters.sort)]
-  const descending = ["gainers", "volume", "roe"].includes(String(filters.sort))
-  data.data.sort((a: ScreenRow, b: ScreenRow) => {
-    if (field) {
-      const x = a[field],
-        y = b[field]
-      if (x == null && y != null) return 1
-      if (x != null && y == null) return -1
-      if (x != null && y != null && x !== y)
-        return (x - y) * (descending ? -1 : 1)
-    }
-    return (
-      a.symbol.toLowerCase().localeCompare(b.symbol.toLowerCase()) ||
-      a.exchange.localeCompare(b.exchange) ||
-      a.key.localeCompare(b.key)
-    )
-  })
+  // The RPC sorts before pagination and preserves that order in its JSON aggregation.
   let membershipAt: string | null = null,
     source: string | null = null
   if (filters.universe && filters.universe !== "all") {

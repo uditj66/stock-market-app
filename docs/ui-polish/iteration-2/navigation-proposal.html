@@ -1,0 +1,107 @@
+<!doctype html><html class="dark"><meta charset="utf-8"><title>Stox navigation proposal</title><style>
+:root {
+  /* Iteration 1: dimensions and typography share the same scale. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --radius-control: 6px;
+  --radius-card: 12px;
+  --radius-modal: 16px;
+  --radius-pill: 9999px;
+  --text-meta: 12px;
+  --text-body: 14px;
+  --text-emphasis: 16px;
+  --text-heading: 24px;
+  --text-title: 32px;
+  --text-value: 32px;
+  --weight-body: 400;
+  --weight-label: 500;
+  --weight-value: 600;
+  --tracking-heading: -0.02em;
+  --control-height: 40px;
+  --compact-height: 36px;
+  --touch-target: 44px;
+  --mobile-header-height: 68px;
+  --toast-mobile-top: calc(var(--mobile-header-height) + var(--space-4));
+  --row-height: 64px;
+  --dense-row-height: 56px;
+  --menu-height: 320px;
+  --menu-width: 280px;
+  --filter-width: 192px;
+  --content-width: 1280px;
+  --rail-width: 64px;
+  --motion-duration: 180ms;
+  --shadow-floating: 0 8px 24px color-mix(in srgb, var(--text) 14%, transparent);
+  --overlay: color-mix(in srgb, var(--text) 24%, transparent);
+  --bg: var(--background);
+  --surface: var(--card);
+  --surface-2: var(--secondary);
+  --text: var(--foreground);
+  --text-muted: var(--muted-foreground);
+  --brand: var(--primary);
+  --brand-contrast: var(--primary-foreground);
+  --gain: #087b5b;
+  --loss: var(--negative);
+  --neutral: var(--text-muted);
+  --focus-ring: var(--brand);
+
+  color-scheme: light;
+  --background: #f5f7f8;
+  --foreground: #162d2a;
+  --card: #ffffff;
+  --primary: #087b5b;
+  --primary-foreground: #ffffff;
+  --secondary: #eef3f2;
+  --muted: #f0f4f3;
+  --muted-foreground: #60736f;
+  --accent: #e4f2ec;
+  --positive: var(--gain);
+  --negative: #c43d48;
+  --sidebar: #ffffff;
+  --sidebar-accent: #e4f2ec;
+  --chart-2: #5b8fe9;
+  --chart-3: #a48ade;
+  --chart-4: #e4a458;
+  --chart-5: #d97994;
+  --buy: #087b5b;
+  --sell: #bd3541;
+  --trade-foreground: #ffffff;
+  --border: #dde6e2;
+  --chart-grid: #e9eeec;
+  --chart-crosshair: #738580;
+  --radius: var(--radius-card);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #0c1515;
+  --foreground: #e5eeeb;
+  --card: #14201f;
+  --primary: #53d5ab;
+  --primary-foreground: #0b2920;
+  --secondary: #1d2d2a;
+  --muted: #1a2927;
+  --muted-foreground: #9eb3ac;
+  --accent: #233e34;
+  --gain: #53d5ab;
+  --positive: var(--gain);
+  --negative: #ff8290;
+  --sidebar: #101b1a;
+  --sidebar-accent: #233e34;
+  --chart-2: #83afff;
+  --chart-3: #bea2ff;
+  --chart-4: #efbe7a;
+  --chart-5: #ee9bb4;
+  --buy: #087b5b;
+  --sell: #bd3541;
+  --trade-foreground: #ffffff;
+  --border: #2b3d37;
+  --chart-grid: #263830;
+  --chart-crosshair: #92a69d;
+}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:var(--text-body) system-ui}header{display:flex;align-items:center;gap:var(--space-6);padding:var(--space-4) var(--space-8);background:var(--surface);border-bottom:1px solid var(--border)}.logo{font-size:var(--text-title);font-weight:var(--weight-value);color:var(--brand)}nav{display:flex;gap:var(--space-6)}nav span{padding-block:var(--space-3);color:var(--text-muted)}nav [aria-current]{color:var(--brand);border-bottom:2px solid var(--brand)}.search{margin-left:auto;flex:1;max-width:480px;min-width:360px;padding:var(--space-3);border:1px solid var(--border);border-radius:var(--radius-control);color:var(--text-muted)}.chip{border:1px solid var(--border);border-radius:var(--radius-pill);padding:var(--space-2) var(--space-3);white-space:nowrap;color:var(--text-muted);font-size:var(--text-meta)}.profile{width:var(--control-height);height:var(--control-height);border-radius:var(--radius-pill);background:var(--surface-2);display:grid;place-items:center}main{max-width:var(--content-width);margin:auto;padding:var(--space-8)}h1{font-size:var(--text-heading);font-weight:var(--weight-value);margin:0 0 var(--space-6)}.indices{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-4)}.card{padding:var(--space-6);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface)}.value{font-size:var(--text-value);margin:var(--space-3) 0}.muted{color:var(--text-muted)}section{margin-top:var(--space-8)}.columns{display:grid;grid-template-columns:1fr 320px;gap:var(--space-8)}.row{display:flex;justify-content:space-between;padding-block:var(--space-6);border-bottom:1px solid var(--border)}footer{padding:var(--space-8);text-align:center;color:var(--text-muted);font-size:var(--text-meta)}.bottom{display:none}.preview{font-size:var(--text-meta);color:var(--text-muted);margin-top:var(--space-6)}@media(max-width:767px){header{padding:var(--space-4);gap:var(--space-3);flex-wrap:wrap}header nav{display:none}.search{order:4;min-width:0;max-width:none;flex-basis:100%;margin:0}.logo{margin-right:auto}.chip{font-size:var(--text-meta)}main{padding:var(--space-4);padding-bottom:calc(var(--space-12)*2)}.indices{grid-template-columns:1fr}.columns{grid-template-columns:1fr}.bottom{display:flex;position:fixed;bottom:0;left:0;right:0;justify-content:space-around;padding:var(--space-3) var(--space-2);background:var(--surface);border-top:1px solid var(--border);gap:var(--space-2)}.bottom span{display:flex;flex-direction:column;align-items:center;gap:var(--space-1);font-size:var(--text-meta);color:var(--text-muted)}.bottom span:first-child{color:var(--brand)}.bottom b{font-size:var(--text-emphasis)}.profile{flex-shrink:0}}
+</style><header><span class="logo">stox.</span><nav><span aria-current="page">Explore</span><span >Screener</span><span >Watchlist</span><span >Portfolio</span><span >Orders</span></nav><div class="search">⌕　Search stocks, ETFs…　 <small>Ctrl K</small></div><span class="chip">Market closed</span><span class="profile">☼</span><span class="profile">◯</span></header><main><h1>Explore</h1><div class="indices"><div class="card"><span>Nifty 50</span><div class="value">—</div><span class="muted">Prices not available</span></div><div class="card"><span>Sensex</span><div class="value">—</div><span class="muted">Prices not available</span></div><div class="card"><span>Bank Nifty</span><div class="value">—</div><span class="muted">Prices not available</span></div></div><div class="columns"><section><h2>Across the market</h2><p class="muted">Active　 Gainers　 Losers</p><div class="row"><span>Company name<br><small class="muted">SYMBOL</small></span><span>—</span></div><div class="row"><span>Company name<br><small class="muted">SYMBOL</small></span><span>—</span></div><div class="row"><span>Company name<br><small class="muted">SYMBOL</small></span><span>—</span></div></section><section class="card"><h2>Portfolio</h2><p class="chip">Paper trading</p><div class="value">—</div><p class="muted">Virtual cash　—</p></section></div><p class="preview">Navigation proposal only. Placeholder content illustrates layout; final screen-specific changes remain in later iterations. Settings is available from the account menu.</p></main><footer>Paper trading · No real orders</footer><nav class="bottom"><span><b>⌂</b>Explore</span><span><b>☷</b>Screener</span><span><b>☆</b>Watchlist</span><span><b>◴</b>Portfolio</span><span><b>≡</b>Orders</span></nav></html>

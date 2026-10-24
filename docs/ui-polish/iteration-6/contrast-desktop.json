@@ -1,0 +1,102 @@
+[
+  {
+    "theme": "dark",
+    "values": [
+      {
+        "token": "--text-muted",
+        "background": "--bg",
+        "ratio": 8.377298308994552
+      },
+      {
+        "token": "--text-muted",
+        "background": "--surface",
+        "ratio": 7.560947886300558
+      },
+      {
+        "token": "--gain",
+        "background": "--bg",
+        "ratio": 10.12020711834799
+      },
+      {
+        "token": "--gain",
+        "background": "--surface",
+        "ratio": 9.134013830955586
+      },
+      {
+        "token": "--loss",
+        "background": "--bg",
+        "ratio": 7.8041485683067755
+      },
+      {
+        "token": "--loss",
+        "background": "--surface",
+        "ratio": 7.043650404398297
+      },
+      {
+        "token": "--neutral",
+        "background": "--bg",
+        "ratio": 8.377298308994552
+      },
+      {
+        "token": "--neutral",
+        "background": "--surface",
+        "ratio": 7.560947886300558
+      },
+      {
+        "token": "rendered muted text",
+        "background": "row hover",
+        "ratio": 7.560947886300558
+      }
+    ]
+  },
+  {
+    "theme": "light",
+    "values": [
+      {
+        "token": "--text-muted",
+        "background": "--bg",
+        "ratio": 4.676086263069594
+      },
+      {
+        "token": "--text-muted",
+        "background": "--surface",
+        "ratio": 5.0248944877806085
+      },
+      {
+        "token": "--gain",
+        "background": "--bg",
+        "ratio": 4.892201474942673
+      },
+      {
+        "token": "--gain",
+        "background": "--surface",
+        "ratio": 5.2571306091377235
+      },
+      {
+        "token": "--loss",
+        "background": "--bg",
+        "ratio": 4.756862054399032
+      },
+      {
+        "token": "--loss",
+        "background": "--surface",
+        "ratio": 5.111695672737997
+      },
+      {
+        "token": "--neutral",
+        "background": "--bg",
+        "ratio": 4.676086263069594
+      },
+      {
+        "token": "--neutral",
+        "background": "--surface",
+        "ratio": 5.0248944877806085
+      },
+      {
+        "token": "rendered muted text",
+        "background": "row hover",
+        "ratio": 5.0248944877806085
+      }
+    ]
+  }
+]

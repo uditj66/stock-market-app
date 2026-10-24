@@ -2,6 +2,8 @@ import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
   distDir: process.env.STOX_E2E === "1" ? ".next-e2e" : ".next",
+  // The development indicator covers the first mobile tab in browser tests.
+  devIndicators: process.env.STOX_E2E === "1" ? false : undefined,
   images: {
     remotePatterns: [
       // Add external image domains here as needed, e.g.:
