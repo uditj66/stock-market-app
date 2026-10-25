@@ -4457,3 +4457,75 @@ test("mark all read preserves a notification arriving during the request", async
     fixture.events.find((event) => event.kind === "cancelled")!.readAt
   ).toBeNull()
 })
+
+test("notification responses from the previous account are discarded after sign out", async ({
+  page,
+}) => {
+  await signIntoPortfolio(page, emptyAccount())
+  await expect.poll(() => notificationSockets.get(page)?.size).toBe(1)
+  await expect(
+    page.getByRole("button", { name: "Notifications, 0 unread", exact: true })
+  ).toBeVisible()
+  let release!: () => void,
+    received = false,
+    finished = false
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route("**/api/notifications*", async (route) => {
+    received = true
+    await gate
+    await route.fulfill({
+      json: { data: [], unreadCount: 42, throughId: "42", nextCursor: null },
+    })
+    finished = true
+  })
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+  await expect.poll(() => received).toBe(true)
+  await page.route("**/auth/v1/logout*", (route) => route.fulfill({ json: {} }))
+  await page.getByRole("button", { name: "Account menu", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Sign out", exact: true }).click()
+  await expect(page.getByText("Signed out.", { exact: true })).toBeVisible()
+  release()
+  await expect.poll(() => finished).toBe(true)
+  await expect.poll(() => notificationSockets.get(page)?.size).toBe(0)
+  await page
+    .getByRole("button", { name: "Notifications, 0 unread", exact: true })
+    .click()
+  await expect(
+    page.getByText("Sign in to view order notifications.", { exact: true })
+  ).toBeVisible()
+})
+
+test("notification inbox retries a failed history request", async ({
+  page,
+}) => {
+  await signIntoPortfolio(page, emptyAccount())
+  let fail = true
+  await page.route("**/api/notifications*", async (route) => {
+    if (
+      new URL(route.request().url()).searchParams.get("limit") === "20" &&
+      fail
+    ) {
+      fail = false
+      return route.fulfill({
+        status: 503,
+        json: { error: { message: "Inbox temporarily unavailable." } },
+      })
+    }
+    return route.fallback()
+  })
+  await page.goto("/notifications")
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({ hasText: "Inbox temporarily unavailable." })
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Retry", exact: true }).click()
+  await expect(
+    page.getByText("Inbox temporarily unavailable.", { exact: true })
+  ).toHaveCount(0)
+  await expect(
+    page.getByText("No notifications yet", { exact: true })
+  ).toBeVisible()
+})

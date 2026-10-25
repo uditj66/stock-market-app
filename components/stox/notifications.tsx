@@ -239,6 +239,7 @@ export function NotificationsPage() {
   const store = useStox()
   const { user, ready, loadNotificationPage, notifications } = store
   const [filter, setFilter] = useState("all")
+  const [reload, setReload] = useState(0)
   const [resource, setResource] = useState<{
     owner: string | null
     filter: string
@@ -282,7 +283,7 @@ export function NotificationsPage() {
     return () => {
       active = false
     }
-  }, [user, filter, loadNotificationPage])
+  }, [user, filter, reload, loadNotificationPage])
   async function more() {
     if (loading || !next) return
     const expected = user?.id
@@ -376,9 +377,21 @@ export function NotificationsPage() {
         </Button>
       </div>
       {(error || store.notificationError) && (
-        <p role="alert" className="text-sm text-destructive">
-          {error || store.notificationError}
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p role="alert" className="text-sm text-destructive">
+            {error || store.notificationError}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setReload((value) => value + 1)
+              void store.refreshNotifications()
+            }}
+          >
+            Retry
+          </Button>
+        </div>
       )}
       {loading && !visible.length ? (
         <Skeleton className="h-40" />
