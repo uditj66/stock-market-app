@@ -22,7 +22,26 @@ export type Quote = {
   verifiedTime: boolean
 }
 export type Point = { time: string; value: number }
-export type Holding = { key: string; quantity: number; costPaise: number }
+export type Holding = {
+  key: string
+  quantity: number
+  costPaise: number
+  reservedQuantity?: number
+}
+export type PaperOrder = {
+  id: string
+  key: string
+  side: "buy" | "sell"
+  orderType: "market" | "limit"
+  quantity: number
+  limitPricePaise: number | null
+  status: "open" | "filled" | "cancelled" | "rejected"
+  createdAt: string
+  updatedAt: string
+  pricePaise: number | null
+  quoteAt: string | null
+  reason: string | null
+}
 export type Trade = {
   id: string
   key: string
@@ -33,6 +52,11 @@ export type Trade = {
   createdAt: string
 }
 export type Account = {
+  execution?: { state: string; lastDiscovery: number; lastMatch: number } | null
+  revision?: number
+  orders?: PaperOrder[]
+  reservedCashPaise?: number
+  availableCashPaise?: number
   cashPaise: number
   initialPaise: number
   holdings: Holding[]

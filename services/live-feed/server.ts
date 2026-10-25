@@ -24,6 +24,7 @@ import {
   type FeedRequest,
 } from "../../lib/stox/live-protocol"
 import { z } from "zod"
+import { OrderMatcher } from "./order-matcher"
 const requestSchema = z
   .object({
     keys: z.array(z.string()).max(MARKET.visibleLimit),
@@ -87,6 +88,11 @@ const metrics = {
   outgoingMessages: 0,
   rankingCalculations: 0,
 }
+const matcher = new OrderMatcher(db, () => sync())
+let quoteWrites: Record<string, Quote> = {},
+  publishingQuotes = false,
+  publishingHealth = false,
+  healthWrittenAt = 0
 const server = createServer((req, res) => {
   res.writeHead(req.url === "/health" ? 200 : 404, {
     "Content-Type": "application/json",
@@ -102,6 +108,7 @@ const server = createServer((req, res) => {
       providerAuthentication,
       subscribers: clients.size,
       metrics,
+      execution: matcher.health,
     })
   )
 })
@@ -136,14 +143,19 @@ function state(c: Client): LiveMessage["state"] {
 }
 function desired() {
   return new Set(
-    [...clients.values()].flatMap((c) => [
-      ...c.keys,
-      ...(c.eligible ? c.members.map((i) => i.key) : []),
-    ])
+    [
+      ...new Set([
+        ...matcher.keys,
+        ...[...clients.values()].flatMap((c) => [
+          ...c.keys,
+          ...(c.eligible ? c.members.map((i) => i.key) : []),
+        ]),
+      ]),
+    ].slice(0, limit)
   )
 }
 function sync() {
-  if (!clients.size) {
+  if (!clients.size && !matcher.keys.length) {
     clearTimeout(retryTimer)
     retryTimer = undefined
     socketEpoch++
@@ -183,7 +195,7 @@ async function connect() {
     providerAuthentication ||
     retryTimer ||
     connecting ||
-    !clients.size ||
+    (!clients.size && !matcher.keys.length) ||
     upstream?.readyState === WebSocket.OPEN ||
     upstream?.readyState === WebSocket.CONNECTING
   )
@@ -194,7 +206,7 @@ async function connect() {
     const auth = await provider("/v3/feed/market-data-feed/authorize")
     if (epoch !== socketEpoch || shuttingDown) return
     providerAuthentication = false
-    if (!clients.size) {
+    if (!clients.size && !matcher.keys.length) {
       connecting = false
       return
     }
@@ -255,9 +267,11 @@ async function connect() {
               rankingRevision++
             quotes[key] = q
             changed[key] = q
+            quoteWrites[key] = q
           }
         }
         if (Object.keys(changed).length || message.marketInfo) revision++
+        void matcher.observe(changed)
         for (const [ws, c] of clients) {
           const visible = [
             ...new Set([...c.keys, ...(c.ranked?.map((i) => i.key) ?? [])]),
@@ -305,7 +319,12 @@ async function connect() {
   }
 }
 function scheduleReconnect() {
-  if (shuttingDown || !clients.size || providerAuthentication || retryTimer)
+  if (
+    shuttingDown ||
+    (!clients.size && !matcher.keys.length) ||
+    providerAuthentication ||
+    retryTimer
+  )
     return
   retryTimer = setTimeout(
     () => {
@@ -377,14 +396,15 @@ async function configure(ws: WebSocket, p: FeedRequest, expires: number) {
       throw new Error("Invalid instrument")
   }
   if (ws.readyState !== WebSocket.OPEN || updates.get(ws) !== update) return
-  const occupied = new Set(
-    [...clients]
+  const occupied = new Set([
+    ...matcher.keys,
+    ...[...clients]
       .filter(([socket]) => socket !== ws)
       .flatMap(([, c]) => [
         ...c.keys,
         ...(c.eligible ? c.members.map((i) => i.key) : []),
-      ])
-  )
+      ]),
+  ])
   if (new Set([...occupied, ...keys]).size > limit) {
     const previous = clients.get(ws)
     if (previous) {
@@ -528,6 +548,47 @@ wss.on("connection", (ws) => {
     sync()
   })
 })
+async function publishQuotes() {
+  if (publishingQuotes || !Object.keys(quoteWrites).length) return
+  publishingQuotes = true
+  const batch = quoteWrites
+  quoteWrites = {}
+  try {
+    const { error } = await db.rpc("publish_live_quotes", { p_quotes: batch })
+    if (error) {
+      // A later observation always wins over a retried write.
+      quoteWrites = { ...batch, ...quoteWrites }
+    }
+  } finally {
+    publishingQuotes = false
+  }
+}
+async function publishExecutionHealth() {
+  if (publishingHealth || Date.now() - healthWrittenAt < 5000) return
+  publishingHealth = true
+  try {
+    const { error } = await db
+      .from("market_cache")
+      .upsert({
+        cache_key: "paper-execution:v1",
+        payload: matcher.health,
+        updated_at: new Date().toISOString(),
+      })
+    if (!error) healthWrittenAt = Date.now()
+  } finally {
+    publishingHealth = false
+  }
+}
+const orderTimer = setInterval(() => {
+  void matcher.poll(quotes)
+  void publishQuotes().catch(() => {
+    /* Retry fresh observations next cycle. */
+  })
+  void publishExecutionHealth().catch(() => {
+    /* Stale health fails visibly in the UI. */
+  })
+}, 1000)
+void matcher.poll(quotes)
 const tickTimer = setInterval(() => {
   if (upstream?.readyState === WebSocket.OPEN) {
     const active =
@@ -630,6 +691,8 @@ server.listen(Number(process.env.PORT ?? 8080), "0.0.0.0", () => {
 })
 process.on("SIGTERM", () => {
   shuttingDown = true
+  matcher.stop()
+  clearInterval(orderTimer)
   socketEpoch++
   clearTimeout(retryTimer)
   clearInterval(tickTimer)

@@ -186,7 +186,10 @@ export async function fundamentals(isin: string): Promise<Fundamentals | null> {
       }
     : null
 }
-export async function marketSession(exchange: "NSE" | "BSE" = "NSE") {
+export async function marketSession(
+  exchange: "NSE" | "BSE" = "NSE",
+  options: { background?: boolean; deadline?: number } = {}
+) {
   const db = database(),
     cacheKey = `session:v2:${exchange}`,
     owner = randomUUID()
@@ -201,7 +204,7 @@ export async function marketSession(exchange: "NSE" | "BSE" = "NSE") {
       ? (data.payload as { status: string; asOf: string })
       : null
   try {
-    const raw = await provider(`/v2/market/status/${exchange}`)
+    const raw = await provider(`/v2/market/status/${exchange}`, options)
     const result = {
       status: String(raw.data?.status ?? "UNKNOWN"),
       asOf: new Date().toISOString(),
