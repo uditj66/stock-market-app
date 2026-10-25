@@ -29,6 +29,8 @@ export type Holding = {
   reservedQuantity?: number
 }
 export type PaperOrder = {
+  orderVersion?: number
+  matchAfterAt?: string
   id: string
   key: string
   side: "buy" | "sell"
@@ -41,6 +43,26 @@ export type PaperOrder = {
   pricePaise: number | null
   quoteAt: string | null
   reason: string | null
+}
+export type OrderNotification = {
+  id: string
+  orderId: string
+  kind: "placed" | "cancelled" | "executed" | "modified" | "rejected"
+  createdAt: string
+  readAt: string | null
+  details: {
+    symbol: string
+    name: string
+    exchange: string
+    order: PaperOrder
+    previous: PaperOrder | null
+  }
+}
+export type NotificationPage = {
+  data: OrderNotification[]
+  unreadCount: number
+  nextCursor: string | null
+  throughId: string | null
 }
 export type Trade = {
   id: string

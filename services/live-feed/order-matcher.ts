@@ -10,6 +10,7 @@ type Pending = {
   side: "buy" | "sell"
   limit_price_paise: number
   created_at: string
+  match_after_at?: string
 }
 type Session = { status: string; asOf: string } | null
 type Dependencies = {
@@ -69,7 +70,9 @@ export class OrderMatcher {
       for (let offset = 0; ; offset += 1000) {
         const { data, error } = await this.db
           .from("paper_orders")
-          .select("id,instrument_key,side,limit_price_paise,created_at")
+          .select(
+            "id,instrument_key,side,limit_price_paise,created_at,match_after_at"
+          )
           .eq("status", "open")
           .order("created_at")
           .order("id")
@@ -167,7 +170,8 @@ export class OrderMatcher {
       if (
         !session ||
         !isCurrentQuote(quote) ||
-        Date.parse(quote.asOf) < Date.parse(order.created_at)
+        Date.parse(quote.asOf) <
+          Date.parse(order.match_after_at ?? order.created_at)
       )
         continue
       const price = Math.round(quote.price! * 100)

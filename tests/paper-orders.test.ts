@@ -1,7 +1,7 @@
 import { PGlite } from "@electric-sql/pglite"
 import { readFileSync, readdirSync } from "node:fs"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import type { Account, PaperOrder } from "../lib/stox/domain"
+import type { Account, PaperOrder, NotificationPage } from "../lib/stox/domain"
 
 const db = new PGlite()
 const key = "NSE_EQ|TEST"
@@ -52,6 +52,34 @@ async function cancel(user: string, id: string) {
     )
   ).rows[0].value
 }
+async function notifications(
+  user: string,
+  before: string | null = null,
+  unread = false,
+  limit = 20
+) {
+  return (
+    await db.query<{ value: NotificationPage }>(
+      "select public.list_order_notifications($1,$2,$3,$4) value",
+      [user, limit, before, unread]
+    )
+  ).rows[0].value
+}
+async function edit(
+  user: string,
+  id: string,
+  quantity: number,
+  price: number,
+  version = 0,
+  requestId = uuid()
+) {
+  return (
+    await db.query<{ value: Result }>(
+      "select public.modify_paper_order($1,$2,$3,$4,$5,$6,null,null,null,null) value",
+      [user, id, requestId, version, quantity, price]
+    )
+  ).rows[0].value
+}
 beforeAll(async () => {
   await db.exec(
     `create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth, public to authenticated,service_role;`
@@ -68,6 +96,188 @@ beforeAll(async () => {
 afterAll(() => db.close())
 
 describe.sequential("durable paper orders", () => {
+  it("accepts off-hours limits without observations but keeps market orders fail-closed", async () => {
+    const user = await owner(),
+      id = uuid()
+    const result = await db.query<{ value: Result }>(
+      "select public.submit_paper_order($1,$2,$3,'buy',2,'limit',9000,null,null,null,null) value",
+      [user, id, key]
+    )
+    expect(result.rows[0].value.order.status).toBe("open")
+    expect(result.rows[0].value.data.reservedCashPaise).toBe(18000)
+    await expect(
+      db.query(
+        "select public.submit_paper_order($1,$2,$3,'buy',1,'market',null,null,null,null,null)",
+        [user, uuid(), key]
+      )
+    ).rejects.toThrow("stale quote or session")
+    expect((await notifications(user)).data.map((n) => n.kind)).toEqual([
+      "placed",
+    ])
+  })
+  it("records placed and executed atomically and deduplicates retries and terminal cancellation", async () => {
+    const user = await owner(),
+      id = uuid()
+    await submit(user, "buy", 1, "market", null, 10000, id)
+    await submit(user, "buy", 1, "market", null, 10000, id)
+    await cancel(user, id)
+    expect((await notifications(user)).data.map((n) => n.kind)).toEqual([
+      "executed",
+      "placed",
+    ])
+  })
+  it("modifies reservations, records before/after values, and preserves original submission retries", async () => {
+    const user = await owner(),
+      id = uuid(),
+      requestId = uuid()
+    await submit(user, "buy", 2, "limit", 9000, 10000, id)
+    const changed = await edit(user, id, 3, 8000, 0, requestId)
+    expect(changed.order.orderVersion).toBe(1)
+    expect(changed.data.reservedCashPaise).toBe(24000)
+    expect(
+      (await edit(user, id, 3, 8000, 0, requestId)).order.orderVersion
+    ).toBe(1)
+    const retry = await submit(user, "buy", 2, "limit", 9000, 10000, id)
+    expect(retry.order.quantity).toBe(3)
+    const events = (await notifications(user)).data
+    expect(events.map((n) => n.kind)).toEqual(["modified", "placed"])
+    expect(events[0].details.previous).toMatchObject({
+      quantity: 2,
+      limitPricePaise: 9000,
+    })
+    expect(events[0].details.order).toMatchObject({
+      quantity: 3,
+      limitPricePaise: 8000,
+    })
+    await expect(edit(user, id, 4, 8000, 0, requestId)).rejects.toThrow(
+      "idempotency conflict"
+    )
+    await expect(edit(user, id, 4, 8000, 0)).rejects.toThrow(
+      "order version changed"
+    )
+  })
+  it("rejects unaffordable modifications without altering reservations or generating events", async () => {
+    const user = await owner(),
+      order = await submit(user)
+    await expect(edit(user, order.order.id, 100000, 100000)).rejects.toThrow(
+      "insufficient cash"
+    )
+    const current = await account(user)
+    expect(current.orders![0].quantity).toBe(1)
+    expect(current.reservedCashPaise).toBe(9000)
+    expect((await notifications(user)).data).toHaveLength(1)
+  })
+  it("excludes the order's previous sell reservation when modifying and refuses overselling", async () => {
+    const user = await owner()
+    await submit(user, "buy", 4, "market", null, 10000)
+    const sell = await submit(user, "sell", 2, "limit", 12000)
+    expect(
+      (await edit(user, sell.order.id, 4, 13000)).data.holdings[0]
+        .reservedQuantity
+    ).toBe(4)
+    await expect(edit(user, sell.order.id, 5, 13000, 1)).rejects.toThrow(
+      "insufficient shares"
+    )
+  })
+  it("cannot modify terminal or other users' orders and refuses pre-edit observations", async () => {
+    const user = await owner(),
+      other = await owner(),
+      order = await submit(user)
+    const oldTime = new Date().toISOString()
+    await edit(user, order.order.id, 2, 8500)
+    expect(
+      (
+        await db.query<{ value: string }>(
+          "select public.match_paper_order($1,8000,$2,clock_timestamp(),clock_timestamp()) value",
+          [order.order.id, oldTime]
+        )
+      ).rows[0].value
+    ).toBe("open")
+    await expect(edit(other, order.order.id, 1, 9000)).rejects.toThrow(
+      "order not found"
+    )
+    await cancel(user, order.order.id)
+    await expect(edit(user, order.order.id, 1, 9000, 1)).rejects.toThrow(
+      "no longer open"
+    )
+  })
+  it("a marketable modification waits for a post-edit observation and records execution exactly once", async () => {
+    const user = await owner(),
+      order = await submit(user),
+      requestId = uuid()
+    const args = [user, order.order.id, requestId, 0, 2, 11000]
+    await db.query(
+      "select public.modify_paper_order($1,$2,$3,$4,$5,$6,10000,clock_timestamp(),clock_timestamp(),clock_timestamp())",
+      args
+    )
+    expect((await account(user)).trades).toHaveLength(0)
+    await db.query(
+      "select public.match_paper_order($1,10000,clock_timestamp(),clock_timestamp(),clock_timestamp())",
+      [order.order.id]
+    )
+    await db.query(
+      "select public.modify_paper_order($1,$2,$3,$4,$5,$6,null,null,null,null)",
+      args
+    )
+    expect((await account(user)).trades).toHaveLength(1)
+    expect((await notifications(user)).data.map((n) => n.kind)).toEqual([
+      "executed",
+      "modified",
+      "placed",
+    ])
+  })
+  it("paginates notifications and leaves arrivals after the read watermark unread", async () => {
+    const user = await owner()
+    await submit(user)
+    await submit(user)
+    await submit(user)
+    const page = await notifications(user, null, false, 2)
+    expect(page.data).toHaveLength(2)
+    expect(page.nextCursor).toBe(page.data[1].id)
+    const second = await notifications(user, page.nextCursor)
+    expect(second.data).toHaveLength(1)
+    expect(page.data.some((n) => n.id === second.data[0].id)).toBe(false)
+    await submit(user)
+    await db.query("select public.mark_order_notifications_read($1,null,$2)", [
+      user,
+      page.throughId,
+    ])
+    expect((await notifications(user, null, true)).data).toHaveLength(1)
+    const unread = (await notifications(user, null, true)).data[0]
+    await db.query("select public.mark_order_notifications_read($1,$2,null)", [
+      user,
+      unread.id,
+    ])
+    await db.query("select public.mark_order_notifications_read($1,$2,null)", [
+      user,
+      unread.id,
+    ])
+    expect((await notifications(user)).unreadCount).toBe(0)
+  })
+  it("restricts notification reads and RPCs to their owner and trusted backend", async () => {
+    const user = await owner(),
+      other = await owner()
+    await submit(user)
+    const notice = (await notifications(user)).data[0]
+    await db.query("select public.mark_order_notifications_read($1,$2,null)", [
+      other,
+      notice.id,
+    ])
+    expect((await notifications(user)).unreadCount).toBe(1)
+    await db.exec(
+      `set role authenticated;set request.jwt.claim.sub='${other}';`
+    )
+    expect(
+      (await db.query("select * from public.order_notifications")).rows
+    ).toHaveLength(0)
+    await expect(
+      db.query("update public.order_notifications set read_at=now()")
+    ).rejects.toThrow("permission denied")
+    await expect(
+      db.query("select public.list_order_notifications($1)", [user])
+    ).rejects.toThrow("permission denied")
+    await db.exec("reset role")
+  })
   it("rejects incomplete durable limit and filled-order records", async () => {
     const user = await owner()
     await expect(

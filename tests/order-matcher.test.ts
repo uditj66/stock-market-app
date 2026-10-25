@@ -11,6 +11,7 @@ let rows: {
   side: string
   limit_price_paise: number
   created_at: string
+  match_after_at?: string
 }[]
 const match =
   vi.fn<(...args: unknown[]) => Promise<{ data: string; error: null }>>()
@@ -59,6 +60,18 @@ const worker = () =>
   new OrderMatcher(db, () => discovered(), { session, fallback })
 
 describe("background paper order matching", () => {
+  it("waits for observations after a modification's activation time", async () => {
+    rows[0].match_after_at = new Date().toISOString()
+    const oldQuote = {
+      ...quote(),
+      asOf: new Date(Date.now() - 500).toISOString(),
+    }
+    const service = worker()
+    await service.poll({ [key]: oldQuote })
+    expect(match).not.toHaveBeenCalled()
+    await service.observe({ [key]: quote() })
+    expect(match).toHaveBeenCalledOnce()
+  })
   it("keeps database matching failures visible even when the stream is fresh", async () => {
     match.mockRejectedValue(new Error("database unavailable"))
     const service = worker()
