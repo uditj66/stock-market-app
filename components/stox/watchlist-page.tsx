@@ -62,7 +62,14 @@ export function WatchlistPage() {
   const [pending, setPending] = useState<Set<string>>(new Set())
   const locks = useRef(new Set<string>())
   const searchInput = useRef<HTMLInputElement>(null)
-  const removedFocus = useRef<string | null>(null)
+  const pageRoot = useRef<HTMLDivElement>(null)
+  const removeButtons = useRef(new Map<string, HTMLButtonElement>())
+  const focusRequest = useRef<{
+    key: string
+    saved: boolean
+    neighbors: string[]
+    origin: Element | null
+  } | null>(null)
   const [selected, setSelected] = useState<Instrument | null>(null)
   const [side, setSide] = useState<"buy" | "sell">("buy")
   const [busy, setBusy] = useState(false)
@@ -75,11 +82,32 @@ export function WatchlistPage() {
     250
   )
   useEffect(() => {
-    if (removedFocus.current && !keys?.includes(removedFocus.current)) {
-      removedFocus.current = null
-      searchInput.current?.focus()
+    const cancelMovedFocus = (event: FocusEvent) => {
+      if (focusRequest.current && event.target !== focusRequest.current.origin)
+        focusRequest.current = null
     }
-  }, [keys])
+    document.addEventListener("focusin", cancelMovedFocus)
+    return () => document.removeEventListener("focusin", cancelMovedFocus)
+  }, [])
+
+  useEffect(() => {
+    const request = focusRequest.current
+    if (!request || keys?.includes(request.key) !== request.saved) return
+    // Restoration waits until the restored row's pending button is enabled.
+    if (request.saved && pending.has(request.key)) return
+    focusRequest.current = null
+    const active = document.activeElement
+    if (active !== document.body && active !== request.origin) return
+    const target = request.saved
+      ? removeButtons.current.get(request.key)
+      : request.neighbors
+          .map((key) => removeButtons.current.get(key))
+          .find((button) => button && !button.disabled)
+    const fallback = pageRoot.current?.querySelector<HTMLAnchorElement>(
+      '.watchlist-discover, [data-slot="empty"] a[href="/"]'
+    )
+    ;(target ?? fallback)?.focus({ preventScroll: true })
+  }, [keys, pending])
 
   async function setSaved(key: string, saved: boolean) {
     if (locks.current.has(key))
@@ -122,13 +150,27 @@ export function WatchlistPage() {
     }
   }
   async function remove(key: string) {
-    removedFocus.current = key
+    const index = sorted.indexOf(key)
+    const removal = {
+      key,
+      saved: false,
+      neighbors: [...sorted.slice(index + 1), ...sorted.slice(0, index).reverse()],
+      origin: document.activeElement,
+    }
+    focusRequest.current = removal
     try {
       await setSaved(key, false)
       let restoring = false
       const restore = async () => {
         if (restoring) return
         restoring = true
+        const restoration = {
+          key,
+          saved: true,
+          neighbors: [],
+          origin: document.activeElement,
+        }
+        focusRequest.current = restoration
         toast.update(id, {
           title: "Restoring listing…",
           description: undefined,
@@ -138,7 +180,6 @@ export function WatchlistPage() {
         })
         try {
           await setSaved(key, true)
-          searchInput.current?.focus()
           toast.update(id, {
             title: "Restored to watchlist",
             description: undefined,
@@ -147,6 +188,7 @@ export function WatchlistPage() {
             actionProps: undefined,
           })
         } catch (error) {
+          if (focusRequest.current === restoration) focusRequest.current = null
           toast.update(id, {
             title: "Could not restore listing",
             description:
@@ -165,14 +207,14 @@ export function WatchlistPage() {
         actionProps: { children: "Undo", onClick: () => void restore() },
       })
     } catch (error) {
-      removedFocus.current = null
+      if (focusRequest.current === removal) focusRequest.current = null
       failure(error, () => void remove(key))
     }
   }
   const sorted = sortWatchlist(keys ?? [], sort, instruments, quotes)
 
   return (
-    <div className="watchlist-page flex min-w-0 flex-col gap-6">
+    <div ref={pageRoot} className="watchlist-page flex min-w-0 flex-col gap-6">
       <div className="flex items-center gap-3">
         <Heading title="Watchlist" />
         <Badge
@@ -189,9 +231,6 @@ export function WatchlistPage() {
               Search and add stocks
             </FieldLabel>
             <InputGroup>
-              <InputGroupAddon>
-                <Search aria-hidden="true" />
-              </InputGroupAddon>
               <InputGroupInput
                 id="watchlist-search"
                 ref={searchInput}
@@ -211,6 +250,9 @@ export function WatchlistPage() {
                   if (event.key === "Escape") setSearchOpen(false)
                 }}
               />
+              <InputGroupAddon align="inline-start">
+                <Search aria-hidden="true" />
+              </InputGroupAddon>
             </InputGroup>
           </Field>
           <Field>
@@ -401,6 +443,10 @@ export function WatchlistPage() {
                         variant="ghost"
                         size="icon"
                         className="watchlist-remove"
+                        ref={(button) => {
+                          if (button) removeButtons.current.set(key, button)
+                          else removeButtons.current.delete(key)
+                        }}
                         aria-label={`Remove ${i?.symbol ?? key} ${i?.exchange ?? ""} from watchlist`}
                         disabled={pending.has(key)}
                         onClick={() => void remove(key)}

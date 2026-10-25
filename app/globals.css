@@ -1349,10 +1349,21 @@
 }
 
 .watchlist-controls [data-slot="input-group"] {
+  height: var(--control-height);
   min-height: var(--control-height);
+}
+.watchlist-controls [data-slot="input-group-control"] {
+  height: 100%;
+  outline: none;
+  outline-offset: 0;
+}
+.watchlist-controls [data-slot="input-group-addon"] {
+  flex-shrink: 0;
+  padding-left: 12px;
 }
 @media (max-width: 767px) {
   .watchlist-controls [data-slot="input-group"] {
+    height: var(--touch-target);
     min-height: var(--touch-target);
   }
 }

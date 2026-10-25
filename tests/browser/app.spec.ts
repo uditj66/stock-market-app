@@ -2334,6 +2334,191 @@ test("iteration 6 inline add, duplicate prevention, removal and Undo", async ({
   ).toBeVisible()
 })
 
+test("watchlist deletion keeps focus in the sorted list and Undo restores it", async ({
+  page,
+}) => {
+  const account = emptyAccount()
+  account.watchlist = [
+    listing.key,
+    bseListing.key,
+    listings[2].key,
+    listings[3].key,
+  ]
+  await signIntoPortfolio(page, account)
+  await page.goto("/watchlists")
+  const search = page.getByLabel("Search and add stocks", { exact: true })
+  await search.fill("CANBK")
+  await page.keyboard.press("Escape")
+  // Use a visibly different order from the name default.
+  await page.route("**/api/market*", async (route) => {
+    const p = new URL(route.request().url()).searchParams
+    if (p.get("type") && p.get("type") !== "quotes") return route.fallback()
+    const selected = listings.filter((i) =>
+      (p.get("keys") ?? "").split(",").includes(i.key)
+    )
+    return route.fulfill({
+      json: {
+        data: Object.fromEntries(
+          selected.map((i) => [
+            i.key,
+            { ...fixtureQuote(i.key), price: listings.indexOf(i) + 100 },
+          ])
+        ),
+        instruments: selected,
+        sessions: {
+          NSE: { status: "NORMAL_OPEN", asOf: new Date().toISOString() },
+          BSE: { status: "NORMAL_OPEN", asOf: new Date().toISOString() },
+        },
+      },
+    })
+  })
+  await page.reload()
+  await selectMarketOption(page, "Sort watchlist", "Price highest first")
+  const buttons = page.locator(".watchlist-remove")
+  await expect(buttons).toHaveCount(4)
+  await expect(buttons.first()).toHaveAttribute(
+    "aria-label",
+    "Remove TEST0 NSE from watchlist"
+  )
+  for (const [index, keyboard] of [
+    [1, false],
+    [0, true],
+    [1, true],
+    [0, false],
+  ] as const) {
+    const count = await buttons.count()
+    const target = buttons.nth(index)
+    const neighbor =
+      count > 1
+        ? await buttons
+            .nth(index + 1 < count ? index + 1 : index - 1)
+            .getAttribute("aria-label")
+        : null
+    if (keyboard) {
+      await target.focus()
+      await page.keyboard.press("Enter")
+    } else await target.click()
+    await expect(buttons).toHaveCount(count - 1)
+    await expect(search).not.toBeFocused()
+    if (neighbor)
+      await expect(
+        page.getByRole("button", { name: neighbor, exact: true })
+      ).toBeFocused()
+    else
+      await expect(
+        page.getByRole("link", { name: "Explore stocks", exact: true })
+      ).toBeFocused()
+  }
+  // The newest toast is at the front of the stack (first in DOM order).
+  const undo = page.getByRole("button", { name: "Undo", exact: true }).first()
+  await undo.focus()
+  await page.keyboard.press("Enter")
+  await expect(buttons).toHaveCount(1)
+  await expect(buttons.first()).toBeFocused()
+  await expect(search).not.toBeFocused()
+})
+
+test("watchlist pending updates do not steal focus from search", async ({
+  page,
+}) => {
+  const account = emptyAccount()
+  account.watchlist = [listing.key]
+  await signIntoPortfolio(page, account)
+  let release: (() => void) | undefined
+  await page.route("**/api/account*", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback()
+    await new Promise<void>((resolve) => {
+      release = resolve
+    })
+    return route.fallback()
+  })
+  await page.goto("/watchlists")
+  const search = page.getByLabel("Search and add stocks", { exact: true })
+  await search.fill("CANBK")
+  await page.keyboard.press("Escape")
+  await page.locator(".watchlist-remove").click()
+  await expect(
+    page.getByRole("region", { name: "Search results", exact: true })
+  ).toHaveCount(0)
+  await expect.poll(() => !!release).toBe(true)
+  await search.focus()
+  await page.keyboard.press("Escape")
+  release!()
+  await expect(
+    page.getByText("Removed from watchlist", { exact: true })
+  ).toBeVisible()
+  await expect(search).toBeFocused()
+  await expect(
+    page.getByRole("region", { name: "Search results", exact: true })
+  ).toHaveCount(0)
+  release = undefined
+  await page.getByRole("button", { name: "Undo", exact: true }).click()
+  await expect.poll(() => !!release).toBe(true)
+  await search.focus()
+  release!()
+  await expect(
+    page.getByText("Restored to watchlist", { exact: true })
+  ).toBeVisible()
+  await expect(search).toBeFocused()
+})
+
+test("watchlist search has one focus indicator and aligned contents", async ({
+  page,
+}, info) => {
+  const account = emptyAccount()
+  account.watchlist = [listing.key]
+  await signIntoPortfolio(page, account)
+  await page.goto("/watchlists")
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((value) => localStorage.setItem("theme", value), theme)
+    await page.reload()
+    const input = page.getByLabel("Search and add stocks", { exact: true })
+    const group = page.locator(".watchlist-controls [data-slot=input-group]")
+    const icon = group.locator("svg")
+    const sort = page.getByRole("combobox", {
+      name: "Sort watchlist",
+      exact: true,
+    })
+    await expect(input).not.toBeFocused()
+    const unfocusedBox = (await group.boundingBox())!
+    await input.focus()
+    await expect(input).toHaveCSS("outline-style", "none")
+    await expect(input).toHaveCSS("border-left-width", "0px")
+    const shadow = await group.evaluate(
+      (node) => getComputedStyle(node).boxShadow
+    )
+    expect(shadow).not.toBe("none")
+    const box = (await group.boundingBox())!,
+      inputBox = (await input.boundingBox())!,
+      iconBox = (await icon.boundingBox())!,
+      sortBox = (await sort.boundingBox())!
+    expect(box).toEqual(unfocusedBox)
+    expect(
+      Math.abs(
+        iconBox.y + iconBox.height / 2 - (inputBox.y + inputBox.height / 2)
+      )
+    ).toBeLessThanOrEqual(1)
+    const textInset = await input.evaluate((node) =>
+      parseFloat(getComputedStyle(node).paddingLeft)
+    )
+    expect(
+      inputBox.x + textInset - (iconBox.x + iconBox.width)
+    ).toBeGreaterThanOrEqual(4)
+    expect(Math.abs(box.height - sortBox.height)).toBeLessThanOrEqual(2)
+    if (info.project.name === "desktop")
+      expect(Math.abs(box.y - sortBox.y)).toBeLessThanOrEqual(1)
+    else expect(sortBox.y).toBeGreaterThan(box.y + box.height)
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth
+      )
+    ).toBe(true)
+    await page.screenshot({
+      path: info.outputPath(`watchlist-search-${theme}.png`),
+    })
+  }
+})
+
 test("iteration 6 mutation failures, pending actions and idempotent Undo", async ({
   page,
 }) => {
@@ -2369,6 +2554,9 @@ test("iteration 6 mutation failures, pending actions and idempotent Undo", async
     page.getByText("Could not update watchlist", { exact: true })
   ).toBeVisible()
   await expect(remove).toBeEnabled()
+  await expect(
+    page.getByLabel("Search and add stocks", { exact: true })
+  ).not.toBeFocused()
   expect(account.watchlist).toEqual([listing.key])
   failing = false
   await page.getByRole("button", { name: "Retry", exact: true }).click()
