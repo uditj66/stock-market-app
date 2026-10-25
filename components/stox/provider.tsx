@@ -9,6 +9,10 @@ import {
 } from "react"
 import type { User } from "@supabase/supabase-js"
 import { useLiveFeed } from "@/hooks/use-live-feed"
+import {
+  useOrderNotifications,
+  type NotificationStore,
+} from "@/hooks/use-order-notifications"
 import { mergeQuotes } from "@/lib/stox/quote-state"
 import type { FeedState } from "@/lib/stox/live"
 import { browserDatabase } from "@/lib/stox/supabase-browser"
@@ -24,7 +28,7 @@ import { MARKET } from "@/lib/stox/market-config"
 import { readMarketKind, writeMarketCache } from "@/lib/stox/market-storage"
 
 type Session = { status: string; asOf: string } | null
-type Store = {
+type Store = NotificationStore & {
   user: User | null
   ready: boolean
   account: Account | null
@@ -51,6 +55,13 @@ type Store = {
     options?: { orderType: "market" | "limit"; limitPricePaise?: number }
   ) => Promise<void>
   cancelOrder: (id: string) => Promise<void>
+  modifyOrder: (
+    id: string,
+    quantity: number,
+    limitPricePaise: number,
+    requestId: string,
+    expectedVersion: number
+  ) => Promise<void>
   notify: (message: string) => void
   signOut: () => Promise<void>
   setVisibleKeys: (keys: string[]) => void
@@ -259,6 +270,14 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
   const retryAccount = useCallback(async () => {
     await loadAccount().catch(() => {})
   }, [loadAccount])
+  const refreshExecutionAccount = useCallback(() => {
+    void loadAccount(false, true).catch(() => {})
+  }, [loadAccount])
+  const inbox = useOrderNotifications(
+    user?.id ?? null,
+    refreshExecutionAccount,
+    notify
+  )
   const hasOpenOrders =
     account?.orders?.some((order) => order.status === "open") ?? false
   useEffect(() => {
@@ -444,15 +463,25 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
         reconcileAccount(prev, result.data, watchChanges.current)
       )
       const order = result.order as PaperOrder
-      notify(
-        order.status === "filled"
-          ? `Paper ${side} filled at ${money(order.pricePaise == null ? null : order.pricePaise / 100)}.`
-          : order.status === "open"
-            ? "Limit order open until filled or cancelled."
-            : order.status === "rejected"
-              ? `Order rejected. ${order.reason ?? "Reservation released."}`
-              : "Order cancelled. Reservation released."
-      )
+      if (result.notifications)
+        inbox.applyOrderNotifications(
+          result.notifications.filter(
+            (event: import("@/lib/stox/domain").OrderNotification) =>
+              (event.kind === "placed" || event.kind === "executed") &&
+              (event.details.order.orderVersion ?? 0) === 0
+          ),
+          true
+        )
+      else
+        notify(
+          order.status === "filled"
+            ? `Paper ${side} filled at ${money(order.pricePaise == null ? null : order.pricePaise / 100)}.`
+            : order.status === "open"
+              ? "Limit order open until filled or cancelled."
+              : order.status === "rejected"
+                ? `Order rejected. ${order.reason ?? "Reservation released."}`
+                : "Order cancelled. Reservation released."
+        )
     } finally {
       tradeLock.current = false
     }
@@ -462,11 +491,49 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
     setAccount((prev) =>
       reconcileAccount(prev, result.data, watchChanges.current)
     )
-    notify(
-      result.order.status === "cancelled"
-        ? "Order cancelled. Reservation released."
-        : "Order already completed."
+    if (result.notifications)
+      inbox.applyOrderNotifications(
+        result.notifications.filter(
+          (event: import("@/lib/stox/domain").OrderNotification) =>
+            event.kind === "cancelled"
+        ),
+        true
+      )
+    else
+      notify(
+        result.order.status === "cancelled"
+          ? "Order cancelled. Reservation released."
+          : "Order already completed."
+      )
+  }
+  async function modifyOrder(
+    id: string,
+    quantity: number,
+    limitPricePaise: number,
+    requestId: string,
+    expectedVersion: number
+  ) {
+    const result = await accountRequest({
+      action: "modify",
+      id,
+      quantity,
+      limitPricePaise,
+      requestId,
+      expectedVersion,
+    })
+    setAccount((prev) =>
+      reconcileAccount(prev, result.data, watchChanges.current)
     )
+    if (result.notifications)
+      inbox.applyOrderNotifications(
+        result.notifications.filter(
+          (event: import("@/lib/stox/domain").OrderNotification) =>
+            (event.kind === "modified" || event.kind === "executed") &&
+            (event.details.order.orderVersion ?? 0) === expectedVersion + 1
+        ),
+        true
+      )
+    else notify("Limit order modified.")
   }
   async function signOut() {
     const result = await browserDatabase()?.auth.signOut()
@@ -485,6 +552,7 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
   return (
     <Context.Provider
       value={{
+        ...inbox,
         user,
         ready,
         account,
@@ -502,6 +570,7 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
         watch,
         trade,
         cancelOrder,
+        modifyOrder,
         notify,
         signOut,
         setVisibleKeys,

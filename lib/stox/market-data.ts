@@ -223,7 +223,10 @@ export async function marketSession(
     return null
   }
 }
-export async function quotes(keys: string[]): Promise<Record<string, Quote>> {
+export async function quotes(
+  keys: string[],
+  options: { deadline?: number } = {}
+): Promise<Record<string, Quote>> {
   if (!keys.length) return {}
   const db = database(),
     result: Record<string, Quote> = {}
@@ -243,7 +246,8 @@ export async function quotes(keys: string[]): Promise<Record<string, Quote>> {
     if (claimed?.length) {
       try {
         const raw = await provider(
-          `/v2/market-quote/quotes?instrument_key=${encodeURIComponent(claimed.join(","))}`
+          `/v2/market-quote/quotes?instrument_key=${encodeURIComponent(claimed.join(","))}`,
+          options
         )
         const normalized = normalizeQuotes(raw.data ?? {})
         const { error: saved } = await db.rpc("finish_quotes", {

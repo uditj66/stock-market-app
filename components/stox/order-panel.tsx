@@ -168,9 +168,9 @@ export function OrderForm({
               account &&
               estimate > availableCash
             ? "Not enough virtual cash. Reduce the quantity."
-            : sessions[i.exchange]?.status !== "NORMAL_OPEN"
+            : orderType === "market" && sessions[i.exchange]?.status !== "NORMAL_OPEN"
               ? `The regular ${i.exchange} session is closed or unavailable.`
-              : !isCurrentQuote(q, now)
+              : orderType === "market" && !isCurrentQuote(q, now)
                 ? "Waiting for a current, verifiable quote."
                 : ""
   async function submit(event: React.FormEvent) {
@@ -325,7 +325,7 @@ export function OrderForm({
       >
         {reason ||
           (orderType === "limit"
-            ? "Cash or shares are reserved while the limit order is open."
+            ? sessions[i.exchange]?.status !== "NORMAL_OPEN" ? "Waiting for market session. Your limit order can be placed now; cash or shares will be reserved." : !isCurrentQuote(q,now) ? "Waiting for fresh market data. Your limit order can be placed now." : "Cash or shares are reserved while the limit order is open."
             : "The execution price may change.")}
       </p>
       {error && (
@@ -342,7 +342,7 @@ export function OrderForm({
         {pending ? "Submitting…" : `Place ${side} order`}
       </Button>
       <p className="text-xs text-muted-foreground">
-        Paper trading · Orders execute during market hours
+        Paper trading · Limit orders can be placed anytime and execute during market hours
       </p>
     </form>
   )

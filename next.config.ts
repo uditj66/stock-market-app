@@ -1,7 +1,11 @@
 import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
-  distDir: process.env.STOX_E2E === "1" ? ".next-e2e" : ".next",
+  typescript: { tsconfigPath: process.env.STOX_TSCONFIG ?? "tsconfig.json" },
+  distDir:
+    process.env.STOX_E2E === "1"
+      ? (process.env.STOX_E2E_DIST_DIR ?? ".next-e2e")
+      : ".next",
   // The development indicator covers the first mobile tab in browser tests.
   devIndicators: process.env.STOX_E2E === "1" ? false : undefined,
   images: {

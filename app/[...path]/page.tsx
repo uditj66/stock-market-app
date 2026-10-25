@@ -23,6 +23,7 @@ export default async function Page({
       "watchlists",
       "portfolio",
       "activity",
+      "notifications",
       "settings",
       "auth",
     ].includes(path[0])

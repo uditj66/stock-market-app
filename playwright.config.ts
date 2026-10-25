@@ -1,10 +1,12 @@
 import { defineConfig, devices } from "@playwright/test"
+const port = Number(process.env.STOX_E2E_PORT ?? 3100)
 export default defineConfig({
+  outputDir: process.env.STOX_E2E_OUTPUT ?? "test-results",
   testDir: "./tests/browser",
   fullyParallel: false,
   timeout: 60000,
   expect: { timeout: 15000 },
-  use: { baseURL: "http://localhost:3100", trace: "retain-on-failure" },
+  use: { baseURL: `http://localhost:${port}`, trace: "retain-on-failure" },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     {
@@ -13,8 +15,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `"${process.execPath}" node_modules/next/dist/bin/next dev --port 3100`,
-    url: "http://localhost:3100",
+    command: `"${process.execPath}" node_modules/next/dist/bin/next dev --port ${port}`,
+    url: `http://localhost:${port}`,
     reuseExistingServer: !process.env.CI,
     timeout: 180000,
     env: {

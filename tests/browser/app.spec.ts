@@ -10,8 +10,12 @@ import {
   emptyAccount,
   indices,
 } from "../fixtures"
-import type { Account } from "../../lib/stox/domain"
-import type { Page } from "@playwright/test"
+import type {
+  Account,
+  OrderNotification,
+  PaperOrder,
+} from "../../lib/stox/domain"
+import type { Page, WebSocketRoute } from "@playwright/test"
 
 async function waitForAuthHydration(page: Page) {
   // Confirm React state updates before filling controlled inputs during dev compilation.
@@ -60,6 +64,61 @@ const feeds = new WeakMap<
   Page,
   { connections: number; updates: number; live: boolean }
 >()
+const noticeFixtures = new WeakMap<
+  Page,
+  {
+    events: OrderNotification[]
+    add: (
+      kind: OrderNotification["kind"],
+      order: PaperOrder,
+      previous?: PaperOrder
+    ) => OrderNotification
+  }
+>()
+const notificationSockets = new WeakMap<
+  Page,
+  Map<WebSocketRoute, { topic: string; joinRef: string }>
+>()
+const notificationStats = new WeakMap<
+  Page,
+  { connections: number; joins: number }
+>()
+function emitNotification(
+  page: Page,
+  event: OrderNotification,
+  type = "INSERT"
+) {
+  for (const [socket, binding] of notificationSockets.get(page) ?? [])
+    socket.send(
+      JSON.stringify([
+        binding.joinRef,
+        null,
+        binding.topic,
+        "postgres_changes",
+        {
+          ids: [1],
+          data: {
+            schema: "public",
+            table: "order_notifications",
+            type,
+            commit_timestamp: new Date().toISOString(),
+            columns: [],
+            record: {
+              id: Number(event.id),
+              user_id: "00000000-0000-4000-8000-000000000099",
+              order_id: event.orderId,
+              kind: event.kind,
+              details: event.details,
+              created_at: event.createdAt,
+              read_at: event.readAt,
+            },
+            old_record: {},
+            errors: null,
+          },
+        },
+      ])
+    )
+}
 
 async function mockMarket(page: Page) {
   const screenerListings = [
@@ -169,6 +228,63 @@ async function mockMarket(page: Page) {
 async function mockAccount(page: Page, account: Account = emptyAccount()) {
   account.orders ??= []
   account.revision ??= 0
+  let sequence = 0
+  const events: OrderNotification[] = []
+  const add = (
+    kind: OrderNotification["kind"],
+    order: PaperOrder,
+    previous?: PaperOrder
+  ) => {
+    const event: OrderNotification = {
+      id: String(++sequence),
+      orderId: order.id,
+      kind,
+      createdAt: new Date().toISOString(),
+      readAt: null,
+      details: {
+        symbol: listings.find((i) => i.key === order.key)?.symbol ?? "CANBK",
+        name: "Canara Bank",
+        exchange: order.key.startsWith("BSE") ? "BSE" : "NSE",
+        order: structuredClone(order),
+        previous: previous ? structuredClone(previous) : null,
+      },
+    }
+    events.unshift(event)
+    emitNotification(page, event)
+    return event
+  }
+  noticeFixtures.set(page, { events, add })
+  await page.route("**/api/notifications*", async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON()
+      for (const event of events)
+        if (
+          !event.readAt &&
+          (body.action === "read"
+            ? event.id === body.id
+            : BigInt(event.id) <= BigInt(body.throughId))
+        ) {
+          event.readAt = new Date().toISOString()
+          emitNotification(page, event, "UPDATE")
+        }
+    }
+    const params = new URL(route.request().url()).searchParams,
+      limit = Number(params.get("limit") ?? 10),
+      before = params.get("before")
+    const selected = events.filter(
+      (event) =>
+        (!before || BigInt(event.id) < BigInt(before)) &&
+        (params.get("unread") !== "true" || !event.readAt)
+    )
+    return route.fulfill({
+      json: {
+        data: selected.slice(0, limit),
+        unreadCount: events.filter((event) => !event.readAt).length,
+        nextCursor: selected.length > limit ? selected[limit - 1].id : null,
+        throughId: events[0]?.id ?? null,
+      },
+    })
+  })
   const user = {
     id: "00000000-0000-4000-8000-000000000099",
     aud: "authenticated",
@@ -212,7 +328,21 @@ async function mockAccount(page: Page, account: Account = emptyAccount()) {
           : account.watchlist.filter((k) => k !== body.key)
       } else if (body.action === "cancel") {
         const order = account.orders?.find((o) => o.id === body.id)
-        if (order?.status === "open") order.status = "cancelled"
+        if (order?.status === "open") {
+          order.status = "cancelled"
+          add("cancelled", order)
+        }
+      } else if (body.action === "modify") {
+        const order = account.orders?.find((o) => o.id === body.id)
+        if (order?.status === "open") {
+          const previous = structuredClone(order)
+          order.quantity = body.quantity
+          order.limitPricePaise = body.limitPricePaise
+          order.orderVersion = (order.orderVersion ?? 0) + 1
+          order.updatedAt = new Date().toISOString()
+          order.matchAfterAt = order.updatedAt
+          add("modified", order, previous)
+        }
       } else if (!account.orders?.some((o) => o.id === body.id)) {
         const fills =
           body.orderType !== "limit" ||
@@ -232,7 +362,10 @@ async function mockAccount(page: Page, account: Account = emptyAccount()) {
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
           reason: null,
+          orderVersion: 0,
         })
+        add("placed", account.orders![0])
+        if (fills) add("executed", account.orders![0])
         if (fills) {
           const h = account.holdings.find((h) => h.key === body.key)
           if (body.side === "buy") {
@@ -280,6 +413,7 @@ async function mockAccount(page: Page, account: Account = emptyAccount()) {
           ok: true,
           data: account,
           order: account.orders?.find((o) => o.id === body.id),
+          notifications: events.filter((event) => event.orderId === body.id),
         },
       })
     }
@@ -287,6 +421,53 @@ async function mockAccount(page: Page, account: Account = emptyAccount()) {
   })
 }
 test.beforeEach(async ({ page }) => {
+  notificationSockets.set(page, new Map())
+  notificationStats.set(page, { connections: 0, joins: 0 })
+  await page.routeWebSocket(
+    "wss://stox-fixture.supabase.co/realtime/v1/websocket*",
+    (socket) => {
+      notificationStats.get(page)!.connections++
+      socket.onMessage((bytes) => {
+        const [joinRef, ref, topic, event, payload] = JSON.parse(String(bytes))
+        if (event === "phx_join") {
+          notificationStats.get(page)!.joins++
+          notificationSockets.get(page)!.set(socket, { topic, joinRef })
+          socket.send(
+            JSON.stringify([
+              joinRef,
+              ref,
+              topic,
+              "phx_reply",
+              {
+                status: "ok",
+                response: {
+                  postgres_changes: (
+                    payload.config?.postgres_changes ?? []
+                  ).map((filter: Record<string, unknown>) => ({
+                    ...filter,
+                    id: 1,
+                  })),
+                },
+              },
+            ])
+          )
+        } else if (event === "heartbeat" || event === "phx_leave") {
+          socket.send(
+            JSON.stringify([
+              joinRef,
+              ref,
+              topic,
+              "phx_reply",
+              { status: "ok", response: {} },
+            ])
+          )
+          if (event === "phx_leave")
+            notificationSockets.get(page)?.delete(socket)
+        }
+      })
+      socket.onClose(() => notificationSockets.get(page)?.delete(socket))
+    }
+  )
   const stats = { connections: 0, updates: 0, live: false }
   feeds.set(page, stats)
   await page.routeWebSocket("wss://stox-feed.example/test", (socket) => {
@@ -3954,4 +4135,325 @@ test("fast watchlist discards a pending response after sign out", async ({
   await expect(
     page.getByRole("button", { name: "Watching", exact: true })
   ).toHaveCount(0)
+})
+
+test("notification bell keeps placed and cancelled events once across reloads", async ({
+  page,
+}, info) => {
+  const account = emptyAccount()
+  await signIntoPortfolio(page, account)
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  await openOrder(page, "buy")
+  await page
+    .getByRole("group", { name: "Order price type", exact: true })
+    .getByRole("button", { name: "Limit", exact: true })
+    .click()
+  await page.getByLabel("Limit price (₹)", { exact: true }).fill("90.00")
+  await page
+    .getByRole("button", { name: "Place buy order", exact: true })
+    .click()
+  await expect(
+    page.getByRole("button", { name: "Notifications, 1 unread", exact: true })
+  ).toBeVisible()
+  await page
+    .getByRole("button", { name: "Notifications, 1 unread", exact: true })
+    .click()
+  await expect(
+    page
+      .getByRole("list", { name: "Order notifications" })
+      .getByText("Order placed", { exact: true })
+  ).toHaveCount(1)
+  await expect(page.getByText("1 unread", { exact: true })).toBeVisible()
+  await page.screenshot({
+    path: info.outputPath(`notification-bell-${info.project.name}.png`),
+  })
+  await page
+    .getByRole("link", { name: "View all notifications", exact: true })
+    .click()
+  await expect(
+    page.getByRole("heading", { name: "Notifications", exact: true })
+  ).toBeVisible()
+  await page
+    .getByRole("list", { name: "Order notifications" })
+    .getByRole("link")
+    .first()
+    .click()
+  await expect(page).toHaveURL(/activity\?order=/)
+  await expect(
+    page.getByRole("button", { name: "Notifications, 0 unread", exact: true })
+  ).toBeVisible()
+  await page
+    .getByRole("button", { name: "Cancel CANBK buy order", exact: true })
+    .click()
+  await expect(
+    page.getByRole("button", { name: "Notifications, 1 unread", exact: true })
+  ).toBeVisible()
+  const joinsBeforeReload = notificationStats.get(page)!.joins
+  await page.reload()
+  await page
+    .getByRole("button", { name: "Notifications, 1 unread", exact: true })
+    .click()
+  await expect(
+    page
+      .getByRole("list", { name: "Order notifications" })
+      .getByText("Order cancelled", { exact: true })
+  ).toHaveCount(1)
+  await page.getByRole("button", { name: "Mark all read", exact: true }).click()
+  await expect(page.getByText("0 unread", { exact: true })).toBeVisible()
+  expect(notificationStats.get(page)!.joins).toBe(joinsBeforeReload + 1)
+})
+
+for (const side of ["buy", "sell"] as const) {
+  test(`notification flow modifies ${side} quantity and price with safe reservations`, async ({
+    page,
+  }, info) => {
+    const account = side === "sell" ? portfolioFixture() : emptyAccount()
+    await signIntoPortfolio(page, account)
+    await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+    await openOrder(page, side)
+    await page
+      .getByRole("group", { name: "Order price type", exact: true })
+      .getByRole("button", { name: "Limit", exact: true })
+      .click()
+    await page
+      .getByLabel("Limit price (₹)", { exact: true })
+      .fill(side === "buy" ? "90.00" : "110.00")
+    await page
+      .getByRole("button", { name: `Place ${side} order`, exact: true })
+      .click()
+    await expect(
+      page.getByText("Limit order open until filled or cancelled.", {
+        exact: true,
+      })
+    ).toBeVisible()
+    await navigateMain(page, "Orders")
+    await expect.poll(() => notificationSockets.get(page)?.size).toBe(1)
+    const joinsBeforeEdit = notificationStats.get(page)!.joins
+    await page
+      .getByRole("button", { name: `Modify CANBK ${side} order`, exact: true })
+      .click()
+    const dialog = page.getByRole("dialog", {
+      name: `Modify CANBK limit ${side}`,
+      exact: true,
+    })
+    await expect(dialog).toBeVisible()
+    await dialog.getByLabel("Quantity", { exact: true }).fill("100000")
+    await expect(
+      dialog.getByRole("button", { name: "Save changes", exact: true })
+    ).toBeDisabled()
+    await dialog.getByLabel("Quantity", { exact: true }).fill("2")
+    await dialog
+      .getByLabel("Limit price (₹)", { exact: true })
+      .fill(side === "buy" ? "80.00" : "120.00")
+    await page.screenshot({
+      path: info.outputPath(`modify-${side}-${info.project.name}.png`),
+    })
+    await dialog
+      .getByRole("button", { name: "Save changes", exact: true })
+      .click()
+    await expect(dialog).toHaveCount(0)
+    await expect(
+      page.getByText("Limit order modified.", { exact: true })
+    ).toBeVisible()
+    expect(account.orders![0].quantity).toBe(2)
+    expect(account.orders![0].limitPricePaise).toBe(
+      side === "buy" ? 8000 : 12000
+    )
+    if (side === "buy") expect(account.reservedCashPaise).toBe(16000)
+    else expect(account.holdings[0].reservedQuantity).toBe(2)
+    await page
+      .getByRole("button", { name: /Notifications, \d+ unread/ })
+      .click()
+    const list = page.getByRole("list", { name: "Order notifications" })
+    await expect(list.getByText("Order modified", { exact: true })).toHaveCount(
+      1
+    )
+    await expect(list).toContainText("Previously 1 shares")
+    expect(notificationStats.get(page)!.joins).toBe(joinsBeforeEdit)
+  })
+}
+
+test("off-hours limit can be placed with no current quote while market stays disabled", async ({
+  page,
+}) => {
+  const account = emptyAccount()
+  await signIntoPortfolio(page, account)
+  await page.route("**/api/market*", async (route) => {
+    const params = new URL(route.request().url()).searchParams
+    if (params.has("type")) return route.fallback()
+    return route.fulfill({
+      json: {
+        data: {},
+        instruments: listings,
+        sessions: {
+          NSE: { status: "NORMAL_CLOSE", asOf: new Date().toISOString() },
+          BSE: { status: "NORMAL_CLOSE", asOf: new Date().toISOString() },
+        },
+      },
+    })
+  })
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  await openOrder(page, "buy")
+  await expect(
+    page.getByRole("button", { name: "Place buy order", exact: true })
+  ).toBeDisabled()
+  await page
+    .getByRole("group", { name: "Order price type", exact: true })
+    .getByRole("button", { name: "Limit", exact: true })
+    .click()
+  await page.getByLabel("Limit price (₹)", { exact: true }).fill("90.00")
+  await expect(
+    page.getByText(
+      /Waiting for market session\. Your limit order can be placed now/
+    )
+  ).toBeVisible()
+  await page
+    .getByRole("button", { name: "Place buy order", exact: true })
+    .click()
+  await expect(
+    page.getByText("Limit order open until filled or cancelled.", {
+      exact: true,
+    })
+  ).toBeVisible()
+  expect(account.orders![0].status).toBe("open")
+  expect(account.trades).toHaveLength(0)
+})
+
+test("notification inbox paginates, filters unread, and loads history silently", async ({
+  page,
+}) => {
+  await signIntoPortfolio(page, emptyAccount())
+  const fixture = noticeFixtures.get(page)!
+  for (let index = 0; index < 25; index++)
+    fixture.add("cancelled", {
+      id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+      key: listing.key,
+      side: "buy",
+      quantity: 1,
+      orderType: "limit",
+      limitPricePaise: 9000,
+      status: "cancelled",
+      pricePaise: null,
+      quoteAt: null,
+      reason: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    })
+  await page.goto("/notifications")
+  await expect(
+    page.getByRole("list", { name: "Order notifications" }).getByRole("link")
+  ).toHaveCount(20)
+  await expect(
+    page.getByText("Order cancelled. Reservation released.", { exact: true })
+  ).toHaveCount(0)
+  await page.getByRole("button", { name: "Load more", exact: true }).click()
+  await expect(
+    page.getByRole("list", { name: "Order notifications" }).getByRole("link")
+  ).toHaveCount(25)
+  await page.getByRole("button", { name: "Mark all read", exact: true }).click()
+  await expect(
+    page.getByRole("button", { name: "Notifications, 0 unread", exact: true })
+  ).toBeVisible()
+  await page
+    .getByRole("group", { name: "Notification filter", exact: true })
+    .getByRole("button", { name: "Unread", exact: true })
+    .click()
+  await expect(
+    page.getByText("No notifications yet", { exact: true })
+  ).toBeVisible()
+})
+
+test("notifications recover missed events when realtime disconnects", async ({
+  page,
+}) => {
+  await signIntoPortfolio(page, emptyAccount())
+  await expect.poll(() => notificationSockets.get(page)?.size).toBe(1)
+  for (const socket of notificationSockets.get(page)!.keys())
+    socket.close({ code: 1011, reason: "Fixture outage" })
+  await expect.poll(() => notificationSockets.get(page)?.size).toBe(0)
+  const now = new Date().toISOString()
+  noticeFixtures.get(page)!.add("cancelled", {
+    id: "00000000-0000-4000-8000-000000000201",
+    key: listing.key,
+    side: "buy",
+    quantity: 1,
+    orderType: "limit",
+    limitPricePaise: 9000,
+    status: "cancelled",
+    pricePaise: null,
+    quoteAt: null,
+    reason: null,
+    createdAt: now,
+    updatedAt: now,
+  })
+  await expect(
+    page.getByRole("button", { name: "Notifications, 1 unread", exact: true })
+  ).toBeVisible()
+  await page
+    .getByRole("button", { name: "Notifications, 1 unread", exact: true })
+    .click()
+  await expect(
+    page
+      .getByRole("list", { name: "Order notifications" })
+      .getByText("Order cancelled", { exact: true })
+  ).toHaveCount(1)
+  await page.keyboard.press("Escape")
+  await expect(
+    page.getByRole("button", { name: "Notifications, 1 unread", exact: true })
+  ).toBeFocused()
+})
+
+test("mark all read preserves a notification arriving during the request", async ({
+  page,
+}) => {
+  await signIntoPortfolio(page, emptyAccount())
+  await expect.poll(() => notificationSockets.get(page)?.size).toBe(1)
+  const fixture = noticeFixtures.get(page)!,
+    now = new Date().toISOString()
+  const order: PaperOrder = {
+    id: "00000000-0000-4000-8000-000000000202",
+    key: listing.key,
+    side: "buy",
+    quantity: 1,
+    orderType: "limit",
+    limitPricePaise: 9000,
+    status: "open",
+    pricePaise: null,
+    quoteAt: null,
+    reason: null,
+    createdAt: now,
+    updatedAt: now,
+  }
+  fixture.add("placed", order)
+  await page
+    .getByRole("button", { name: "Notifications, 1 unread", exact: true })
+    .click()
+  let finish!: () => void
+  const delay = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  let received = false
+  await page.route("**/api/notifications", async (route) => {
+    if (
+      route.request().method() === "POST" &&
+      route.request().postDataJSON().action === "readAll"
+    ) {
+      received = true
+      await delay
+    }
+    await route.fallback()
+  })
+  await page.getByRole("button", { name: "Mark all read", exact: true }).click()
+  await expect.poll(() => received).toBe(true)
+  fixture.add("cancelled", { ...order, status: "cancelled" })
+  finish()
+  await expect(page.getByText("1 unread", { exact: true })).toBeVisible()
+  await expect(
+    page
+      .getByRole("list", { name: "Order notifications" })
+      .getByText("Unread", { exact: true })
+  ).toHaveCount(1)
+  expect(
+    fixture.events.find((event) => event.kind === "cancelled")!.readAt
+  ).toBeNull()
 })

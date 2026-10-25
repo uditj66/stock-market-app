@@ -53,6 +53,10 @@ vi.mock("../lib/stox/market-server", () => ({
   instrumentsByKeys: async () => [],
 }))
 import { POST, GET } from "../app/api/account/route"
+import {
+  GET as notificationsGET,
+  POST as notificationsPOST,
+} from "../app/api/notifications/route"
 
 const key = listing.key
 const order = {
@@ -98,6 +102,142 @@ afterEach(() => {
 })
 
 describe("server-side paper execution", () => {
+  it("queues limits when sessions are closed or market data is unavailable", async () => {
+    const limit = { ...order, orderType: "limit", limitPricePaise: 9000 }
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ data: { status: "NORMAL_CLOSE" } }))
+    )
+    expect((await POST(request(limit))).status).toBe(200)
+    expect(fixtures.quotes).not.toHaveBeenCalled()
+    expect(
+      fixtures.rpc.mock.calls.find(
+        (call) => call[0] === "submit_paper_order"
+      )?.[1]
+    ).toMatchObject({ p_price_paise: null, p_session_at: null })
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("provider unavailable")
+      })
+    )
+    expect(
+      (
+        await POST(
+          request({ ...limit, id: "00000000-0000-4000-8000-000000000124" })
+        )
+      ).status
+    ).toBe(200)
+    expect((await POST(request(order))).status).not.toBe(200)
+  })
+  it("modifies a limit for the authenticated owner without trusting supplied stock or user fields", async () => {
+    fixtures.existing = { instrument_key: key }
+    expect(
+      (
+        await POST(
+          request({
+            action: "modify",
+            id: order.id,
+            requestId: order.id,
+            expectedVersion: 0,
+            quantity: 3,
+            limitPricePaise: 8000,
+            key: "attacker",
+            user_id: "attacker",
+          })
+        )
+      ).status
+    ).toBe(200)
+    expect(
+      fixtures.rpc.mock.calls.find(
+        (call) => call[0] === "modify_paper_order"
+      )?.[1]
+    ).toMatchObject({
+      p_user: "owner",
+      p_id: order.id,
+      p_quantity: 3,
+      p_limit_price_paise: 8000,
+      p_expected_version: 0,
+    })
+  })
+  it("checks original submission values after modification on duplicate placement", async () => {
+    fixtures.existing = {
+      id: order.id,
+      instrument_key: key,
+      side: "buy",
+      quantity: 3,
+      order_type: "limit",
+      limit_price_paise: 8000,
+      submitted_quantity: 2,
+      submitted_limit_price_paise: 9000,
+    }
+    expect(
+      (
+        await POST(
+          request({ ...order, orderType: "limit", limitPricePaise: 9000 })
+        )
+      ).status
+    ).toBe(200)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+  it("protects notification APIs and validates paging cursors", async () => {
+    expect(
+      (
+        await notificationsGET(
+          new Request("http://localhost/api/notifications")
+        )
+      ).status
+    ).toBe(401)
+    for (const query of [
+      "?before=abc",
+      "?before=9223372036854775808",
+      "?limit=51",
+      "?limit=0",
+    ])
+      expect(
+        (
+          await notificationsGET(
+            new Request(`http://localhost/api/notifications${query}`, {
+              headers: { Authorization: "Bearer fixture" },
+            })
+          )
+        ).status
+      ).toBe(400)
+    const response = await notificationsGET(
+      new Request(
+        "http://localhost/api/notifications?before=45&limit=20&unread=true",
+        { headers: { Authorization: "Bearer fixture" } }
+      )
+    )
+    expect(response.status).toBe(200)
+    expect(fixtures.rpc).toHaveBeenCalledWith("list_order_notifications", {
+      p_user: "owner",
+      p_limit: 20,
+      p_before: "45",
+      p_unread: true,
+    })
+    expect(fixtures.quotes).not.toHaveBeenCalled()
+  })
+  it("marks read through an explicit watermark without accepting a caller's user ID", async () => {
+    expect(
+      (
+        await notificationsPOST(
+          request({ action: "readAll", throughId: "123", user_id: "attacker" })
+        )
+      ).status
+    ).toBe(200)
+    expect(fixtures.rpc).toHaveBeenCalledWith("mark_order_notifications_read", {
+      p_user: "owner",
+      p_id: null,
+      p_through: "123",
+    })
+    expect(
+      (await notificationsPOST(request({ action: "readAll" }))).status
+    ).toBe(400)
+    expect(
+      (await notificationsPOST(request({ action: "read", id: "xyz" }))).status
+    ).toBe(400)
+  })
   it("rejects malformed account actions", async () => {
     expect((await POST(request(null))).status).toBe(400)
     expect((await POST(request([]))).status).toBe(400)

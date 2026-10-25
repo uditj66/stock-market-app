@@ -88,6 +88,69 @@ const watchSchema = z.object({
   saved: z.boolean(),
 })
 const cancelSchema = z.object({ id: z.string().uuid() })
+const modifySchema = z.object({
+  id: z.string().uuid(),
+  requestId: z.string().uuid(),
+  expectedVersion: z.number().int().min(0),
+  quantity: z.number().int().positive().max(100000),
+  limitPricePaise: z.number().int().positive().max(1000000000),
+})
+async function observation(
+  exchange: "NSE" | "BSE",
+  key: string,
+  strict: boolean
+) {
+  const deadline = strict ? undefined : Date.now() + 1500
+  try {
+    const [session, currentQuotes] = strict
+      ? await Promise.all([marketSession(exchange), quotes([key])])
+      : ([await marketSession(exchange, { deadline }), null] as const)
+    if (session?.status !== "NORMAL_OPEN") {
+      if (strict)
+        throw new AppError(
+          "MARKET_CLOSED",
+          `Paper market orders are available only during the regular ${exchange} session.`,
+          409
+        )
+      return {
+        fields: {
+          p_price_paise: null,
+          p_quote_at: null,
+          p_received_at: null,
+          p_session_at: null,
+        },
+        queueReason: session ? "waiting_for_session" : "waiting_for_data",
+      }
+    }
+    const quote = (currentQuotes ?? (await quotes([key], { deadline })))[key]
+    if (!isCurrentQuote(quote))
+      throw new AppError(
+        "STALE_QUOTE",
+        "A current market quote is required. Refresh and retry.",
+        409
+      )
+    return {
+      fields: {
+        p_price_paise: Math.round(quote.price! * 100),
+        p_quote_at: quote.asOf,
+        p_received_at: quote.receivedAt,
+        p_session_at: session.asOf,
+      },
+      queueReason: null,
+    }
+  } catch (error) {
+    if (strict) throw error
+    return {
+      fields: {
+        p_price_paise: null,
+        p_quote_at: null,
+        p_received_at: null,
+        p_session_at: null,
+      },
+      queueReason: "waiting_for_data",
+    }
+  }
+}
 function orderError(message: string): never {
   throw new AppError(
     message.includes("idempotency") ? "IDEMPOTENCY_CONFLICT" : "ORDER_REJECTED",
@@ -99,7 +162,9 @@ function orderError(message: string): never {
           ? "This order ID was already used for another request."
           : message.includes("not found")
             ? "Order not found."
-            : "The paper order could not be completed. Refresh and retry.",
+            : message.includes("version") || message.includes("no longer open")
+              ? "This order changed or is no longer open. Refresh and review it before trying again."
+              : "The paper order could not be completed. Refresh and retry.",
     409
   )
 }
@@ -139,6 +204,65 @@ export async function POST(request: Request) {
       if (error) orderError(error.message)
       return response(data, started)
     }
+    if (body.action === "modify") {
+      const parsed = modifySchema.safeParse(body)
+      if (!parsed.success)
+        throw new AppError(
+          "INVALID_INPUT",
+          "Enter a valid quantity and limit price."
+        )
+      const edit = parsed.data
+      const { data: existing, error: lookupError } = await db
+        .from("paper_orders")
+        .select("instrument_key")
+        .eq("user_id", user.id)
+        .eq("id", edit.id)
+        .maybeSingle()
+      if (lookupError)
+        throw new AppError(
+          "DATABASE_ERROR",
+          "Could not check your order. Retry with the same request.",
+          503
+        )
+      if (!existing) orderError("order not found")
+      const { data: budget } = await db.rpc("consume_request_budget", {
+        p_bucket: `order:${user.id}`,
+        p_limit: 20,
+      })
+      if (!budget)
+        throw new AppError(
+          "RATE_LIMIT",
+          "Too many order changes. Please wait a minute.",
+          429
+        )
+      const instrument = await resolveInstrument(existing.instrument_key)
+      const market = instrument
+        ? await observation(
+            instrument.exchange,
+            instrument.key ?? existing.instrument_key,
+            false
+          )
+        : {
+            fields: {
+              p_price_paise: null,
+              p_quote_at: null,
+              p_received_at: null,
+              p_session_at: null,
+            },
+            queueReason: "waiting_for_data",
+          }
+      const { data, error } = await db.rpc("modify_paper_order", {
+        p_user: user.id,
+        p_id: edit.id,
+        p_request_id: edit.requestId,
+        p_expected_version: edit.expectedVersion,
+        p_quantity: edit.quantity,
+        p_limit_price_paise: edit.limitPricePaise,
+        ...market.fields,
+      })
+      if (error) orderError(error.message)
+      return response({ ...data, queueReason: market.queueReason }, started)
+    }
     if (body.action !== "trade")
       throw new AppError("INVALID_INPUT", "Unknown account action.")
     const parsed = orderSchema.safeParse(body)
@@ -159,7 +283,9 @@ export async function POST(request: Request) {
     }
     const { data: existing, error: lookupError } = await db
       .from("paper_orders")
-      .select("id,instrument_key,side,quantity,order_type,limit_price_paise")
+      .select(
+        "id,instrument_key,side,quantity,order_type,limit_price_paise,submitted_quantity,submitted_limit_price_paise"
+      )
       .eq("user_id", user.id)
       .eq("id", order.id)
       .maybeSingle()
@@ -173,9 +299,10 @@ export async function POST(request: Request) {
       if (
         existing.instrument_key !== order.key ||
         existing.side !== order.side ||
-        existing.quantity !== order.quantity ||
+        (existing.submitted_quantity ?? existing.quantity) !== order.quantity ||
         existing.order_type !== order.orderType ||
-        existing.limit_price_paise !== (order.limitPricePaise ?? null)
+        (existing.submitted_limit_price_paise ?? existing.limit_price_paise) !==
+          (order.limitPricePaise ?? null)
       )
         orderError("idempotency conflict")
       const { data, error } = await db.rpc("submit_paper_order", {
@@ -211,34 +338,19 @@ export async function POST(request: Request) {
         429
       )
     const marketStarted = performance.now()
-    const [session, currentQuotes] = await Promise.all([
-      marketSession(instrument.exchange),
-      quotes([order.key]),
-    ])
+    const market = await observation(
+      instrument.exchange,
+      order.key,
+      order.orderType === "market"
+    )
     const marketTime = performance.now() - marketStarted
-    if (session?.status !== "NORMAL_OPEN")
-      throw new AppError(
-        "MARKET_CLOSED",
-        `Paper orders are available only during the regular ${instrument.exchange} session.`,
-        409
-      )
-    const quote = currentQuotes[order.key]
-    if (!isCurrentQuote(quote))
-      throw new AppError(
-        "STALE_QUOTE",
-        "A current market quote is required. Refresh and retry.",
-        409
-      )
     const databaseStarted = performance.now()
     const { data, error } = await db.rpc("submit_paper_order", {
       ...args,
-      p_price_paise: Math.round(quote.price! * 100),
-      p_quote_at: quote.asOf,
-      p_received_at: quote.receivedAt,
-      p_session_at: session.asOf,
+      ...market.fields,
     })
     if (error) orderError(error.message)
-    return response(data, started, [
+    return response({ ...data, queueReason: market.queueReason }, started, [
       `auth;dur=${authTime.toFixed(1)}`,
       `market;dur=${marketTime.toFixed(1)}`,
       `database;dur=${(performance.now() - databaseStarted).toFixed(1)}`,

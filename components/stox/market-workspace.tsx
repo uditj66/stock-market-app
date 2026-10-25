@@ -12,6 +12,7 @@ import { ScreenerPage } from "./screener-page"
 import { SearchDialog } from "./search-dialog"
 import { SettingsPage } from "./settings-page"
 import { StockResolver } from "./stock-page"
+import { NotificationsPage } from "./notifications"
 import { ErrorBox, Loading } from "./ui-patterns"
 
 export function Workspace({
@@ -83,6 +84,8 @@ export function Workspace({
             <PortfolioPage />
           ) : path === "/activity" ? (
             <ActivityPage />
+          ) : path === "/notifications" ? (
+            <NotificationsPage />
           ) : path === "/auth" ? (
             <AuthPage />
           ) : path === "/settings" ? (

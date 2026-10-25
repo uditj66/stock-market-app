@@ -1,5 +1,7 @@
 "use client"
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { useSearchParams } from "next/navigation"
+import { ModifyOrder } from "./modify-order"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -35,6 +37,15 @@ export function ActivityPage() {
   const [error, setError] = useState("")
   const now = useClock()
   const execution = account?.execution
+  const selectedOrder = useSearchParams().get("order")
+  useEffect(() => {
+    if (!selectedOrder) return
+    const row = document.getElementById(`order-${selectedOrder}`)
+    if (row) {
+      row.focus({ preventScroll: true })
+      row.scrollIntoView({ block: "center" })
+    }
+  }, [selectedOrder, account?.revision])
   async function cancel(id: string) {
     if (cancelling.has(id)) return
     setCancelling((prev) => new Set(prev).add(id))
@@ -99,7 +110,14 @@ export function ActivityPage() {
                 {account.orders
                   .filter((o) => o.status !== "filled")
                   .map((o) => (
-                    <TableRow key={o.id}>
+                    <TableRow
+                      key={o.id}
+                      id={`order-${o.id}`}
+                      tabIndex={-1}
+                      data-state={
+                        selectedOrder === o.id ? "selected" : undefined
+                      }
+                    >
                       <TableCell>
                         <Link href={stockUrl({ key: o.key })}>
                           {instruments[o.key]?.symbol ?? o.key}
@@ -124,15 +142,22 @@ export function ActivityPage() {
                       </TableCell>
                       <TableCell>
                         {o.status === "open" && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={cancelling.has(o.id)}
-                            onClick={() => void cancel(o.id)}
-                            aria-label={`Cancel ${instruments[o.key]?.symbol ?? o.key} ${o.side} order`}
-                          >
-                            {cancelling.has(o.id) ? "Cancelling…" : "Cancel"}
-                          </Button>
+                          <div className="flex flex-wrap gap-2">
+                            <ModifyOrder
+                              order={o}
+                              symbol={instruments[o.key]?.symbol ?? o.key}
+                              disabled={cancelling.has(o.id)}
+                            />
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={cancelling.has(o.id)}
+                              onClick={() => void cancel(o.id)}
+                              aria-label={`Cancel ${instruments[o.key]?.symbol ?? o.key} ${o.side} order`}
+                            >
+                              {cancelling.has(o.id) ? "Cancelling…" : "Cancel"}
+                            </Button>
+                          </div>
                         )}
                       </TableCell>
                     </TableRow>
@@ -188,7 +213,12 @@ export function ActivityPage() {
               </TableHeader>
               <TableBody>
                 {account.trades.map((t) => (
-                  <TableRow key={t.id}>
+                  <TableRow
+                    key={t.id}
+                    id={`order-${t.id}`}
+                    tabIndex={-1}
+                    data-state={selectedOrder === t.id ? "selected" : undefined}
+                  >
                     <TableCell>
                       <Link
                         className="block truncate font-medium"

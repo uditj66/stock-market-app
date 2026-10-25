@@ -40,6 +40,7 @@ import { formatCurrency } from "@/lib/stox/format"
 import { shellStatus } from "@/lib/stox/shell-status"
 import { useStox } from "./provider"
 import { stamp } from "./ui-patterns"
+import { NotificationBell } from "./notifications"
 
 const navigation = [
   { href: "/", name: "Explore", icon: Compass },
@@ -172,6 +173,7 @@ function ShellContent({
             <Sun aria-hidden="true" className="hidden dark:block" />
             <Moon aria-hidden="true" className="dark:hidden" />
           </Button>
+          <NotificationBell />
           <DropdownMenu>
             <DropdownMenuTrigger
               render={

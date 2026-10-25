@@ -853,6 +853,7 @@
   .shell-account-actions {
     grid-column: 3;
     grid-row: 1;
+    gap: 0;
   }
   .shell-search-status {
     grid-column: 1 / -1;
@@ -931,6 +932,7 @@
     grid-column: 2;
     grid-row: 1;
   }
+  .top-shell { column-gap: var(--space-2); }
 }
 
 /* Iteration 3: compact Explore discovery and stacked market values. */
