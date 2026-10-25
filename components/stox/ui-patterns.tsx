@@ -468,7 +468,9 @@ export function StockTable({
                   aria-label={`${saved ? "Remove" : "Add"} ${i.symbol} ${i.exchange} ${saved ? "from" : "to"} watchlist`}
                   aria-pressed={!!saved}
                   onClick={() =>
-                    void watch(i.key).catch((e) => notify(e.message))
+                    void watch(i.key, { instrument: i }).catch((e) =>
+                      notify(e.message)
+                    )
                   }
                 >
                   <Bookmark

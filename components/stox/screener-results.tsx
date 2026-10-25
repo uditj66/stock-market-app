@@ -54,7 +54,7 @@ export function ScreenerResults({
   async function toggle(key: string) {
     setPending((previous) => new Set(previous).add(key))
     try {
-      await watch(key)
+      await watch(key, { instrument: rows.find((row) => row.key === key) })
     } catch (error) {
       notify(
         error instanceof Error ? error.message : "Could not update watchlist."

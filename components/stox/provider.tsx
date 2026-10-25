@@ -12,7 +12,13 @@ import { useLiveFeed } from "@/hooks/use-live-feed"
 import { mergeQuotes } from "@/lib/stox/quote-state"
 import type { FeedState } from "@/lib/stox/live"
 import { browserDatabase } from "@/lib/stox/supabase-browser"
-import type { Account, Quote } from "@/lib/stox/domain"
+import {
+  money,
+  type Account,
+  type PaperOrder,
+  type Quote,
+} from "@/lib/stox/domain"
+import { applyWatchlist, reconcileAccount } from "@/lib/stox/account-state"
 import { INDEX_KEYS, type Instrument } from "@/lib/stox/catalogue"
 import { MARKET } from "@/lib/stox/market-config"
 import { readMarketKind, writeMarketCache } from "@/lib/stox/market-storage"
@@ -35,14 +41,16 @@ type Store = {
   refresh: () => Promise<void>
   watch: (
     key: string,
-    options?: { saved?: boolean; notify?: boolean }
+    options?: { saved?: boolean; notify?: boolean; instrument?: Instrument }
   ) => Promise<void>
   trade: (
     key: string,
     side: "buy" | "sell",
     quantity: number,
-    id: string
+    id: string,
+    options?: { orderType: "market" | "limit"; limitPricePaise?: number }
   ) => Promise<void>
+  cancelOrder: (id: string) => Promise<void>
   notify: (message: string) => void
   signOut: () => Promise<void>
   setVisibleKeys: (keys: string[]) => void
@@ -68,7 +76,8 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
     tradeLock = useRef(false)
   const owner = useRef<string | null>(null),
     accountInFlight = useRef<Promise<void> | null>(null),
-    watchLocks = useRef(new Set<string>())
+    watchLocks = useRef(new Map<string, symbol>()),
+    watchChanges = useRef(new Map<string, boolean>())
   const notify = useCallback((message: string) => setNotice(message), [])
   const persistenceKeys = useRef<string[]>(INDEX_KEYS)
   useEffect(() => {
@@ -167,6 +176,8 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
         generation.current++
         owner.current = nextOwner
         accountInFlight.current = null
+        watchLocks.current.clear()
+        watchChanges.current.clear()
         setAccount(null)
         setAccountError(null)
         setAccountStatus(nextOwner ? "loading" : "guest")
@@ -182,15 +193,16 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => setNotice(null), 5000)
     return () => clearTimeout(t)
   }, [notice])
-  const accountRequest = useCallback(async (body?: unknown) => {
+  const accountRequest = useCallback(async (body?: unknown, light = false) => {
     const expectedOwner = owner.current
+    const expectedGeneration = generation.current
     const session = await browserDatabase()?.auth.getSession(),
       token = session?.data.session?.access_token
     if (!token)
       throw new Error("Sign in to save watchlists and practise investing.")
     if (session?.data.session?.user.id !== expectedOwner)
       throw new Error("Your account changed. Please retry.")
-    const r = await fetch("/api/account", {
+    const r = await fetch(light ? "/api/account?light=1" : "/api/account", {
       method: body ? "POST" : "GET",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -199,23 +211,29 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
       body: body ? JSON.stringify(body) : undefined,
     })
     const j = await r.json()
+    if (
+      expectedOwner !== owner.current ||
+      expectedGeneration !== generation.current
+    )
+      throw new Error("Your account changed. Please retry.")
     if (!r.ok)
       throw new Error(j.error?.message ?? "Your account could not be updated.")
     return j
   }, [])
   const loadAccount = useCallback(
-    async (force = false) => {
+    async (force = false, light = false) => {
       if (accountInFlight.current) {
         await accountInFlight.current
         if (!force) return
       }
       const current = generation.current
-      setAccountStatus("loading")
       setAccountError(null)
       const task = (async () => {
-        const j = await accountRequest()
+        const j = await accountRequest(undefined, light)
         if (current !== generation.current) return
-        setAccount(j.data)
+        setAccount((prev) =>
+          reconcileAccount(prev, j.data, watchChanges.current)
+        )
         setAccountStatus("ready")
         mergeInstruments(j.instruments ?? [])
       })()
@@ -241,17 +259,37 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
   const retryAccount = useCallback(async () => {
     await loadAccount().catch(() => {})
   }, [loadAccount])
+  const hasOpenOrders =
+    account?.orders?.some((order) => order.status === "open") ?? false
   useEffect(() => {
     if (!user) return
     void loadAccount().catch(() => {})
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible")
-        void loadAccount().catch(() => {})
-    }, MARKET.accountPollMs)
+  }, [user, loadAccount])
+  useEffect(() => {
+    if (!user) return
+    const timer = setInterval(
+      () => {
+        if (document.visibilityState === "visible")
+          void loadAccount(false, hasOpenOrders).catch(() => {})
+      },
+      hasOpenOrders ? 2000 : MARKET.accountPollMs
+    )
+    const focus = () => {
+      void loadAccount(false, true).catch(() => {})
+    }
+    window.addEventListener("focus", focus)
+    const valuationTimer = hasOpenOrders
+      ? setInterval(() => {
+          if (document.visibilityState === "visible")
+            void loadAccount().catch(() => {})
+        }, MARKET.accountPollMs)
+      : undefined
     return () => {
       clearInterval(timer)
+      clearInterval(valuationTimer)
+      window.removeEventListener("focus", focus)
     }
-  }, [user, loadAccount])
+  }, [user, loadAccount, hasOpenOrders])
   const keyToken = [
     ...new Set([
       ...INDEX_KEYS,
@@ -344,7 +382,7 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
   }, [refresh, ready])
   async function watch(
     key: string,
-    options?: { saved?: boolean; notify?: boolean }
+    options?: { saved?: boolean; notify?: boolean; instrument?: Instrument }
   ) {
     if (!account) throw new Error("Sign in to save your watchlist.")
     if (watchLocks.current.has(key)) {
@@ -352,36 +390,83 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
         throw new Error("This listing is being updated. Try again.")
       return
     }
-    watchLocks.current.add(key)
+    const lock = Symbol(key)
+    if (options?.instrument?.key === key) mergeInstruments([options.instrument])
+    watchLocks.current.set(key, lock)
     const saved = options?.saved ?? !account.watchlist.includes(key),
-      current = generation.current
+      current = generation.current,
+      previous = account.watchlist.includes(key)
+    watchChanges.current.set(key, saved)
+    setAccount((prev) =>
+      prev ? applyWatchlist(prev, watchChanges.current) : prev
+    )
     try {
-      await accountRequest({ action: "watchlist", key, saved })
-      await loadAccount(true)
+      const response = await accountRequest({ action: "watchlist", key, saved })
       if (current !== generation.current)
         throw new Error("Your account changed. Try again.")
+      watchChanges.current.delete(key)
+      setAccount((prev) =>
+        reconcileAccount(prev, response.data, watchChanges.current)
+      )
       if (options?.notify !== false)
         notify(saved ? "Added to watchlist." : "Removed from watchlist.")
+    } catch (error) {
+      if (current === generation.current) {
+        watchChanges.current.delete(key)
+        setAccount((prev) =>
+          prev ? applyWatchlist(prev, new Map([[key, previous]])) : prev
+        )
+      }
+      throw error
     } finally {
-      watchLocks.current.delete(key)
+      if (watchLocks.current.get(key) === lock) watchLocks.current.delete(key)
     }
   }
   async function trade(
     key: string,
     side: "buy" | "sell",
     quantity: number,
-    id: string
+    id: string,
+    options?: { orderType: "market" | "limit"; limitPricePaise?: number }
   ) {
     if (tradeLock.current) throw new Error("An order is already submitting.")
     tradeLock.current = true
     try {
-      await accountRequest({ action: "trade", key, side, quantity, id })
-      await loadAccount(true)
-      await refresh()
-      notify(`Paper ${side} completed.`)
+      const result = await accountRequest({
+        action: "trade",
+        key,
+        side,
+        quantity,
+        id,
+        ...options,
+      })
+      setAccount((prev) =>
+        reconcileAccount(prev, result.data, watchChanges.current)
+      )
+      const order = result.order as PaperOrder
+      notify(
+        order.status === "filled"
+          ? `Paper ${side} filled at ${money(order.pricePaise == null ? null : order.pricePaise / 100)}.`
+          : order.status === "open"
+            ? "Limit order open until filled or cancelled."
+            : order.status === "rejected"
+              ? `Order rejected. ${order.reason ?? "Reservation released."}`
+              : "Order cancelled. Reservation released."
+      )
     } finally {
       tradeLock.current = false
     }
+  }
+  async function cancelOrder(id: string) {
+    const result = await accountRequest({ action: "cancel", id })
+    setAccount((prev) =>
+      reconcileAccount(prev, result.data, watchChanges.current)
+    )
+    notify(
+      result.order.status === "cancelled"
+        ? "Order cancelled. Reservation released."
+        : "Order already completed."
+    )
   }
   async function signOut() {
     const result = await browserDatabase()?.auth.signOut()
@@ -389,6 +474,8 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
     generation.current++
     owner.current = null
     accountInFlight.current = null
+    watchLocks.current.clear()
+    watchChanges.current.clear()
     setAccount(null)
     setAccountStatus("guest")
     setAccountError(null)
@@ -414,6 +501,7 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
         refresh,
         watch,
         trade,
+        cancelOrder,
         notify,
         signOut,
         setVisibleKeys,

@@ -105,7 +105,8 @@ export function PortfolioPage() {
                 <div className="flex items-center gap-1 text-muted-foreground">
                   <span>Current value</span>
                   <PortfolioInfo label="Current value definition">
-                    Holdings value plus available virtual cash.
+                    Holdings value plus total virtual cash, including reserved
+                    cash.
                   </PortfolioInfo>
                 </div>
                 <CardTitle className="portfolio-total tabular-nums">

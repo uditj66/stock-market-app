@@ -88,8 +88,8 @@ Shared endpoint-specific fixed-minute budgets allow 50 provider calls/minute wit
 | `?type=screen&sort=gainers&page=1`                   | Filtered snapshot results with coverage/freshness              |
 | `?type=coverage`                                     | Catalogue, price and fundamental coverage                      |
 | `?type=history&key=...&range=1D`                     | Ordered deduplicated history; 1D/1W/1M/1Y                      |
-| `GET /api/account`                                   | Authorized balances, holdings, trades, snapshots and watchlist |
-| `POST /api/account`                                  | Validated watchlist changes or idempotent paper orders         |
+| `GET /api/account`                                   | Authorized balances, reservations, orders, holdings, trades, snapshots and watchlist; `?light=1` skips metadata and valuation |
+| `POST /api/account`                                  | Watchlist persistence, idempotent market/limit paper orders, or cancellation; returns committed account state |
 | `GET /api/health`                                    | Protected operational health, coverage and recent jobs         |
 
 Errors use `{ error: { code, message } }`. Compatibility Upstox routes retain old response shapes and share provider budgets. Groww and token-return OAuth routes are retired. Canonical key stock URLs resolve client research data; legacy symbol URLs redirect server-side to NSE when available.

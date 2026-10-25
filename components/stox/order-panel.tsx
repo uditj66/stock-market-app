@@ -130,32 +130,49 @@ export function OrderForm({
   const q = quotes[i.key]
   const fieldId = useId()
   const [quantity, setQuantity] = useState("1")
+  const [orderType, setOrderType] = useState<"market" | "limit">("market")
+  const [limitPrice, setLimitPrice] = useState("")
   const [error, setError] = useState("")
   const [pending, setPending] = useState(false)
   const requestId = useRef<string | null>(null)
   const qty = Number(quantity)
   const invalid = !Number.isSafeInteger(qty) || qty < 1 || qty > 100000
   const owned = account?.holdings.find((h) => h.key === i.key)?.quantity ?? 0
+  const reservedShares =
+    account?.holdings.find((h) => h.key === i.key)?.reservedQuantity ?? 0
+  const availableCash = account?.availableCashPaise ?? account?.cashPaise ?? 0
+  const limitPricePaise = Math.round(Number(limitPrice) * 100)
+  const invalidPrice =
+    orderType === "limit" &&
+    (!/^\d+(\.\d{1,2})?$/.test(limitPrice) ||
+      !Number.isSafeInteger(limitPricePaise) ||
+      limitPricePaise < 1 ||
+      limitPricePaise > 1000000000)
   const estimate =
-    !invalid && q?.price != null ? Math.round(q.price * 100) * qty : null
+    !invalid && !invalidPrice && (orderType === "limit" || q?.price != null)
+      ? (orderType === "limit" ? limitPricePaise : Math.round(q.price! * 100)) *
+        qty
+      : null
   const reason = invalid
     ? "Enter a whole number between 1 and 1,00,000."
-    : i.lotSize !== 1 ||
-        i.status === "suspended" ||
-        (side === "buy" && i.status !== "active")
-      ? "This listing is unavailable for this paper order."
-      : side === "sell" && qty > owned
-        ? "You don’t own enough shares to sell this quantity."
-        : side === "buy" &&
-            estimate != null &&
-            account &&
-            estimate > account.cashPaise
-          ? "Not enough virtual cash. Reduce the quantity."
-          : sessions[i.exchange]?.status !== "NORMAL_OPEN"
-            ? `The regular ${i.exchange} session is closed or unavailable.`
-            : !isCurrentQuote(q, now)
-              ? "Waiting for a current, verifiable quote."
-              : ""
+    : invalidPrice
+      ? "Enter a limit price from ₹0.01 to ₹1,00,00,000, with at most two decimal places."
+      : i.lotSize !== 1 ||
+          i.status === "suspended" ||
+          (side === "buy" && i.status !== "active")
+        ? "This listing is unavailable for this paper order."
+        : side === "sell" && qty > owned - reservedShares
+          ? "Not enough available shares. Open sell orders reserve shares."
+          : side === "buy" &&
+              estimate != null &&
+              account &&
+              estimate > availableCash
+            ? "Not enough virtual cash. Reduce the quantity."
+            : sessions[i.exchange]?.status !== "NORMAL_OPEN"
+              ? `The regular ${i.exchange} session is closed or unavailable.`
+              : !isCurrentQuote(q, now)
+                ? "Waiting for a current, verifiable quote."
+                : ""
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     if (reason || pending || !account) return
@@ -164,7 +181,10 @@ export function OrderForm({
     onPending(true)
     setError("")
     try {
-      await trade(i.key, side, qty, requestId.current)
+      await trade(i.key, side, qty, requestId.current, {
+        orderType,
+        ...(orderType === "limit" ? { limitPricePaise } : {}),
+      })
       requestId.current = null
       setQuantity("1")
       onComplete()
@@ -231,22 +251,58 @@ export function OrderForm({
           />
           {side === "sell" && (
             <FieldDescription>
-              {number(owned)} shares owned on {i.exchange}
+              {number(owned - reservedShares)} available ·{" "}
+              {number(reservedShares)} reserved on {i.exchange}
             </FieldDescription>
           )}
         </Field>
         <Field>
           <FieldLabel>Price</FieldLabel>
-          <ToggleGroup aria-label="Order price type" value={["market"]}>
+          <ToggleGroup
+            aria-label="Order price type"
+            value={[orderType]}
+            disabled={pending}
+            onValueChange={(values) => {
+              if (!values[0]) return
+              setOrderType(values[0] as "market" | "limit")
+              if (!limitPrice && q?.price != null)
+                setLimitPrice(q.price.toFixed(2))
+              requestId.current = null
+              setError("")
+            }}
+          >
             <ToggleGroupItem value="market">Market</ToggleGroupItem>
-            <ToggleGroupItem value="limit" disabled>
-              Limit
-            </ToggleGroupItem>
+            <ToggleGroupItem value="limit">Limit</ToggleGroupItem>
           </ToggleGroup>
           <FieldDescription>
-            Limit orders aren’t available in paper trading.
+            {orderType === "limit"
+              ? "Stays open until filled or cancelled. Buys fill at your limit or lower; sells at your limit or higher."
+              : "Executes at the latest verified server price, which may change."}
           </FieldDescription>
         </Field>
+        {orderType === "limit" && (
+          <Field data-invalid={invalidPrice}>
+            <FieldLabel htmlFor={`${fieldId}-limit`}>
+              Limit price (₹)
+            </FieldLabel>
+            <Input
+              id={`${fieldId}-limit`}
+              name="limitPrice"
+              inputMode="decimal"
+              autoComplete="off"
+              required
+              disabled={pending}
+              value={limitPrice}
+              aria-invalid={invalidPrice}
+              aria-describedby={`${fieldId}-validation`}
+              onChange={(event) => {
+                setLimitPrice(event.target.value)
+                requestId.current = null
+                setError("")
+              }}
+            />
+          </Field>
+        )}
       </FieldGroup>
       <dl className="order-estimate grid grid-cols-2 gap-2 text-sm tabular-nums">
         <dt className="text-muted-foreground">
@@ -256,14 +312,21 @@ export function OrderForm({
           {money(estimate == null ? null : estimate / 100)}
         </dd>
         <dt className="text-muted-foreground">Available</dt>
-        <dd className="text-right">{money(account.cashPaise / 100)}</dd>
+        <dd className="text-right">{money(availableCash / 100)}</dd>
+        <dt className="text-muted-foreground">Reserved cash</dt>
+        <dd className="text-right">
+          {money((account.reservedCashPaise ?? 0) / 100)}
+        </dd>
       </dl>
       <p
         id={`${fieldId}-validation`}
         role="status"
         className="text-xs text-muted-foreground"
       >
-        {reason || "The execution price may change."}
+        {reason ||
+          (orderType === "limit"
+            ? "Cash or shares are reserved while the limit order is open."
+            : "The execution price may change.")}
       </p>
       {error && (
         <p role="alert" className="text-xs text-destructive">

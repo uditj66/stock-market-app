@@ -87,7 +87,12 @@ export function WatchlistPage() {
     locks.current.add(key)
     setPending(new Set(locks.current))
     try {
-      await watch(key, { saved, notify: false })
+      await watch(key, {
+        saved,
+        notify: false,
+        instrument:
+          instruments[key] ?? request.data?.data.find((i) => i.key === key),
+      })
     } finally {
       locks.current.delete(key)
       setPending(new Set(locks.current))

@@ -5,6 +5,10 @@ const fixtures = vi.hoisted(() => ({
   rpc: vi.fn(),
   existing: null as unknown,
   quotes: vi.fn(),
+  after: [] as Array<() => Promise<void>>,
+}))
+vi.mock("next/server", () => ({
+  after: (callback: () => Promise<void>) => fixtures.after.push(callback),
 }))
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
@@ -29,6 +33,14 @@ vi.mock("@supabase/supabase-js", () => ({
 }))
 vi.mock("../lib/stox/market-server", () => ({
   quotes: fixtures.quotes,
+  marketSession: async (exchange: string) => ({
+    ...(
+      await (
+        await fetch(`https://api.upstox.com/v2/market/status/${exchange}`)
+      ).json()
+    ).data,
+    asOf: new Date().toISOString(),
+  }),
   resolveInstrument: async (key: string) =>
     key.startsWith("NSE_INDEX")
       ? { kind: "index", lotSize: 1, status: "active", exchange: "NSE" }
@@ -69,7 +81,8 @@ beforeEach(() => {
   )
   fixtures.rpc.mockReset().mockResolvedValue({ data: true, error: null })
   fixtures.existing = null
-  fixtures.quotes.mockResolvedValue({
+  fixtures.after.length = 0
+  fixtures.quotes.mockReset().mockResolvedValue({
     [key]: {
       ...fixtureQuote(key),
       source: "upstox",
@@ -110,6 +123,7 @@ describe("server-side paper execution", () => {
       })
     )
     expect(response.status).toBe(200)
+    await Promise.all(fixtures.after.map((callback) => callback()))
     expect(
       fixtures.rpc.mock.calls.some((call) => call[0] === "record_valuation")
     ).toBe(false)
@@ -149,7 +163,7 @@ describe("server-side paper execution", () => {
     })
     expect((await POST(request(order))).status).toBe(409)
     expect(
-      fixtures.rpc.mock.calls.some((c) => c[0] === "execute_paper_trade")
+      fixtures.rpc.mock.calls.some((c) => c[0] === "submit_paper_order")
     ).toBe(false)
   })
   it("checks the selected exchange independently", async () => {
@@ -169,7 +183,7 @@ describe("server-side paper execution", () => {
     ).toBe(409)
     expect((await POST(request(order))).status).toBe(200)
     expect(
-      fixtures.rpc.mock.calls.filter((c) => c[0] === "execute_paper_trade")
+      fixtures.rpc.mock.calls.filter((c) => c[0] === "submit_paper_order")
     ).toHaveLength(1)
   })
   it("uses the server price and verified user instead of browser-supplied values", async () => {
@@ -178,11 +192,11 @@ describe("server-side paper execution", () => {
         .status
     ).toBe(200)
     const execution = fixtures.rpc.mock.calls.find(
-      (c) => c[0] === "execute_paper_trade"
+      (c) => c[0] === "submit_paper_order"
     )
     expect(execution?.[1]).toMatchObject({
       p_user: "owner",
-      p_price: 100,
+      p_price_paise: 10000,
       p_quantity: 2,
     })
   })
@@ -192,9 +206,94 @@ describe("server-side paper execution", () => {
       instrument_key: key,
       side: "buy",
       quantity: 2,
+      order_type: "market",
+      limit_price_paise: null,
     }
     expect((await POST(request(order))).status).toBe(200)
     expect(fetch).not.toHaveBeenCalled()
     expect((await POST(request({ ...order, quantity: 3 }))).status).toBe(409)
+  })
+  it("validates integer-paise limit prices and sends only trusted execution observations", async () => {
+    for (const invalid of [undefined, 0, -1, 9000.1, 1000000001])
+      expect(
+        (
+          await POST(
+            request({ ...order, orderType: "limit", limitPricePaise: invalid })
+          )
+        ).status
+      ).toBe(400)
+    expect(
+      (await POST(request({ ...order, limitPricePaise: 9000 }))).status
+    ).toBe(400)
+    const response = await POST(
+      request({
+        ...order,
+        orderType: "limit",
+        limitPricePaise: 9000,
+        price: 0.01,
+      })
+    )
+    expect(response.status).toBe(200)
+    expect(response.headers.get("Server-Timing")).toContain("database;dur=")
+    expect(
+      fixtures.rpc.mock.calls.find(
+        (call) => call[0] === "submit_paper_order"
+      )?.[1]
+    ).toMatchObject({
+      p_order_type: "limit",
+      p_limit_price_paise: 9000,
+      p_price_paise: 10000,
+      p_user: "owner",
+    })
+  })
+  it("returns committed mutation state without loading quotes or metadata", async () => {
+    const committed = { ...emptyAccount(), revision: 2, watchlist: [key] }
+    fixtures.rpc.mockImplementation(async (name: string) => ({
+      data: name === "update_paper_watchlist" ? committed : true,
+      error: null,
+    }))
+    const response = await POST(
+      request({ action: "watchlist", key, saved: true })
+    )
+    expect((await response.json()).data).toEqual(committed)
+    expect(fixtures.quotes).not.toHaveBeenCalled()
+    expect(fixtures.rpc.mock.calls.map((call) => call[0])).toEqual([
+      "update_paper_watchlist",
+    ])
+  })
+  it("cancels by authenticated owner and reads accounts without valuation on light polling", async () => {
+    const cancelled = {
+      ok: true,
+      order: { id: order.id, status: "cancelled" },
+      data: emptyAccount(),
+    }
+    fixtures.rpc.mockImplementation(async (name: string) => ({
+      data: name === "cancel_paper_order" ? cancelled : emptyAccount(),
+      error: null,
+    }))
+    expect(
+      (
+        await (
+          await POST(
+            request({ action: "cancel", id: order.id, user_id: "attacker" })
+          )
+        ).json()
+      ).order.status
+    ).toBe("cancelled")
+    expect(fixtures.rpc).toHaveBeenCalledWith("cancel_paper_order", {
+      p_user: "owner",
+      p_id: order.id,
+    })
+    expect(
+      (
+        await GET(
+          new Request("http://localhost/api/account?light=1", {
+            headers: { Authorization: "Bearer fixture" },
+          })
+        )
+      ).status
+    ).toBe(200)
+    expect(fixtures.after).toHaveLength(0)
+    expect(fixtures.quotes).not.toHaveBeenCalled()
   })
 })

@@ -167,6 +167,8 @@ async function mockMarket(page: Page) {
   })
 }
 async function mockAccount(page: Page, account: Account = emptyAccount()) {
+  account.orders ??= []
+  account.revision ??= 0
   const user = {
     id: "00000000-0000-4000-8000-000000000099",
     aud: "authenticated",
@@ -201,43 +203,85 @@ async function mockAccount(page: Page, account: Account = emptyAccount()) {
     })
   )
   await page.route("**/auth/v1/user", (route) => route.fulfill({ json: user }))
-  await page.route("**/api/account", async (route) => {
+  await page.route("**/api/account*", async (route) => {
     if (route.request().method() === "POST") {
       const body = route.request().postDataJSON()
       if (body.action === "watchlist") {
         account.watchlist = body.saved
-          ? [...account.watchlist, body.key]
+          ? [...new Set([...account.watchlist, body.key])]
           : account.watchlist.filter((k) => k !== body.key)
-      } else {
-        const h = account.holdings.find((h) => h.key === body.key)
-        if (body.side === "buy") {
-          account.cashPaise -= body.quantity * 10000
-          if (h) {
-            h.quantity += body.quantity
-            h.costPaise += body.quantity * 10000
-          } else
-            account.holdings.push({
-              key: body.key,
-              quantity: body.quantity,
-              costPaise: body.quantity * 10000,
-            })
-        } else if (h) {
-          account.cashPaise += body.quantity * 10000
-          h.quantity -= body.quantity
-          h.costPaise -= body.quantity * 10000
-          account.holdings = account.holdings.filter((h) => h.quantity > 0)
-        }
-        account.trades.unshift({
+      } else if (body.action === "cancel") {
+        const order = account.orders?.find((o) => o.id === body.id)
+        if (order?.status === "open") order.status = "cancelled"
+      } else if (!account.orders?.some((o) => o.id === body.id)) {
+        const fills =
+          body.orderType !== "limit" ||
+          (body.side === "buy"
+            ? 10000 <= body.limitPricePaise
+            : 10000 >= body.limitPricePaise)
+        account.orders!.unshift({
           id: body.id,
           key: body.key,
           side: body.side,
+          orderType: body.orderType ?? "market",
+          limitPricePaise: body.limitPricePaise ?? null,
           quantity: body.quantity,
-          pricePaise: 10000,
-          realisedPaise: 0,
+          status: fills ? "filled" : "open",
+          pricePaise: fills ? 10000 : null,
+          quoteAt: fills ? new Date().toISOString() : null,
           createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          reason: null,
         })
+        if (fills) {
+          const h = account.holdings.find((h) => h.key === body.key)
+          if (body.side === "buy") {
+            account.cashPaise -= body.quantity * 10000
+            if (h) {
+              h.quantity += body.quantity
+              h.costPaise += body.quantity * 10000
+            } else
+              account.holdings.push({
+                key: body.key,
+                quantity: body.quantity,
+                costPaise: body.quantity * 10000,
+              })
+          } else if (h) {
+            account.cashPaise += body.quantity * 10000
+            h.quantity -= body.quantity
+            h.costPaise -= body.quantity * 10000
+            account.holdings = account.holdings.filter((h) => h.quantity > 0)
+          }
+          account.trades.unshift({
+            id: body.id,
+            key: body.key,
+            side: body.side,
+            quantity: body.quantity,
+            pricePaise: 10000,
+            realisedPaise: 0,
+            createdAt: new Date().toISOString(),
+          })
+        }
       }
-      return route.fulfill({ json: { ok: true } })
+      account.revision!++
+      account.reservedCashPaise = account
+        .orders!.filter((o) => o.status === "open" && o.side === "buy")
+        .reduce((sum, o) => sum + o.quantity * o.limitPricePaise!, 0)
+      account.availableCashPaise = account.cashPaise - account.reservedCashPaise
+      for (const holding of account.holdings)
+        holding.reservedQuantity = account
+          .orders!.filter(
+            (o) =>
+              o.key === holding.key && o.status === "open" && o.side === "sell"
+          )
+          .reduce((sum, o) => sum + o.quantity, 0)
+      return route.fulfill({
+        json: {
+          ok: true,
+          data: account,
+          order: account.orders?.find((o) => o.id === body.id),
+        },
+      })
     }
     return route.fulfill({ json: { data: account, instruments: listings } })
   })
@@ -2117,7 +2161,7 @@ test("iteration 6 mutation failures, pending actions and idempotent Undo", async
   await signIntoPortfolio(page, account)
   let failing = true,
     writes = 0
-  await page.route("**/api/account", async (route) => {
+  await page.route("**/api/account*", async (route) => {
     if (route.request().method() !== "POST") return route.fallback()
     writes++
     if (failing)
@@ -2131,7 +2175,8 @@ test("iteration 6 mutation failures, pending actions and idempotent Undo", async
       ? [...new Set([...account.watchlist, body.key])]
       : account.watchlist.filter((key) => key !== body.key)
     await new Promise((resolve) => setTimeout(resolve, 350))
-    return route.fulfill({ json: { ok: true } })
+    account.revision = (account.revision ?? 0) + 1
+    return route.fulfill({ json: { ok: true, data: account } })
   })
   await page.goto("/watchlists")
   const remove = page.getByRole("button", {
@@ -2146,7 +2191,7 @@ test("iteration 6 mutation failures, pending actions and idempotent Undo", async
   expect(account.watchlist).toEqual([listing.key])
   failing = false
   await page.getByRole("button", { name: "Retry", exact: true }).click()
-  await expect(remove).toBeDisabled()
+  await expect(remove).toHaveCount(0)
   await expect(
     page.getByRole("button", { name: "Undo", exact: true })
   ).toBeVisible()
@@ -2995,7 +3040,7 @@ test("iteration 8 account loading, independent failure, retry and retained data"
   })
   let mode = "loading"
   await mockAccount(page, account)
-  await page.route("**/api/account", async (route) => {
+  await page.route("**/api/account*", async (route) => {
     if (route.request().method() !== "GET") return route.fallback()
     if (mode === "loading") await held
     if (mode === "failure")
@@ -3054,7 +3099,7 @@ test("iteration 8 an old account response cannot restore a signed-out owner", as
     release = resolve
   })
   await mockAccount(page, portfolioFixture())
-  await page.route("**/api/account", async (route) => {
+  await page.route("**/api/account*", async (route) => {
     await held
     return route.fallback()
   })
@@ -3449,7 +3494,7 @@ test("iteration 8 keyboard-only research, save and paper-order journey", async (
   await expect(submit).toBeEnabled()
   await page.keyboard.press("Enter")
   await expect(
-    page.getByText("Paper buy completed.", { exact: true })
+    page.getByText("Paper buy filled at ₹100.00.", { exact: true })
   ).toBeVisible()
   expect(account.trades).toHaveLength(1)
   expect(account.watchlist).toContain(listing.key)
@@ -3556,7 +3601,7 @@ test("iteration 8 transient and overlay evidence", async ({ page }, info) => {
   const contrast: unknown[] = []
   await signIntoPortfolio(page, account)
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.route("**/api/account", async (route) => {
+  await page.route("**/api/account*", async (route) => {
     if (route.request().method() !== "GET") return route.fallback()
     if (mode === "loading") await held
     if (mode === "failure")
@@ -3679,4 +3724,234 @@ test("iteration 8 transient and overlay evidence", async ({ page }, info) => {
     "docs/ui-polish/iteration-8/contrast-overlays.json",
     JSON.stringify(contrast, null, 2)
   )
+})
+
+test("fast watchlist feedback precedes persistence and rolls back only the failed change", async ({
+  page,
+}) => {
+  const account = emptyAccount()
+  await signIntoPortfolio(page, account)
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  const save = page.getByRole("button", {
+    name: "Add to watchlist",
+    exact: true,
+  })
+  await expect(save).toBeVisible()
+  let finish!: () => void
+  const gate = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  let reads = 0
+  await page.route("**/api/account*", async (route) => {
+    if (route.request().method() !== "POST") {
+      reads++
+      return route.fallback()
+    }
+    await gate
+    return route.fulfill({
+      status: 503,
+      json: { error: { message: "Could not save this listing." } },
+    })
+  })
+  const feedback = await save.evaluate((button) => {
+    const start = performance.now()
+    ;(button as HTMLButtonElement).click()
+    return new Promise<{ elapsed: number; saved: string | null }>((resolve) =>
+      requestAnimationFrame(() =>
+        resolve({
+          elapsed: performance.now() - start,
+          saved: button.getAttribute("aria-pressed"),
+        })
+      )
+    )
+  })
+  expect(feedback.saved).toBe("true")
+  expect(feedback.elapsed).toBeLessThan(100)
+  expect(reads).toBe(0)
+  expect(account.watchlist).toEqual([])
+  finish()
+  await expect(save).toBeVisible()
+  await expect(
+    page.getByText("Could not save this listing.", { exact: true })
+  ).toBeVisible()
+})
+
+test("fast watchlist ignores an older account response after a confirmed save", async ({
+  page,
+}) => {
+  const account = emptyAccount()
+  await signIntoPortfolio(page, account)
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  await expect(
+    page.getByRole("button", { name: "Add to watchlist", exact: true })
+  ).toBeVisible()
+  const stale = structuredClone(account)
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let reading = false
+  await page.route("**/api/account*", async (route) => {
+    if (route.request().method() === "POST") return route.fallback()
+    reading = true
+    await gate
+    return route.fulfill({ json: { data: stale } })
+  })
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+  await expect.poll(() => reading).toBe(true)
+  await page
+    .getByRole("button", { name: "Add to watchlist", exact: true })
+    .click()
+  await expect.poll(() => account.watchlist).toEqual([listing.key])
+  release()
+  await expect(
+    page.getByRole("button", { name: "Watching", exact: true })
+  ).toBeVisible()
+})
+
+for (const side of ["buy", "sell"] as const) {
+  test(`persistent limit ${side} reserves resources, cancels, and releases them`, async ({
+    page,
+  }, info) => {
+    const account = side === "sell" ? portfolioFixture() : emptyAccount()
+    await signIntoPortfolio(page, account)
+    await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+    await openOrder(page, side)
+    await page
+      .getByRole("group", { name: "Order price type", exact: true })
+      .getByRole("button", { name: "Limit", exact: true })
+      .click()
+    const price = page.getByLabel("Limit price (₹)", { exact: true })
+    await price.fill("10.001")
+    await expect(
+      page.getByRole("button", { name: `Place ${side} order`, exact: true })
+    ).toBeDisabled()
+    await price.fill(side === "buy" ? "90.00" : "110.00")
+    await expect(price).toHaveValue(side === "buy" ? "90.00" : "110.00")
+    await page.screenshot({
+      path: `test-results/limit-form-${side}-${info.project.name}.png`,
+      fullPage: info.project.name === "desktop",
+    })
+    await expect(price).toHaveValue(side === "buy" ? "90.00" : "110.00")
+    let reads = 0,
+      marketRequests = 0
+    await page.route("**/api/account*", async (route) => {
+      if (route.request().method() === "GET") reads++
+      return route.fallback()
+    })
+    await page.route("**/api/market*", async (route) => {
+      marketRequests++
+      return route.fallback()
+    })
+    await page
+      .getByRole("button", { name: `Place ${side} order`, exact: true })
+      .click()
+    await expect(
+      page.getByText("Limit order open until filled or cancelled.", {
+        exact: true,
+      })
+    ).toBeVisible()
+    expect(account.orders?.[0].status).toBe("open")
+    expect(reads).toBe(0)
+    expect(marketRequests).toBe(0)
+    if (side === "buy") expect(account.reservedCashPaise).toBe(9000)
+    else expect(account.holdings[0].reservedQuantity).toBe(1)
+    await page.goto("/activity")
+    await expect(
+      page.getByRole("region", { name: "Pending and closed limit orders" })
+    ).toContainText("open")
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1
+      )
+    ).toBe(true)
+    await page.screenshot({
+      path: `test-results/limit-${side}-${info.project.name}.png`,
+      fullPage: true,
+    })
+    await page
+      .getByRole("button", { name: `Cancel CANBK ${side} order`, exact: true })
+      .click()
+    await expect(
+      page.getByText("Order cancelled. Reservation released.", { exact: true })
+    ).toBeVisible()
+    expect(account.orders?.[0].status).toBe("cancelled")
+    expect(account.reservedCashPaise).toBe(0)
+    expect(account.holdings[0]?.reservedQuantity ?? 0).toBe(0)
+  })
+}
+
+test("market order retries retain their ID after an uncertain response", async ({
+  page,
+}) => {
+  const account = emptyAccount()
+  await signIntoPortfolio(page, account)
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  await openOrder(page, "buy")
+  const ids: string[] = []
+  await page.route("**/api/account*", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback()
+    ids.push(route.request().postDataJSON().id)
+    if (ids.length === 1) return route.abort("failed")
+    return route.fallback()
+  })
+  await page
+    .getByRole("button", { name: "Place buy order", exact: true })
+    .click()
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Failed to fetch" })
+  ).toBeVisible()
+  await page
+    .getByRole("button", { name: "Place buy order", exact: true })
+    .click()
+  await expect(
+    page.getByText("Paper buy filled at ₹100.00.", { exact: true })
+  ).toBeVisible()
+  expect(ids).toHaveLength(2)
+  expect(ids[0]).toBe(ids[1])
+  expect(account.trades).toHaveLength(1)
+})
+
+test("fast watchlist discards a pending response after sign out", async ({
+  page,
+}) => {
+  const account = emptyAccount()
+  await signIntoPortfolio(page, account)
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  await expect(
+    page.getByRole("button", { name: "Add to watchlist", exact: true })
+  ).toBeVisible()
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route("**/api/account*", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback()
+    await gate
+    return route.fulfill({
+      json: {
+        ok: true,
+        data: { ...account, revision: 10, watchlist: [listing.key] },
+      },
+    })
+  })
+  await page.route("**/auth/v1/logout*", (route) => route.fulfill({ json: {} }))
+  await page
+    .getByRole("button", { name: "Add to watchlist", exact: true })
+    .click()
+  await expect(
+    page.getByRole("button", { name: "Watching", exact: true })
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Account menu", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Sign out", exact: true }).click()
+  await expect(
+    page.getByRole("button", { name: "Add to watchlist", exact: true })
+  ).toBeVisible()
+  release()
+  await expect(
+    page.getByText("Your account changed. Please retry.", { exact: true })
+  ).toBeVisible()
+  await expect(
+    page.getByRole("button", { name: "Watching", exact: true })
+  ).toHaveCount(0)
 })
