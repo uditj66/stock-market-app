@@ -1352,11 +1352,13 @@
   height: var(--control-height);
   min-height: var(--control-height);
 }
+.search-dialog-input [data-slot="input-group-control"],
 .watchlist-controls [data-slot="input-group-control"] {
   height: 100%;
   outline: none;
   outline-offset: 0;
 }
+.search-dialog-input [data-slot="input-group-addon"],
 .watchlist-controls [data-slot="input-group-addon"] {
   flex-shrink: 0;
   padding-left: 12px;

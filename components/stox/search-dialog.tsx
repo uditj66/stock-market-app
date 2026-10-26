@@ -56,10 +56,7 @@ export function SearchDialog({
             Search all supported NSE and BSE stocks, ETFs, and indices.
           </DialogDescription>
         </DialogHeader>
-        <InputGroup>
-          <InputGroupAddon>
-            <Search aria-hidden="true" />
-          </InputGroupAddon>
+        <InputGroup className="search-dialog-input">
           <InputGroupInput
             ref={searchInput}
             aria-label="Search instruments"
@@ -73,6 +70,9 @@ export function SearchDialog({
               setPage(1)
             }}
           />
+          <InputGroupAddon align="inline-start">
+            <Search aria-hidden="true" />
+          </InputGroupAddon>
         </InputGroup>
         <MarketSelect
           aria-label="Search exchange"
