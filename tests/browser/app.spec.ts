@@ -3578,6 +3578,7 @@ test("iteration 7 screener responsive evidence", async ({ page }, info) => {
 })
 
 test("iteration 7 screener contrast", async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto("/screener")
   const measurements = []
   for (const theme of ["dark", "light"]) {
@@ -3635,7 +3636,11 @@ test("iteration 7 screener contrast", async ({ page }, info) => {
       probe.remove()
       return results
     })
-    for (const value of values) expect(value.ratio).toBeGreaterThanOrEqual(4.5)
+    for (const value of values)
+      expect(
+        value.ratio,
+        `${theme}: ${value.token} against ${value.background}`
+      ).toBeGreaterThanOrEqual(4.5)
     measurements.push({ theme, values })
   }
   const { writeFile } = await import("node:fs/promises")
@@ -4887,10 +4892,16 @@ for (const side of ["buy", "sell"] as const) {
     ).toBeDisabled()
     await price.fill(side === "buy" ? "90.00" : "110.00")
     await expect(price).toHaveValue(side === "buy" ? "90.00" : "110.00")
-    await page.screenshot({
-      path: `test-results/limit-form-${side}-${info.project.name}.png`,
-      fullPage: info.project.name === "desktop",
-    })
+    await page
+      .locator(
+        info.project.name === "desktop"
+          ? ".stock-order-rail"
+          : ".stock-order-sheet"
+      )
+      .screenshot({
+        caret: "initial",
+        path: `test-results/limit-form-${side}-${info.project.name}.png`,
+      })
     await expect(price).toHaveValue(side === "buy" ? "90.00" : "110.00")
     let reads = 0,
       marketRequests = 0
