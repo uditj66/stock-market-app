@@ -1671,9 +1671,9 @@ test("iteration 2 shell actions and status", async ({ page }, info) => {
       ".workspace-status, .eyebrow, .explore-hero, .research-callout"
     )
   ).toHaveCount(0)
-  await expect(page.getByText("No real orders", { exact: false })).toHaveCount(
-    1
-  )
+  await expect(
+    page.locator(".shell-balance").getByText("Paper trading", { exact: true })
+  ).toBeVisible()
   const search = page.getByRole("button", {
     name: "Search stocks",
     exact: true,
@@ -1708,6 +1708,9 @@ test("iteration 2 shell actions and status", async ({ page }, info) => {
   await expect(
     page.getByRole("heading", { level: 1, name: "Settings", exact: true })
   ).toBeVisible()
+  await expect(page.getByRole("contentinfo")).toHaveText(
+    "Paper trading · No real orders"
+  )
 })
 
 test("iteration 2 authenticated live status and paper balance", async ({
@@ -2447,14 +2450,23 @@ test("iteration 4 order validation, ranges and disclosure keyboard", async ({
     page.getByRole("button", { name: "Place buy order" })
   ).toBeEnabled()
   await expect(
-    page.getByRole("button", { name: "Limit", exact: true })
-  ).toBeDisabled()
+    page
+      .getByRole("group", { name: "Order price type", exact: true })
+      .getByRole("button", { name: "Limit", exact: true })
+  ).toBeEnabled()
+  await expect(
+    page
+      .getByRole("group", { name: "Order price type", exact: true })
+      .getByRole("button", { name: "Market", exact: true })
+  ).toHaveAttribute("aria-pressed", "true")
   await page
     .getByRole("group", { name: "Order side", exact: true })
     .getByRole("button", { name: "Sell", exact: true })
     .click()
   await expect(
-    page.getByText("You don’t own enough shares to sell this quantity.")
+    page.getByText(
+      "Not enough available shares. Open sell orders reserve shares."
+    )
   ).toBeVisible()
   await expect(
     page.getByRole("button", { name: "Place sell order" })
