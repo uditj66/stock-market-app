@@ -72,6 +72,8 @@ export function normalizeFeed(
         : null,
     weekHigh: null,
     weekLow: null,
+    lowerCircuit: null,
+    upperCircuit: null,
     asOf: new Date(ts).toISOString(),
     receivedAt,
     source: "upstox",

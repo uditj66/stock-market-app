@@ -100,6 +100,9 @@ export function normalizeRatios(rows: Raw[]) {
     pb: find("P/B"),
     roe: find("ROE"),
     roce: find("ROCE"),
+    sector_pe: ratioNumber(
+      rows.find((r) => String(r.name).toUpperCase() === "P/E")?.sector_value
+    ),
   }
 }
 export function parseTimestamp(raw: unknown): string | null {

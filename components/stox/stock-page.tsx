@@ -1,11 +1,15 @@
 "use client"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { OrderEntry } from "./order-panel"
-import { ListingDetails, MarketSnapshot, StockAbout } from "./stock-insights"
+import {
+  ListingDetails,
+  MarketSnapshot,
+  StockAbout,
+  StockFundamentals,
+} from "./stock-insights"
 import {
   Empty,
   EmptyDescription,
@@ -231,10 +235,10 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
   const isIndex = i.kind === "index"
   const value = (price: number | null | undefined) =>
     formatInstrumentValue(price, i.kind)
-  const ChartPanel = isIndex ? "section" : Card
-  const ChartHeader = isIndex ? "div" : CardHeader
-  const ChartContent = isIndex ? "div" : CardContent
-  const ChartFooter = isIndex ? "div" : CardFooter
+  const ChartPanel = "section"
+  const ChartHeader = "div"
+  const ChartContent = "div"
+  const ChartFooter = "div"
   return (
     <div
       className="stock-research flex flex-col gap-6"
@@ -248,7 +252,7 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
         <ChevronRight className="size-3" aria-hidden="true" />
         {i.symbol}
       </Link>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="stock-company-header flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-4">
           <Mark i={i} />
           <div>
@@ -340,10 +344,10 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
         <div className="flex min-w-0 flex-col gap-6">
           <ChartPanel
             className={cn(
-              "stock-chart-panel",
+              "stock-chart-panel flex min-w-0 flex-col gap-4",
               isIndex && "index-chart-panel flex min-w-0 flex-col gap-4"
             )}
-            aria-label={isIndex ? "Index history" : undefined}
+            aria-label={isIndex ? "Index history" : "Stock history"}
           >
             <ChartHeader>
               {sessionDate && sessionDate !== today && (
@@ -520,6 +524,15 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
             </ChartFooter>
           </ChartPanel>
           <MarketSnapshot instrument={i} quote={q} />
+          {!isIndex && (
+            <StockFundamentals
+              instrument={i}
+              fundamentals={f}
+              loading={research.loading}
+              error={research.error}
+              retry={research.retry}
+            />
+          )}
           {!isIndex && (
             <StockAbout
               instrument={i}

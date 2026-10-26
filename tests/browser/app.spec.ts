@@ -14,6 +14,7 @@ import type {
   Account,
   OrderNotification,
   PaperOrder,
+  Quote,
 } from "../../lib/stox/domain"
 import type { Page, WebSocketRoute } from "@playwright/test"
 
@@ -1105,7 +1106,9 @@ test("index pages use points and a full-width research layout", async ({
       page.getByRole("heading", { name: displayName(i.name), exact: true })
     ).toBeVisible()
     await expect(page.getByLabel("Index quote")).toContainText("100.00")
-    await expect(page.getByLabel("Index quote")).toContainText("+2.00 (2.00%)")
+    // This history fixture is from a prior session; today's quote cannot supply its baseline.
+    await expect(page.getByLabel("Index quote")).toContainText("Return unavailable")
+    await expect(page.getByTestId("chart-price-date")).toContainText("20 Oct 2026")
     await expect(detail).not.toContainText("₹")
     await expect(
       detail.getByRole("button", { name: "Paper buy", exact: true })
@@ -1817,6 +1820,213 @@ test("iteration 3 Explore rows, discovery keyboard and sticky rail", async ({
   await row.getByRole("link").focus()
   await page.keyboard.press("Enter")
   await expect(page).toHaveURL(new RegExp(encodeURIComponent(listing.key)))
+})
+
+test("stock research matches the flat performance and fundamentals layout", async ({
+  page,
+}, info) => {
+  test.setTimeout(180000)
+  await page.route("**/api/market*", async (route) => {
+    const params = new URL(route.request().url()).searchParams
+    if (params.get("type") === "instrument")
+      return route.fulfill({ json: { data: listing, fundamentals: company } })
+    if (params.get("type")) return route.fallback()
+    return route.fulfill({
+      json: {
+        data: {
+          [listing.key]: {
+            ...fixtureQuote(),
+            weekLow: 90,
+            weekHigh: 110,
+            lowerCircuit: 85,
+            upperCircuit: 115,
+          },
+        },
+        instruments: [listing],
+      },
+    })
+  })
+  for (const theme of ["dark", "light"]) {
+    await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+    await page.evaluate((value) => localStorage.setItem("theme", value), theme)
+    await page.reload()
+    const performance = page.getByRole("region", {
+      name: "Performance",
+      exact: true,
+    })
+    const fundamentals = page.getByRole("region", {
+      name: "Fundamentals",
+      exact: true,
+    })
+    await expect(performance.locator(".range-marker")).toHaveCount(2)
+    await expect(
+      page.getByLabel("52-week range").locator(".range-marker")
+    ).toHaveAttribute("style", /left: 50%/)
+    await expect(performance.locator(".snapshot-metrics > div")).toHaveCount(5)
+    await expect(
+      performance
+        .locator(".snapshot-metrics > div")
+        .filter({ hasText: "Lower circuit" })
+    ).toContainText("85.00")
+    await expect(fundamentals.locator(".stock-fundamental-row")).toHaveCount(11)
+    await expect(
+      fundamentals
+        .locator(".stock-fundamental-row")
+        .filter({ hasText: "Sector P/E" })
+    ).toContainText("12.60")
+    await expect(
+      fundamentals
+        .locator(".stock-fundamental-row")
+        .filter({ hasText: "Market Cap" })
+    ).toContainText("Unavailable")
+    expect(
+      await performance.evaluate((el) => el.getBoundingClientRect().top)
+    ).toBeLessThan(
+      await fundamentals.evaluate((el) => el.getBoundingClientRect().top)
+    )
+    await fundamentals
+      .getByRole("button", { name: "Fundamentals information" })
+      .focus()
+    await expect(page.getByRole("tooltip")).toContainText("Unsupported fields")
+    await page.keyboard.press("Escape")
+    const columns = fundamentals.locator(".stock-fundamentals-grid > dl")
+    const a = (await columns.nth(0).boundingBox())!,
+      b = (await columns.nth(1).boundingBox())!
+    if (info.project.name === "mobile") expect(b.y).toBeGreaterThan(a.y)
+    else expect(Math.abs(b.y - a.y)).toBeLessThanOrEqual(1)
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth
+      )
+    ).toBe(true)
+    await performance.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: info.outputPath(`research-${theme}.png`) })
+    await page.evaluate(() => scrollTo(0, 0))
+    await page.screenshot({
+      path: info.outputPath(`header-chart-${theme}.png`),
+    })
+    await page.screenshot({path:info.outputPath(`full-page-${theme}.png`),fullPage:true})
+    if (info.project.name === "desktop") {
+      await page.setViewportSize({ width: 820, height: 1180 })
+      await performance.scrollIntoViewIfNeeded()
+      await page.screenshot({ path: info.outputPath(`tablet-${theme}.png`) })
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth
+        )
+      ).toBe(true)
+      await page.setViewportSize({ width: 1280, height: 720 })
+    }
+  }
+})
+
+test("stock performance handles missing ranges and previous-session circuit limits", async ({
+  page,
+}) => {
+  let q: Quote = {
+    ...fixtureQuote(),
+    low: 100,
+    high: 100,
+    price: 100,
+    weekLow: 110,
+    weekHigh: 90,
+    lowerCircuit: 85,
+    upperCircuit: 115,
+    asOf: new Date(Date.now() - 86400000).toISOString(),
+  }
+  await page.route("**/api/market*", async (route) => {
+    const params = new URL(route.request().url()).searchParams
+    if (params.get("type")) return route.fallback()
+    return route.fulfill({
+      json: { data: { [listing.key]: q }, instruments: [listing] },
+    })
+  })
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  const performance = page.getByRole("region", {
+    name: "Performance",
+    exact: true,
+  })
+  await expect(
+    page.getByLabel("Day range").locator(".range-marker")
+  ).toHaveAttribute("style", /left: 50%/)
+  await expect(
+    page.getByLabel("52-week range").locator(".range-marker")
+  ).toHaveCount(0)
+  await expect(
+    performance
+      .locator(".snapshot-metrics > div")
+      .filter({ hasText: "Lower circuit" })
+  ).toContainText("Unavailable")
+  q = {
+    ...q,
+    low: null,
+    high: null,
+    price: 200,
+  }
+  await page.reload()
+  await expect(
+    page.getByLabel("Day range").locator(".range-marker")
+  ).toHaveCount(0)
+  await expect(page.getByLabel("Day range")).toContainText("Unavailable")
+  for (const [price, position] of [
+    [97, "0%"],
+    [102, "100%"],
+    [200, null],
+  ] as const) {
+    q = { ...q, low: 97, high: 102, price }
+    await page.reload()
+    const marker = page.getByLabel("Day range").locator(".range-marker")
+    if (position)
+      await expect(marker).toHaveAttribute("style", `left: ${position};`)
+    else await expect(marker).toHaveCount(0)
+  }
+})
+
+test("stock research errors and loading leave chart controls usable", async ({
+  page,
+}) => {
+  let release: () => void = () => {}
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let failing = true
+  await page.route("**/api/market*", async (route) => {
+    const params = new URL(route.request().url()).searchParams
+    if (params.get("type") !== "instrument" || params.get("metadataOnly"))
+      return route.fallback()
+    await pending
+    return failing
+      ? route.fulfill({
+          status: 503,
+          json: { error: { message: "Research temporarily unavailable." } },
+        })
+      : route.fulfill({ json: { data: listing, fundamentals: null } })
+  })
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  const fundamentals = page.getByRole("region", {
+    name: "Fundamentals",
+    exact: true,
+  })
+  await expect(fundamentals.locator('[aria-busy="true"]')).toBeVisible()
+  await expect(page.getByTestId("chart-range-1W")).toBeEnabled()
+  release()
+  await expect(
+    fundamentals.getByText("Research temporarily unavailable.")
+  ).toBeVisible()
+  failing = false
+  await fundamentals.getByRole("button", { name: "Retry", exact: true }).click()
+  await expect(fundamentals.locator('[aria-busy="false"]')).toBeVisible()
+  await expect(
+    fundamentals.getByText("Research temporarily unavailable.")
+  ).toHaveCount(0)
+  await expect(
+    fundamentals.locator("dd").filter({ hasText: "Unavailable" })
+  ).toHaveCount(11)
+  await page.getByTestId("chart-range-1W").click()
+  await expect(page.getByTestId("chart-range-1W")).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  )
 })
 
 test("iteration 4 order validation, ranges and disclosure keyboard", async ({

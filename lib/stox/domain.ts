@@ -16,6 +16,8 @@ export type Quote = {
   volume: number | null
   weekHigh: number | null
   weekLow: number | null
+  lowerCircuit?: number | null
+  upperCircuit?: number | null
   asOf: string
   receivedAt: string
   source: "upstox"
@@ -187,6 +189,8 @@ export function normalizeQuotes(
             volume: finite(q.volume),
             weekHigh: finite(q.year_high) ?? finite(q.week_52_high),
             weekLow: finite(q.year_low) ?? finite(q.week_52_low),
+            lowerCircuit: finite(q.lower_circuit_limit),
+            upperCircuit: finite(q.upper_circuit_limit),
             asOf: Number.isFinite(Date.parse(timestamp))
               ? new Date(timestamp).toISOString()
               : receivedAt,

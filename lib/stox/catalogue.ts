@@ -21,6 +21,7 @@ export type Fundamentals = {
   pb: number | null
   roe: number | null
   roce: number | null
+  sectorPe?: number | null
   ratiosAt: string | null
   profileAt: string | null
   ratiosStatus: string

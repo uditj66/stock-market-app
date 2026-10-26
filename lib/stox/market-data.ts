@@ -179,6 +179,7 @@ export async function fundamentals(isin: string): Promise<Fundamentals | null> {
         pb: data.pb,
         roe: data.roe,
         roce: data.roce,
+        sectorPe: data.sector_pe ?? null,
         ratiosAt: data.ratios_at,
         profileAt: data.profile_at,
         ratiosStatus: data.ratios_status,

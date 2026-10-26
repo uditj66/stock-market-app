@@ -1120,6 +1120,137 @@
   border-top: 1px solid var(--border);
   padding-top: var(--space-3);
 }
+/* Stock research: flat surfaces and aligned financial rows. */
+.stock-research .stock-company-header .page-heading {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.2;
+}
+.stock-research .stock-quote-block {
+  padding-bottom: var(--space-2);
+}
+.stock-research .stock-chart-panel {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.stock-research .stock-insight-section {
+  padding-block: var(--space-6);
+  min-width: 0;
+  scroll-margin-top: calc(var(--shell-header-height) + var(--space-6));
+}
+.stock-research .stock-section-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+}
+.stock-research .stock-section-heading h2 {
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.stock-research .stock-section-heading > button {
+  color: var(--muted-foreground);
+}
+.stock-research .stock-data-stamp {
+  color: var(--muted-foreground);
+  font-size: var(--text-meta);
+  margin-top: 0;
+  margin-bottom: var(--space-6);
+}
+.stock-research .stock-ranges-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.stock-research .stock-range {
+  padding-bottom: var(--space-3);
+}
+.stock-research .stock-range-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+.stock-research .stock-range-labels > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.stock-research .stock-range-labels > div:last-child { text-align: right; }
+.stock-research .stock-range-labels span {
+  color: var(--muted-foreground);
+  font-size: var(--text-meta);
+}
+.stock-research .stock-range-labels strong {
+  font-size: var(--text-body);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.stock-research .range-track {
+  height: 6px;
+  border: 0;
+  background: var(--chart-up);
+  margin-inline: 6px;
+}
+.stock-research .range-track[data-unavailable] { background: var(--secondary); }
+.stock-research .range-marker {
+  top: calc(100% + 2px);
+  width: 12px;
+  height: 10px;
+  border-radius: 0;
+  background: var(--foreground);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  transform: translateX(-50%);
+}
+.stock-research .snapshot-metrics {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-8);
+}
+.stock-research .snapshot-metrics dd { overflow-wrap: anywhere; }
+.stock-research .stock-fundamentals-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-8);
+}
+.stock-research .stock-fundamentals-grid > dl + dl {
+  border-left: 1px dashed var(--border);
+  padding-left: var(--space-8);
+}
+.stock-research .stock-fundamental-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 44px;
+  padding-block: var(--space-2);
+}
+.stock-research .stock-fundamental-row dt { color: var(--muted-foreground); }
+.stock-research .stock-fundamental-row dt button {
+  height: auto;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.stock-research .stock-fundamental-row dd {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.stock-research .stock-order-rail > [data-slot="card"] {
+  box-shadow: none;
+  background: var(--background);
+}
+@media (max-width: 767px) {
+  .stock-research .snapshot-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stock-research .stock-fundamentals-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .stock-research .stock-fundamentals-grid > dl + dl { padding-left: 0; border-left: 0; }
+  .stock-research .stock-section-heading { margin-bottom: var(--space-4); }
+  .stock-research .stock-insight-section { padding-block: var(--space-4); }
+}
 @media (min-width: 1024px) {
   .stock-detail-grid {
     grid-template-columns: minmax(0, 1fr) var(--stock-order-width);

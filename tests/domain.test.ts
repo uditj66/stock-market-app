@@ -13,6 +13,8 @@ describe("real market normalization and analytics", () => {
         instrument_token: listing.key,
         last_price: 100,
         volume: null,
+        lower_circuit_limit: 90,
+        upper_circuit_limit: 110,
         timestamp: "1792400400000",
         ohlc: { open: 0, close: 98 },
       },
@@ -20,6 +22,8 @@ describe("real market normalization and analytics", () => {
     expect(result[listing.key].price).toBe(100)
     expect(result[listing.key].volume).toBeNull()
     expect(result[listing.key].open).toBe(0)
+    expect(result[listing.key].lowerCircuit).toBe(90)
+    expect(result[listing.key].upperCircuit).toBe(110)
     expect(result[listing.key].verifiedTime).toBe(true)
   })
   it("retains daily change after OHLC close becomes today's closing price", () => {

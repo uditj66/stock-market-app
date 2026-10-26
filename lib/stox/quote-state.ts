@@ -1,6 +1,29 @@
 import type { Quote } from "./domain"
 import type { FeedState } from "./live"
 
+const sessionDate = (time: string) =>
+  new Date(time).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })
+
+/** REST-only metadata survives partial ticks, but circuit bands belong to one session. */
+function withMetadata(previous: Quote, next: Quote): Quote {
+  const sameSession = sessionDate(previous.asOf) === sessionDate(next.asOf)
+  const merged = {
+    ...next,
+    weekHigh: next.weekHigh ?? previous.weekHigh,
+    weekLow: next.weekLow ?? previous.weekLow,
+    lowerCircuit:
+      next.lowerCircuit ?? (sameSession ? previous.lowerCircuit : null) ?? null,
+    upperCircuit:
+      next.upperCircuit ?? (sameSession ? previous.upperCircuit : null) ?? null,
+  }
+  return merged.weekHigh === next.weekHigh &&
+    merged.weekLow === next.weekLow &&
+    merged.lowerCircuit === next.lowerCircuit &&
+    merged.upperCircuit === next.upperCircuit
+    ? next
+    : merged
+}
+
 /** Stream and REST responses can race, especially for unchanged/closed prices. */
 export function mergeQuotes(
   current: Record<string, Quote>,
@@ -24,16 +47,38 @@ export function mergeQuotes(
       continue
     }
     const time = Date.parse(next.asOf) - Date.parse(previous.asOf)
-    if (time < 0 || !Number.isFinite(time)) continue
+    if (!Number.isFinite(time)) continue
+    if (time < 0) {
+      // REST may finish after a newer tick. Fill missing metadata, never roll back the tick.
+      if (
+        next.delivery !== "live" &&
+        !next.cached &&
+        sessionDate(previous.asOf) === sessionDate(next.asOf) &&
+        Date.parse(next.receivedAt) >= Date.parse(previous.receivedAt)
+      ) {
+        const enriched = withMetadata(next, previous)
+        if (JSON.stringify(previous) !== JSON.stringify(enriched))
+          result[key] = enriched
+      }
+      continue
+    }
     if (time === 0) {
-      if (previous.delivery === "live" && next.delivery !== "live") continue
+      if (previous.delivery === "live" && next.delivery !== "live") {
+        // An equal-time REST response can enrich a tick without removing its live marker.
+        const enriched = withMetadata(next, previous)
+        if (JSON.stringify(previous) !== JSON.stringify(enriched))
+          result[key] = enriched
+        continue
+      }
       if (
         previous.delivery === next.delivery &&
         Date.parse(next.receivedAt) < Date.parse(previous.receivedAt)
       )
         continue
     }
-    if (JSON.stringify(previous) !== JSON.stringify(next)) result[key] = next
+    const merged = withMetadata(previous, next)
+    if (JSON.stringify(previous) !== JSON.stringify(merged))
+      result[key] = merged
   }
   return Object.keys(result).length === Object.keys(current).length &&
     Object.keys(result).every((key) => result[key] === current[key])
