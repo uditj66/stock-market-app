@@ -19,13 +19,18 @@ import type {
 import type { Page, WebSocketRoute } from "@playwright/test"
 
 async function waitForAuthHydration(page: Page) {
-  // Confirm React state updates before filling controlled inputs during dev compilation.
-  await page
-    .getByRole("button", { name: "Create an account", exact: true })
-    .click()
-  await expect(
-    page.getByRole("heading", { name: "Create your Stox account", exact: true })
-  ).toBeVisible()
+  // A click before hydration can be lost while the dev server compiles the page.
+  const heading = page.getByRole("heading", {
+    name: "Create your Stox account",
+    exact: true,
+  })
+  await expect(async () => {
+    if (await heading.isVisible()) return
+    await page
+      .getByRole("button", { name: "Create an account", exact: true })
+      .click({ timeout: 1000 })
+    await expect(heading).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 15000 })
   await page
     .getByRole("button", { name: "Already have an account?", exact: true })
     .click()
