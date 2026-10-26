@@ -100,6 +100,10 @@
   --text-muted: var(--muted-foreground);
   --brand: var(--primary);
   --brand-contrast: var(--primary-foreground);
+  --chart-up: #00b386;
+  --chart-down: #ff6b3d;
+  --chart-gain-text: #087b5b;
+  --chart-loss-text: #b83a16;
   --gain: #087b5b;
   --loss: var(--negative);
   --neutral: var(--text-muted);
@@ -133,20 +137,22 @@
 }
 .dark {
   color-scheme: dark;
-  --background: #0c1515;
-  --foreground: #e5eeeb;
-  --card: #14201f;
+  --chart-gain-text: #00b386;
+  --chart-loss-text: #ff6b3d;
+  --background: #111111;
+  --foreground: #eeeeee;
+  --card: #181818;
   --primary: #53d5ab;
-  --primary-foreground: #0b2920;
-  --secondary: #1d2d2a;
-  --muted: #1a2927;
-  --muted-foreground: #9eb3ac;
-  --accent: #233e34;
+  --primary-foreground: #111111;
+  --secondary: #222222;
+  --muted: #222222;
+  --muted-foreground: #aaaaaa;
+  --accent: #222222;
   --gain: #53d5ab;
   --positive: var(--gain);
   --negative: #ff8290;
-  --sidebar: #101b1a;
-  --sidebar-accent: #233e34;
+  --sidebar: #181818;
+  --sidebar-accent: #222222;
   --chart-2: #83afff;
   --chart-3: #bea2ff;
   --chart-4: #efbe7a;
@@ -154,9 +160,9 @@
   --buy: #087b5b;
   --sell: #bd3541;
   --trade-foreground: #ffffff;
-  --border: #2b3d37;
-  --chart-grid: #263830;
-  --chart-crosshair: #92a69d;
+  --border: #303030;
+  --chart-grid: #303030;
+  --chart-crosshair: #999999;
 }
 @layer base {
   * {
@@ -192,18 +198,16 @@
 }
 @layer components {
   .stock-chart-panel {
-    --chart-up: var(--positive);
-    --chart-down: var(--negative);
     background: var(--card);
   }
   .index-chart-panel {
     background: transparent;
   }
   .chart-gain {
-    color: var(--chart-up, var(--positive));
+    color: var(--chart-gain-text);
   }
   .chart-loss {
-    color: var(--chart-down, var(--negative));
+    color: var(--chart-loss-text);
   }
   .chart-ranges [data-slot="toggle-group-item"] {
     min-width: 42px;

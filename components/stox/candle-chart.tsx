@@ -19,12 +19,16 @@ import {
   type MarketUnit,
 } from "@/lib/stox/market-format"
 import { formatPercent } from "@/lib/stox/format"
-import type { Candle } from "@/lib/stox/candles"
+import type { Candle, TradingSession } from "@/lib/stox/candles"
 import { chartUpdate } from "@/lib/stox/chart-update"
 import { CHART_INTERVALS, type ChartRange } from "@/lib/stox/chart-history"
 import { ChartDataTable } from "./chart-data-table"
-import { chartChange, chartDate } from "@/lib/stox/chart-inspection"
-
+import {
+  chartBaseline,
+  chartChange,
+  chartDate,
+  sessionTimeline,
+} from "@/lib/stox/chart-inspection"
 const axisTime = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
   hour: "2-digit",
@@ -37,7 +41,6 @@ const axisDate = new Intl.DateTimeFormat("en-IN", {
   month: "short",
   year: "numeric",
 })
-
 export const CandleChart = memo(function CandleChart({
   candles,
   line,
@@ -46,6 +49,9 @@ export const CandleChart = memo(function CandleChart({
   intraday = true,
   range = "1D",
   unit = "currency",
+  sessions,
+  interval = 1,
+  onInspect,
 }: {
   candles: Candle[]
   line: boolean
@@ -54,11 +60,23 @@ export const CandleChart = memo(function CandleChart({
   intraday?: boolean
   range?: ChartRange
   unit?: MarketUnit
+  sessions?: TradingSession[]
+  interval?: number
+  onInspect?: (candle: Candle | null) => void
 }) {
   const host = useRef<HTMLDivElement>(null)
   const tooltip = useRef<HTMLDivElement>(null)
   const marker = useRef<HTMLDivElement>(null)
-  const initialClose = useRef(candles[0]?.rangeStartClose ?? candles[0]?.close)
+  const baseline = chartBaseline(candles, range, previousClose)
+  const timeline = useMemo(
+    () =>
+      range === "1D" ? sessionTimeline(candles, sessions ?? [], interval) : [],
+    [candles, sessions, interval, range]
+  )
+  const timelineRef = useRef(timeline)
+  timelineRef.current = timeline
+  const inspectRef = useRef(onInspect)
+  inspectRef.current = onInspect
   const update = useRef<((rows: Candle[]) => void) | null>(null)
   const { resolvedTheme } = useTheme()
   const [hover, setHover] = useState<Candle | null>(null)
@@ -67,12 +85,11 @@ export const CandleChart = memo(function CandleChart({
     [candles]
   )
   const selected = (hover && candlesByTime.get(hover.time)) || candles.at(-1)
-
   useEffect(() => {
     if (!host.current) return
     const style = getComputedStyle(host.current)
-    const positive = style.getPropertyValue("--positive").trim()
-    const negative = style.getPropertyValue("--negative").trim()
+    const positive = style.getPropertyValue("--chart-up").trim()
+    const negative = style.getPropertyValue("--chart-down").trim()
     const subtle = style.getPropertyValue("--muted-foreground").trim()
     const chart = createChart(host.current, {
       autoSize: true,
@@ -97,9 +114,11 @@ export const CandleChart = memo(function CandleChart({
               ).format(new Date(time * 1000))
             : null,
         timeVisible: CHART_INTERVALS[range].timed,
-        rightOffset: 2,
+        rightOffset: 0,
+        shiftVisibleRangeOnNewBar: false,
         fixLeftEdge: true,
-        fixRightEdge: true,
+        // Future whitespace must remain visible beyond the last real candle.
+        fixRightEdge: false,
       },
       crosshair: {
         mode: CrosshairMode.Magnet,
@@ -123,8 +142,11 @@ export const CandleChart = memo(function CandleChart({
             : "",
         priceFormatter: (price: number) => formatMarketValue(price, unit),
       },
-      handleScroll: { vertTouchDrag: false },
+      handleScroll: false,
+      handleScale: false,
+      trackingMode: { exitMode: 0 },
     })
+    chart.timeScale().subscribeSizeChange(() => chart.timeScale().fitContent())
     const shared = { priceLineVisible: false, lastValueVisible: false }
     const series = line
       ? chart.addSeries(LineSeries, {
@@ -141,7 +163,6 @@ export const CandleChart = memo(function CandleChart({
           wickDownColor: negative,
           borderVisible: false,
         })
-    const baseline = previousClose ?? initialClose.current
     if (baseline != null) {
       series.createPriceLine({
         price: baseline,
@@ -163,7 +184,7 @@ export const CandleChart = memo(function CandleChart({
       .applyOptions({ scaleMargins: { top: 0.83, bottom: 0 } })
     let lookup = new Map<number, Candle>()
     const changeText = (c: Candle) => {
-      if (baseline == null) return ""
+      if (baseline == null) return "Return unavailable"
       const { change, percent } = chartChange(c.close, baseline)
       return `${formatMarketChange(change, unit)}${percent == null ? "" : ` (${formatPercent(percent)})`}`
     }
@@ -172,6 +193,7 @@ export const CandleChart = memo(function CandleChart({
         event.point && event.time
           ? (lookup.get(Number(event.time)) ?? null)
           : null
+      inspectRef.current?.(c)
       setHover((prior) => (prior?.time === c?.time ? prior : c))
       if (tooltip.current && marker.current) {
         tooltip.current.hidden = !c
@@ -194,15 +216,17 @@ export const CandleChart = memo(function CandleChart({
         }
       }
     })
-    let fitted = false
     let previous: Candle[] = []
+    let previousTimeline = ""
     update.current = (next) => {
       if (line)
         series.applyOptions({
           color:
-            (next.at(-1)?.close ?? 0) >= (baseline ?? next[0]?.close ?? 0)
-              ? positive
-              : negative,
+            baseline == null
+              ? subtle
+              : (next.at(-1)?.close ?? baseline) >= baseline
+                ? positive
+                : negative,
         })
       const change = chartUpdate(previous, next)
       previous = next
@@ -216,10 +240,25 @@ export const CandleChart = memo(function CandleChart({
         value: row.volume ?? 0,
         color: row.close >= row.open ? positive + "55" : negative + "55",
       })
-      if (change.replace) {
+      const timelineKey = timelineRef.current.join(",")
+      const hasFutureSlots = timelineRef.current.length > 0
+      const needsTimeSlot =
+        hasFutureSlots &&
+        change.changed.some((c) => {
+          const time = Math.floor(Date.parse(c.time) / 1000)
+          return !lookup.has(time) && !timelineRef.current.includes(time)
+        })
+      if (change.replace || timelineKey !== previousTimeline || needsTimeSlot) {
+        previousTimeline = timelineKey
         const rows = next.map(toRow)
         lookup = new Map(rows.map((row, n) => [row.time, next[n]]))
-        series.setData(rows)
+        const real = new Map(rows.map((row) => [Number(row.time), row]))
+        const times = [
+          ...new Set([...timelineRef.current, ...real.keys()]),
+        ].sort((a, b) => a - b)
+        series.setData(
+          times.map((time) => real.get(time) ?? { time: time as UTCTimestamp })
+        )
         histogram?.setData(
           rows.filter((row) => row.volume != null).map(volumeRow)
         )
@@ -227,27 +266,33 @@ export const CandleChart = memo(function CandleChart({
         for (const candle of change.changed) {
           const row = toRow(candle)
           lookup.set(row.time, candle)
-          series.update(row)
+          series.update(row, hasFutureSlots)
           histogram?.update(
             row.volume == null ? { time: row.time } : volumeRow(row)
           )
         }
       }
-      if (!fitted && next.length) {
-        chart.timeScale().fitContent()
-        fitted = true
-      }
+      if (next.length) chart.timeScale().fitContent()
     }
     return () => {
       update.current = null
+      inspectRef.current?.(null)
       chart.remove()
     }
-  }, [line, volume, resolvedTheme, previousClose, intraday, range, unit])
-
+  }, [line, volume, resolvedTheme, baseline, intraday, range, unit])
   useEffect(() => {
     update.current?.(candles)
-  }, [candles, line, volume, resolvedTheme, previousClose, intraday, unit])
-
+  }, [
+    candles,
+    timeline,
+    line,
+    volume,
+    resolvedTheme,
+    baseline,
+    intraday,
+    range,
+    unit,
+  ])
   return (
     <div className="flex flex-col gap-3">
       {!line && (
@@ -297,11 +342,26 @@ export const CandleChart = memo(function CandleChart({
           )}
         </div>
       )}
-      <div className="relative" data-testid="price-chart">
+      <div
+        className="relative"
+        data-testid="price-chart"
+        onPointerLeave={() => {
+          setHover(null)
+          inspectRef.current?.(null)
+          if (tooltip.current) tooltip.current.hidden = true
+          if (marker.current) marker.current.hidden = true
+        }}
+        onTouchEnd={() => {
+          setHover(null)
+          inspectRef.current?.(null)
+          if (tooltip.current) tooltip.current.hidden = true
+          if (marker.current) marker.current.hidden = true
+        }}
+      >
         <div
           ref={host}
           role="img"
-          aria-label={`${line ? "Line" : "Candlestick"} price chart, ${candles.length} candles. ${unit === "index" ? "Index points" : "Prices in rupees"}. Zoom and drag to explore.`}
+          aria-label={`${line ? "Line" : "Candlestick"} price chart, ${candles.length} candles. ${unit === "index" ? "Index points" : "Prices in rupees"}. Hover or touch to inspect prices. Full range shown.`}
           className="stock-chart-canvas w-full"
         />
         <div
@@ -317,6 +377,11 @@ export const CandleChart = memo(function CandleChart({
           className="pointer-events-none absolute z-10 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-4 ring-current/20"
         />
       </div>
+      {range === "1D" && !timeline.length && (
+        <p className="text-xs text-muted-foreground">
+          Session timing unavailable · Showing available prices
+        </p>
+      )}
       <ChartDataTable candles={candles} unit={unit} resetKey={range} />
       <span className="text-xs text-muted-foreground">
         {unit === "index" && "Index points · "}

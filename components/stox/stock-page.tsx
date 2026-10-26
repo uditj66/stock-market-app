@@ -18,6 +18,13 @@ import { Spinner } from "@/components/ui/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useLiveFeed } from "@/hooks/use-live-feed"
 import { useRemote } from "@/hooks/use-remote"
+import {
+  chartBaseline,
+  chartChange,
+  chartDate,
+} from "@/lib/stox/chart-inspection"
+import type { Candle } from "@/lib/stox/candles"
+import { formatMarketChange } from "@/lib/stox/market-format"
 import { mergeMinuteCandles } from "@/lib/stox/candles"
 import { type Fundamentals, type Instrument } from "@/lib/stox/catalogue"
 import {
@@ -38,21 +45,13 @@ import {
 } from "lucide-react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useChartHistory } from "@/hooks/use-chart-history"
 import { chartResources, chartKey } from "@/lib/stox/chart-resource"
 import { readMarketCache, writeMarketCache } from "@/lib/stox/market-storage"
 import { MarketOption, MarketSelect } from "./market-select"
 import { useMarketKeys, useStox } from "./provider"
-import {
-  MarketChange,
-  ErrorBox,
-  Loading,
-  Mark,
-  stamp,
-  useClock,
-} from "./ui-patterns"
-
+import { ErrorBox, Loading, Mark, stamp, useClock } from "./ui-patterns"
 const loadCandleChart = () =>
   import("./candle-chart").then((module) => module.CandleChart)
 export const CandleChart = dynamic(loadCandleChart, {
@@ -65,7 +64,6 @@ export const CandleChart = dynamic(loadCandleChart, {
     />
   ),
 })
-
 export function StockResolver({
   value,
   initial,
@@ -126,7 +124,6 @@ export function StockResolver({
     />
   )
 }
-
 export function StockPage({ instrument: i }: { instrument: Instrument }) {
   const { quotes, watch, account, notify } = useStox(),
     q = quotes[i.key],
@@ -208,7 +205,29 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
       : chartData?.sessionDate
   const today = marketDate(new Date())
   const previousClose =
-    range === "1D" && sessionDate === today ? q?.close : null
+    range === "1D" &&
+    sessionDate === today &&
+    q?.asOf &&
+    marketDate(q.asOf) === sessionDate
+      ? q.close
+      : null
+  const inspectionKey = `${i.key}:${range}:${resolution}:${line}:${showVolume}`
+  const [inspection, setInspection] = useState<{
+    key: string
+    candle: Candle | null
+  } | null>(null)
+  const onInspect = useCallback(
+    (candle: Candle | null) => setInspection({ key: inspectionKey, candle }),
+    [inspectionKey]
+  )
+  const inspected =
+    inspection?.key === inspectionKey && inspection.candle
+      ? candles.find((c) => c.time === inspection.candle?.time)
+      : null
+  const plotted = inspected ?? candles.at(-1)
+  const baseline = chartBaseline(candles, range, previousClose)
+  const performanceChange =
+    plotted && baseline != null ? chartChange(plotted.close, baseline) : null
   const isIndex = i.kind === "index"
   const value = (price: number | null | undefined) =>
     formatInstrumentValue(price, i.kind)
@@ -255,19 +274,43 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
         className="stock-quote-block flex flex-col gap-2"
         aria-label={isIndex ? "Index quote" : "Stock quote"}
       >
-        <p className="stock-main-price tabular-nums">{value(q?.price)}</p>
-        <div className="flex items-center gap-2">
-          <MarketChange
-            amount={q?.change}
-            percentage={q?.changePct}
-            unit={isIndex ? "index" : "currency"}
-          />
-          <span className="text-xs text-muted-foreground">Today</span>
+        <p className="stock-main-price tabular-nums">{value(plotted?.close)}</p>
+        <div
+          className="flex items-center gap-2"
+          data-testid="chart-return-summary"
+        >
+          <span
+            className={
+              performanceChange
+                ? performanceChange.change < 0
+                  ? "chart-loss"
+                  : "chart-gain"
+                : "text-muted-foreground"
+            }
+          >
+            {performanceChange
+              ? formatMarketChange(
+                  performanceChange.change,
+                  isIndex ? "index" : "currency",
+                  performanceChange.percent
+                )
+              : "Return unavailable"}
+          </span>
+          <span className="text-xs text-muted-foreground">{range}</span>
         </div>
+        <p
+          className="text-xs text-muted-foreground"
+          data-testid="chart-price-date"
+        >
+          {plotted
+            ? `${inspected ? "Inspecting" : "Chart price"} · ${chartDate(plotted, range)}`
+            : "Chart price unavailable"}
+        </p>
         <p
           className="text-xs text-muted-foreground"
           title={`Received ${stamp(q?.receivedAt)}`}
         >
+          Latest quote {value(q?.price)} ·{" "}
           {q?.cached
             ? "Cached quote"
             : live.state === "Market closed"
@@ -352,6 +395,9 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
                   line={line}
                   volume={showVolume && i.kind !== "index"}
                   previousClose={previousClose}
+                  sessions={chartSessions}
+                  interval={Number(resolution)}
+                  onInspect={onInspect}
                   intraday={range === "1D"}
                   range={range}
                   unit={isIndex ? "index" : "currency"}

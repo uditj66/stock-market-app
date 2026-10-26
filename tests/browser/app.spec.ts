@@ -662,6 +662,131 @@ test("stock groups persist in URLs and chart controls work", async ({
   ).toHaveCount(0)
 })
 
+test("investor chart session, returns, colors and fixed viewport", async ({
+  page,
+}, info) => {
+  await page.addInitScript(() => localStorage.setItem("theme", "dark"))
+  await page.route("**/api/market*", async (route) => {
+    const p = new URL(route.request().url()).searchParams
+    if (p.get("type") !== "history") return route.fallback()
+    const range = p.get("range")
+    return route.fulfill({
+      json: {
+        data: Array.from({ length: 30 }, (_, n) => ({
+          time: new Date(
+            Date.parse("2026-10-20T03:45:00Z") + n * 60000
+          ).toISOString(),
+          open: 100 + (range === "1M" ? -n : n),
+          high: 102 + (range === "1M" ? -n : n),
+          low: 99 + (range === "1M" ? -n : n),
+          close: 101 + (range === "1M" ? -n : n),
+          volume: 1000,
+          ...(range === "3Y" ? { rangeStartClose: 80 } : {}),
+        })),
+        sessions: [
+          { start: "2026-10-20T03:45:00Z", end: "2026-10-20T10:00:00Z" },
+        ],
+        sessionDate: "2026-10-20",
+      },
+    })
+  })
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  const plot = page.getByRole("img", { name: /Line price chart/ })
+  await expect(plot).toBeVisible()
+  await expect(page.getByTestId("chart-return-summary")).toContainText(
+    "Return unavailable"
+  )
+  const colors = await plot.evaluate((el) => {
+    const css = getComputedStyle(el)
+    return [
+      css.getPropertyValue("--chart-up").trim(),
+      css.getPropertyValue("--chart-down").trim(),
+      getComputedStyle(document.body).backgroundColor,
+    ]
+  })
+  expect(colors).toEqual(["#00b386", "#ff6b3d", "rgb(17, 17, 17)"])
+  await plot.scrollIntoViewIfNeeded()
+  const bounds = (await plot.boundingBox())!
+  // Thirty real minutes occupy only the beginning of a 375-minute session.
+  const inspect = () =>
+    page.mouse.move(
+      bounds.x + bounds.width * 0.04,
+      bounds.y + bounds.height * 0.5
+    )
+  await inspect()
+  await expect(page.getByRole("tooltip")).toBeVisible()
+  await expect(page.getByTestId("chart-price-date")).toContainText("Inspecting")
+  const original = await page.getByRole("tooltip").textContent()
+  await page.mouse.wheel(0, -400)
+  await plot.scrollIntoViewIfNeeded()
+  await inspect()
+  await expect(page.getByRole("tooltip")).toHaveText(original!)
+  await page.mouse.down()
+  await page.mouse.move(
+    bounds.x + bounds.width * 0.4,
+    bounds.y + bounds.height * 0.5
+  )
+  await page.mouse.up()
+  await inspect()
+  await expect(page.getByRole("tooltip")).toHaveText(original!)
+  await page.mouse.move(
+    bounds.x + bounds.width * 0.7,
+    bounds.y + bounds.height * 0.5
+  )
+  await expect(page.getByRole("tooltip")).toBeHidden()
+  await expect(page.getByTestId("chart-price-date")).toContainText(
+    "Chart price"
+  )
+  if (info.project.name === "mobile") {
+    const touch = await page.context().newCDPSession(page)
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [
+        {
+          x: bounds.x + bounds.width * 0.04,
+          y: bounds.y + bounds.height * 0.5,
+        },
+      ],
+    })
+    await expect(page.getByRole("tooltip")).toBeVisible()
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    })
+    await expect(page.getByRole("tooltip")).toBeHidden()
+    await expect(page.getByTestId("chart-price-date")).toContainText(
+      "Chart price"
+    )
+    await touch.detach()
+  }
+  await page.getByTestId("chart-range-1M").click()
+  await expect(page.getByTestId("chart-return-summary")).toContainText(
+    "−₹29.00 (28.71%)"
+  )
+  await expect(
+    page.getByTestId("chart-return-summary").locator(".chart-loss")
+  ).toHaveCSS("color", "rgb(255, 107, 61)")
+  await page.getByTestId("chart-range-1Y").click()
+  await expect(page.getByTestId("chart-return-summary")).toContainText(
+    "+₹29.00 (28.71%)"
+  )
+  await expect(page.getByTestId("chart-return-summary")).toContainText("1Y")
+  await page.getByTestId("chart-range-3Y").click()
+  await expect(page.getByTestId("chart-return-summary")).toContainText(
+    "+₹50.00 (62.50%)"
+  )
+  await page.screenshot({
+    path: `test-results/investor-chart-dark-${info.project.name}.png`,
+    fullPage: true,
+  })
+  await page.getByRole("button", { name: "Toggle theme", exact: true }).click()
+  await expect(page.locator("html")).toHaveClass(/light/)
+  await page.screenshot({
+    path: `test-results/investor-chart-light-${info.project.name}.png`,
+    fullPage: true,
+  })
+})
+
 test("chart ranges, hover, volume and unavailable states", async ({
   page,
 }, info) => {
