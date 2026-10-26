@@ -224,7 +224,7 @@ function ShellContent({
       <main id="main" tabIndex={-1} className="app-width workspace-main">
         {children}
       </main>
-      {path !== "/portfolio" && (
+      {path !== "/portfolio" && path !== "/" && (
         <footer className="app-width workspace-footer">
           Paper trading · No real orders
         </footer>

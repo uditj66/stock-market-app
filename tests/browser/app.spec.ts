@@ -135,6 +135,49 @@ async function mockMarket(page: Page) {
   await page.route("**/api/market*", async (route) => {
     const p = new URL(route.request().url()).searchParams,
       type = p.get("type") ?? "quotes"
+    const discoveryMeta = {
+      fetchedAt: new Date().toISOString(),
+      asOf: new Date().toISOString(),
+      stale: false,
+    }
+    if (type === "news")
+      return route.fulfill({
+        json: {
+          ...discoveryMeta,
+          data: Array.from({ length: 6 }, (_, n) => ({
+            headline: `Company update ${n + 1}`,
+            summary: "Latest company disclosure and market update.",
+            url: `https://example.test/news/${n}`,
+            publishedAt: new Date(Date.now() - n * 60000).toISOString(),
+            instruments: [listing.key],
+            companies: [listing],
+          })),
+        },
+      })
+    if (type === "mtf")
+      return route.fulfill({
+        json: {
+          ...discoveryMeta,
+          data: [
+            { instrument: listing, price: 100, changePct: 2, marginSaved: 20 },
+          ],
+        },
+      })
+    if (type === "sectors")
+      return route.fulfill({
+        json: {
+          ...discoveryMeta,
+          data: Array.from({ length: 8 }, (_, n) => ({
+            sector: n ? `Sector ${n}` : "Bank",
+            total: 12,
+            priced: 10,
+            gainers: 6,
+            losers: 3,
+            unchanged: 1,
+            averageChange: n ? -1.2 : 2.3,
+          })),
+        },
+      })
     if (type === "instrument") {
       const i = listings.find((i) => i.key === p.get("key"))
       return route.fulfill({
@@ -536,6 +579,7 @@ test("shared feed uses one socket through navigation and subscription changes", 
   await selectMarketOption(page, "Stock group", "Bank Nifty")
   await expect(page).toHaveURL(/universe=banknifty/)
   await page
+    .locator(".explore-movers")
     .getByRole("link", { name: "Canara Bank CANBK NSE", exact: true })
     .click()
   await expect(
@@ -613,14 +657,14 @@ test("stock groups persist in URLs and chart controls work", async ({
   await page.goto("/")
   await expect(
     page.getByRole("combobox", { name: "Stock group", exact: true })
-  ).toHaveText("Nifty 50")
+  ).toHaveText("Nifty 100")
   await expect(
     page.locator('[data-slot="table-body"] tr').first()
   ).toBeVisible()
   await page.getByRole("combobox", { name: "Stock group", exact: true }).focus()
   await page.keyboard.press("Space")
   await expect(
-    page.getByRole("option", { name: "Nifty 50", exact: true })
+    page.getByRole("option", { name: "Nifty 100", exact: true })
   ).toBeFocused()
   await page.keyboard.press("b")
   await page.keyboard.press("Enter")
@@ -632,7 +676,11 @@ test("stock groups persist in URLs and chart controls work", async ({
   await expect(
     page.getByRole("combobox", { name: "Stock group", exact: true })
   ).toHaveText("Bank Nifty")
-  await expect(page.getByText(/Snapshot rankings — as of/)).toBeVisible()
+  await expect(
+    page
+      .getByRole("region", { name: "Top movers today", exact: true })
+      .getByText(/Snapshot rankings/)
+  ).toBeVisible()
   await page.getByRole("link", { name: "View all matching listings" }).click()
   await expect(page).toHaveURL(/universe=banknifty/)
   await expect(
@@ -1095,7 +1143,9 @@ test("index pages use points and a full-width research layout", async ({
   ).toBeVisible()
   await page.goto("/")
   for (const i of indices) {
-    const card = page.locator(".index-card").filter({ hasText: i.symbol })
+    const card = page
+      .locator(".explore-index-item")
+      .filter({ hasText: i.symbol })
     await expect(card).toContainText("100.00")
     await expect(card).not.toContainText("₹")
   }
@@ -1398,7 +1448,7 @@ test("iteration 4 responsive shell evidence", async ({ page }, info) => {
     await page.setViewportSize({ width, height: 1000 })
     await page.goto("/")
     await expect(
-      page.getByRole("heading", { name: "Across the market" })
+      page.getByRole("heading", { name: "Top movers today" })
     ).toBeVisible()
     await expect(
       page.locator('[data-slot="table-body"] tr').first()
@@ -1751,15 +1801,15 @@ test("top and mobile navigation and custom controls", async ({
   await expect(page.getByLabel("Active filters")).toContainText("BSE")
 })
 
-test("iteration 3 Explore rows, discovery keyboard and sticky rail", async ({
+test("iteration 3 Explore rows, discovery keyboard and Holdings summary", async ({
   page,
 }, info) => {
   await page.goto("/")
   const table = page.locator(".explore-table")
   const row = table.locator("tbody tr").first()
   await expect(row).toBeVisible()
-  await expect(table.getByRole("columnheader")).toHaveCount(3)
-  await expect(row.getByRole("cell")).toHaveCount(3)
+  await expect(table.getByRole("columnheader")).toHaveCount(5)
+  await expect(row.getByRole("cell")).toHaveCount(5)
   await expect(row.locator(".explore-price")).toHaveText("₹100.00")
   await expect(row.locator(".market-change")).toHaveText("+₹2.00 (2.00%)")
   await expect(row.getByRole("link").locator("span.text-xs")).toHaveText(
@@ -1778,7 +1828,7 @@ test("iteration 3 Explore rows, discovery keyboard and sticky rail", async ({
       .locator(".market-change")
       .evaluate((el) => getComputedStyle(el).fontSize)
   ).toBe("13px")
-  const indexCards = page.locator(".explore-indices .index-card")
+  const indexCards = page.locator(".explore-index-strip .explore-index-item")
   await expect(indexCards).toHaveCount(3)
   await expect(indexCards.first().locator(".market-change")).toHaveText(
     "+2.00 (2.00%)"
@@ -1788,11 +1838,12 @@ test("iteration 3 Explore rows, discovery keyboard and sticky rail", async ({
   )
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1)
   await expect(
-    page.locator(".explore-portfolio-rail > [data-slot=card]")
+    page.locator(".explore-holdings > [data-slot=card]")
   ).toHaveCount(1)
   const presets = page.getByRole("group", { name: "Discovery preset" })
   await presets.getByRole("button", { name: "Gainers", exact: true }).focus()
-  await page.keyboard.press("ArrowLeft")
+  await page.keyboard.press("ArrowRight")
+  await page.keyboard.press("ArrowRight")
   await expect(
     presets.getByRole("button", { name: "Active", exact: true })
   ).toBeFocused()
@@ -1808,18 +1859,288 @@ test("iteration 3 Explore rows, discovery keyboard and sticky rail", async ({
     const select = (await filter.boundingBox())!
     expect(Math.abs(select.y - chips.y)).toBeLessThanOrEqual(8)
     expect(select.x).toBeGreaterThan(chips.x + chips.width)
-    await page.evaluate(() => scrollTo(0, 600))
-    const rail = (await page.locator(".explore-portfolio-rail").boundingBox())!
-    const header = (await page.locator(".top-shell").boundingBox())!
-    expect(rail.y).toBeGreaterThanOrEqual(header.height)
-    expect(
-      (await table.getByRole("columnheader").first().boundingBox())!.y
-    ).toBeGreaterThanOrEqual(header.height - 1)
   }
   await page.evaluate(() => scrollTo(0, 0))
   await row.getByRole("link").focus()
   await page.keyboard.press("Enter")
   await expect(page).toHaveURL(new RegExp(encodeURIComponent(listing.key)))
+})
+
+test("Explore discovery sections, news recovery, sectors and recently viewed", async ({
+  page,
+}) => {
+  let failNews = false
+  await page.route("**/api/market?type=news", (route) =>
+    failNews
+      ? route.fulfill({
+          status: 503,
+          json: { error: { message: "News temporarily unavailable" } },
+        })
+      : route.fallback()
+  )
+  await page.goto("/")
+  await expect(
+    page.getByRole("combobox", { name: "Stock group", exact: true })
+  ).toContainText("Nifty 100")
+  await expect(
+    page.getByRole("region", { name: "Recently viewed", exact: true })
+  ).toHaveCount(0)
+  await expect(page.locator(".workspace-footer")).toHaveCount(0)
+  const news = page.getByRole("region", {
+    name: "Stocks in the news",
+    exact: true,
+  })
+  await expect(news.locator('[data-slot="card"]')).toHaveCount(4)
+  await news.getByRole("button", { name: "See more news", exact: true }).click()
+  await expect(news.locator('[data-slot="card"]')).toHaveCount(6)
+  await expect(
+    news.getByRole("link", { name: /Company update 1/ })
+  ).toHaveAttribute("rel", "noopener noreferrer")
+  await page
+    .getByRole("button", { name: "See all sectors", exact: true })
+    .click()
+  const sheet = page.getByRole("dialog", { name: "All sectors", exact: true })
+  await expect(
+    sheet.getByRole("link", { name: "Bank", exact: true })
+  ).toHaveAttribute("href", "/screener?companies=true&sector=Bank")
+  await expect(sheet.locator("tbody tr")).toHaveCount(8)
+  await page.keyboard.press("Escape")
+  await expect(
+    page.getByRole("button", { name: "See all sectors", exact: true })
+  ).toBeFocused()
+  failNews = true
+  await page.reload()
+  await expect(news.getByRole("alert")).toContainText(
+    "News temporarily unavailable"
+  )
+  await expect(
+    page
+      .getByRole("region", { name: "MTF-eligible stocks", exact: true })
+      .getByText("Margin saved:", { exact: false })
+  ).toBeVisible()
+  failNews = false
+  await news.getByRole("button", { name: "Retry", exact: true }).click()
+  await expect(news.locator('[data-slot="card"]')).toHaveCount(4)
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  await expect(
+    page.getByRole("heading", { name: displayName(listing.name), exact: true })
+  ).toBeVisible()
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem("stox:recently-viewed:v1") ?? "[]")
+            .length
+      )
+    )
+    .toBe(1)
+  await page.goto("/")
+  const recent = page.getByRole("region", {
+    name: "Recently viewed",
+    exact: true,
+  })
+  await expect(recent.getByRole("link")).toHaveCount(1)
+  await expect(recent.getByRole("link")).toHaveAttribute(
+    "href",
+    `/stocks/${encodeURIComponent(listing.key)}`
+  )
+  await page.reload()
+  await expect(recent.getByRole("link")).toHaveCount(1)
+})
+
+test("Explore discovery responsive evidence", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop")
+  test.setTimeout(180000)
+  feeds.get(page)!.live = false
+  await page.addInitScript(
+    (value) =>
+      localStorage.setItem("stox:recently-viewed:v1", JSON.stringify(value)),
+    [listing, listings[2]]
+  )
+  for (const theme of ["dark", "light"]) {
+    await page.goto("/")
+    await page.evaluate((value) => localStorage.setItem("theme", value), theme)
+    for (const width of [360, 768, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 1000 })
+      await page.goto("/")
+      await expect(page.locator("html")).toHaveClass(new RegExp(theme))
+      await expect(
+        page
+          .getByRole("region", { name: "Stocks in the news", exact: true })
+          .locator('[data-slot="card"]')
+      ).toHaveCount(4)
+      await expect(page.locator(".explore-movers tbody tr")).toHaveCount(6)
+      await expect(page.locator(".workspace-footer")).toHaveCount(0)
+      await page.locator(".explore-movers").scrollIntoViewIfNeeded()
+      await expect(page.locator(".explore-sparkline svg")).toHaveCount(6)
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth
+        )
+      ).toBe(true)
+      const main = (await page.locator(".explore-main").boundingBox())!,
+        summary = (await page.locator(".explore-holdings").boundingBox())!
+      if (width >= 1200) {
+        expect(summary.width).toBe(320)
+        expect(summary.x - main.x - main.width).toBe(24)
+      } else expect(summary.y + summary.height).toBeLessThanOrEqual(main.y)
+      await page.evaluate(() =>
+        window.scrollTo({ top: 0, behavior: "instant" })
+      )
+      await page.screenshot({
+        path: info.outputPath(`explore-${theme}-${width}.png`),
+        fullPage: true,
+      })
+    }
+  }
+})
+
+test("Explore watchlist actions, filter transitions and unavailable charts", async ({
+  page,
+}) => {
+  await signIntoPortfolio(page, emptyAccount())
+  await page.goto("/")
+  const movers = page.getByRole("region", {
+    name: "Top movers table",
+    exact: true,
+  })
+  const saved = movers.getByRole("button", {
+    name: "Add CANBK NSE to watchlist",
+    exact: true,
+  })
+  await saved.click()
+  await expect(
+    movers.getByRole("button", {
+      name: "Remove CANBK NSE from watchlist",
+      exact: true,
+    })
+  ).toHaveAttribute("aria-pressed", "true")
+  const presets = page.getByRole("group", {
+    name: "Discovery preset",
+    exact: true,
+  })
+  await presets.getByRole("button", { name: "Losers", exact: true }).click()
+  await expect(page).toHaveURL(/sort=losers/)
+  await expect(
+    presets.getByRole("button", { name: "Losers", exact: true })
+  ).toHaveAttribute("aria-pressed", "true")
+  await selectMarketOption(page, "Stock group", "Bank Nifty")
+  await expect(page).toHaveURL(/universe=banknifty/)
+  await page
+    .getByRole("link", { name: "View all matching listings", exact: true })
+    .click()
+  await expect(page).toHaveURL(/screener.*sort=losers.*universe=banknifty/)
+  await page.route("**/api/market?type=history*", (route) =>
+    route.fulfill({ json: { data: [] } })
+  )
+  await page.goto("/")
+  await movers.scrollIntoViewIfNeeded()
+  await expect(
+    movers.getByText("Unavailable", { exact: true }).first()
+  ).toBeVisible()
+  await expect(movers.locator(".explore-sparkline svg")).toHaveCount(0)
+})
+
+test("Explore tolerates blocked recently viewed storage", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "stox:recently-viewed:v1") throw new Error("Storage blocked")
+      return original.call(this, key, value)
+    }
+  })
+  await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
+  await expect(
+    page.getByRole("heading", { name: displayName(listing.name), exact: true })
+  ).toBeVisible()
+  await page.goto("/")
+  await expect(
+    page.getByRole("heading", { name: "Top movers today", exact: true })
+  ).toBeVisible()
+  await expect(
+    page.getByRole("region", { name: "Recently viewed", exact: true })
+  ).toHaveCount(0)
+})
+
+test("Explore discovery empty, loading and failed modules remain contained", async ({
+  page,
+}, info) => {
+  test.setTimeout(120000)
+  let state = "empty",
+    release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route("**/api/market*", async (route) => {
+    const type = new URL(route.request().url()).searchParams.get("type")
+    if (!["screen", "news", "mtf", "sectors"].includes(type ?? ""))
+      return route.fallback()
+    if (state === "loading") await held
+    if (state === "failed")
+      return route.fulfill({
+        status: 503,
+        json: { error: { message: "Research section unavailable" } },
+      })
+    return route.fulfill({
+      json: {
+        data: [],
+        coverage: fixtureCoverage,
+        total: 0,
+        fetchedAt: new Date().toISOString(),
+        asOf: null,
+        stale: false,
+      },
+    })
+  })
+  for (const theme of ["dark", "light"]) {
+    for (const width of [360, 1280]) {
+      await page.setViewportSize({ width, height: 1000 })
+      await page.goto("/")
+      await page.evaluate(
+        (value) => localStorage.setItem("theme", value),
+        theme
+      )
+      await page.reload()
+      await expect(
+        page.getByText("No matching listings", { exact: true })
+      ).toBeVisible()
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth
+        )
+      ).toBe(true)
+      await page.screenshot({
+        path: info.outputPath(`explore-empty-${theme}-${width}.png`),
+        fullPage: true,
+      })
+    }
+  }
+  state = "failed"
+  await page.reload()
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Research section unavailable" })
+  ).toHaveCount(6)
+  await expect(
+    page.getByRole("heading", { name: "Explore", exact: true })
+  ).toBeVisible()
+  await page.screenshot({
+    path: info.outputPath("explore-failed.png"),
+    fullPage: true,
+  })
+  state = "loading"
+  await page.reload()
+  await expect(
+    page.getByRole("status", { name: "Loading discovery section", exact: true })
+  ).toHaveCount(6)
+  await page.screenshot({
+    path: info.outputPath("explore-loading.png"),
+    fullPage: true,
+  })
+  state = "empty"
+  release()
+  await expect(
+    page.getByText("No matching listings", { exact: true })
+  ).toBeVisible()
 })
 
 test("stock research matches the flat performance and fundamentals layout", async ({

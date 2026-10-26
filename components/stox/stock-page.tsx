@@ -53,6 +53,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useChartHistory } from "@/hooks/use-chart-history"
 import { chartResources, chartKey } from "@/lib/stox/chart-resource"
 import { readMarketCache, writeMarketCache } from "@/lib/stox/market-storage"
+import { rememberInstrument } from "@/lib/stox/recently-viewed"
 import { MarketOption, MarketSelect } from "./market-select"
 import { useMarketKeys, useStox } from "./provider"
 import { ErrorBox, Loading, Mark, stamp, useClock } from "./ui-patterns"
@@ -110,12 +111,14 @@ export function StockResolver({
     initial ??
     (cachedInstrument?.key === value ? cachedInstrument : null)
   useEffect(() => {
-    if (remote.data?.data)
+    if (remote.data?.data) {
+      rememberInstrument(remote.data.data)
       void writeMarketCache(
         `instrument:${remote.data.data.key}`,
         "instrument",
         remote.data.data
       )
+    }
   }, [remote.data])
   return i ? (
     <StockPage instrument={i} />

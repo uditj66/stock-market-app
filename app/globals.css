@@ -1014,10 +1014,96 @@
 .explore-workspace a.text-primary:hover {
   text-decoration: underline;
 }
-@media (min-width: 1024px) {
-  .explore-portfolio-rail {
-    position: sticky;
-    top: calc(var(--shell-header-height) + var(--space-6));
+/* Explore discovery keeps optional research modules independent and contained. */
+.explore-index-strip, .explore-recent-strip {
+  display: flex;
+  gap: var(--space-6);
+  min-width: 0;
+  overflow-x: auto;
+  padding-block: var(--space-3);
+}
+.explore-index-strip {
+  border-block: 1px solid var(--border);
+}
+.explore-index-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  min-height: var(--touch-target);
+  font-size: var(--text-meta);
+  white-space: nowrap;
+}
+.explore-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "holdings" "main" "tools";
+  align-items: start;
+  gap: var(--space-6);
+}
+.explore-main { grid-area: main; }
+.explore-holdings { grid-area: holdings; min-width: 0; }
+.explore-tools { grid-area: tools; min-width: 0; }
+.explore-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.explore-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.explore-stock-card { min-width: 0; }
+.explore-stock-card > [data-slot="card"] { height: 100%; }
+.explore-stock-card [data-slot="card-header"] { gap: var(--space-2); }
+.explore-stock-card [data-slot="card-title"] { min-height: 2.8em; }
+.explore-stock-card:hover > [data-slot="card"] { outline: 1px solid var(--primary); }
+.explore-recent-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 88px;
+  min-width: 0;
+}
+.explore-recent-item > span { max-width: 100%; }
+.explore-movers, .explore-sector-table {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+.explore-movers { overflow: auto; }
+.explore-movers [data-slot="table-container"] { overflow: visible; }
+.explore-movers .explore-table { min-width: 680px; }
+.explore-movers .explore-table [data-slot="table-head"] { top: 0; }
+.explore-movers .explore-table [data-slot="table-cell"] { height: var(--row-height); }
+.explore-chart-column { width: 110px; }
+.explore-volume-column { width: 100px; }
+.explore-sparkline { display: block; width: 100px; min-height: 30px; }
+.explore-sparkline svg { display: block; width: 100px; height: 30px; }
+.explore-breadth {
+  display: flex;
+  height: 4px;
+  margin-top: var(--space-2);
+  background: var(--muted);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+}
+.explore-breadth > span:first-child { background: var(--positive); }
+.explore-breadth > span:last-child { background: var(--negative); }
+.explore-news-grid { display: grid; gap: var(--space-4); }
+@media (min-width: 640px) {
+  .explore-card-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .explore-news-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1200px) {
+  .explore-workspace {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-areas: "main holdings" "main tools";
+    grid-template-rows: auto 1fr;
   }
 }
 @media (max-width: 767px) {

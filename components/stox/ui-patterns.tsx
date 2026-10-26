@@ -347,11 +347,13 @@ export function StockTable({
   ratios = false,
   layout = "standard",
   emptyAction,
+  sparkline,
 }: {
   list: (Instrument | ScreenRow)[]
   ratios?: boolean
   layout?: "standard" | "explore"
   emptyAction?: React.ReactNode
+  sparkline?: (instrument: Instrument) => React.ReactNode
 }) {
   const { quotes, account, watch, notify } = useStox()
   const stacked = layout === "explore"
@@ -369,17 +371,21 @@ export function StockTable({
       {stacked && (
         <colgroup>
           <col />
+          {sparkline && <col className="explore-chart-column" />}
           <col className="explore-price-column" />
+          {sparkline && <col className="explore-volume-column" />}
           <col className="explore-bookmark-column" />
         </colgroup>
       )}
       <TableHeader>
         <TableRow>
           <TableHead>Company</TableHead>
+          {sparkline && <TableHead>Intraday trend</TableHead>}
           <TableHead className="text-right">
             {stacked ? "Price / 1D change" : "Price"}
           </TableHead>
           {!stacked && <TableHead className="text-right">1D change</TableHead>}
+          {sparkline && <TableHead className="text-right">Volume</TableHead>}
           {ratios && (
             <>
               <TableHead className="text-right">P/E</TableHead>
@@ -426,6 +432,7 @@ export function StockTable({
                   </span>
                 </Link>
               </TableCell>
+              {sparkline && <TableCell>{sparkline(i)}</TableCell>}
               <TableCell className="text-right font-medium tabular-nums">
                 <span className={stacked ? "explore-price" : undefined}>
                   {formatInstrumentValue(
@@ -448,6 +455,11 @@ export function StockTable({
                       ratios ? row.changePct : (q?.changePct ?? row.changePct)
                     }
                   />
+                </TableCell>
+              )}
+              {sparkline && (
+                <TableCell className="text-right tabular-nums">
+                  {formatVolume(q?.volume ?? row.volume)}
                 </TableCell>
               )}
               {ratios && (

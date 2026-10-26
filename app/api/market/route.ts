@@ -19,6 +19,11 @@ import {
   type ChartRange,
 } from "@/lib/stox/chart-history"
 import { after } from "next/server"
+import {
+  discoveryNews,
+  discoveryMtf,
+  discoverySectors,
+} from "@/lib/stox/discovery-server"
 export const maxDuration = 60
 export async function GET(request: Request) {
   const started = performance.now()
@@ -26,6 +31,14 @@ export async function GET(request: Request) {
     const p = new URL(request.url).searchParams,
       type = p.get("type") ?? "quotes",
       page = pageSchema.parse(p.get("page") ?? 1)
+    if (["news", "mtf", "sectors"].includes(type)) {
+      const result = await (type === "news"
+        ? discoveryNews()
+        : type === "mtf"
+          ? discoveryMtf()
+          : discoverySectors())
+      return Response.json(result, { headers: { "Cache-Control": "no-store" } })
+    }
     if (type === "search") {
       const q = (p.get("q") ?? "").trim(),
         exchange = p.get("exchange") ?? "",
