@@ -125,8 +125,8 @@ export async function GET(request: Request) {
     if (type !== "quotes")
       throw new AppError("INVALID_INPUT", "Unknown market request.")
     const listed = await instrumentsByKeys(keys)
-    const data = await quotes(listed.map((i) => i.key))
-    const [nse, bse] = await Promise.all([
+    const [data, nse, bse] = await Promise.all([
+      quotes(listed.map((i) => i.key)),
       marketSession("NSE"),
       marketSession("BSE"),
     ])
