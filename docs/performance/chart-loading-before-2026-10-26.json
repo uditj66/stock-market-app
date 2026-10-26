@@ -1,0 +1,883 @@
+{
+  "measuredAt": "2026-10-26T16:50:48.608Z",
+  "base": "https://stock-market-app-lyart-chi.vercel.app",
+  "note": "Two animation frames after chart canvas mount or data readiness indicate a rendering opportunity, not a verified paint timestamp. No throttling. Fresh browser context per instrument.",
+  "results": [
+    {
+      "key": "BSE_INDEX|SENSEX",
+      "initial": {
+        "mounted": 1760,
+        "frameOpportunity": 1855.1000000238419,
+        "longTasks": [
+          {
+            "start": 667.1999999880791,
+            "duration": 59
+          },
+          {
+            "start": 726.8000000119209,
+            "duration": 100
+          },
+          {
+            "start": 849.8000000119209,
+            "duration": 69
+          },
+          {
+            "start": 1550.800000011921,
+            "duration": 63
+          },
+          {
+            "start": 1759.8999999761581,
+            "duration": 79
+          }
+        ],
+        "navigation": [
+          {
+            "responseStart": 132,
+            "domContentLoaded": 523.5
+          }
+        ],
+        "resources": [
+          {
+            "path": "/_next/static/immutable/chunks/0ykyzfd0mwwu3.js",
+            "start": 455.69999998807907,
+            "duration": 53.10000002384186,
+            "bytes": 8510
+          },
+          {
+            "path": "/_next/static/immutable/chunks/1vfex4790r9tg.js",
+            "start": 455.89999997615814,
+            "duration": 64.70000004768372,
+            "bytes": 45149
+          },
+          {
+            "path": "/_next/static/immutable/chunks/3s7w52yf50pn7.js",
+            "start": 455.89999997615814,
+            "duration": 73.70000004768372,
+            "bytes": 73427
+          },
+          {
+            "path": "/_next/static/immutable/chunks/turbopack-1cvbnb3nlabgn.js",
+            "start": 456,
+            "duration": 62.10000002384186,
+            "bytes": 4130
+          },
+          {
+            "path": "/_next/static/immutable/chunks/18magfhs95caj.js",
+            "start": 456.10000002384186,
+            "duration": 51.799999952316284,
+            "bytes": 8069
+          },
+          {
+            "path": "/_next/static/immutable/chunks/0_iuj_qi5q132.js",
+            "start": 456.30000001192093,
+            "duration": 73.09999996423721,
+            "bytes": 580
+          },
+          {
+            "path": "/_next/static/immutable/chunks/207cpsoky4qrc.js",
+            "start": 456.30000001192093,
+            "duration": 91.89999997615814,
+            "bytes": 73332
+          },
+          {
+            "path": "/_next/static/immutable/chunks/2ja4q9f_6xodj.js",
+            "start": 456.39999997615814,
+            "duration": 70.90000003576279,
+            "bytes": 16578
+          },
+          {
+            "path": "/_next/static/immutable/chunks/2fl-10sxxqne_.js",
+            "start": 456.5,
+            "duration": 69.10000002384186,
+            "bytes": 3457
+          },
+          {
+            "path": "/_next/static/immutable/chunks/01z87r-8wiab7.js",
+            "start": 456.60000002384186,
+            "duration": 65.89999997615814,
+            "bytes": 5237
+          },
+          {
+            "path": "/_next/static/immutable/chunks/1cv0y991rqnqo.js",
+            "start": 456.69999998807907,
+            "duration": 67,
+            "bytes": 6970
+          },
+          {
+            "path": "/_next/static/immutable/chunks/0pz7id-u2iu38.js",
+            "start": 456.80000001192093,
+            "duration": 76.5,
+            "bytes": 151580
+          },
+          {
+            "path": "/_next/static/immutable/chunks/39gow6_5hid-r.js",
+            "start": 907.8000000119209,
+            "duration": 36.80000001192093,
+            "bytes": 1427
+          },
+          {
+            "path": "/_next/static/immutable/chunks/2-q2zt0-whlu4.js",
+            "start": 908.6000000238419,
+            "duration": 39.39999997615814,
+            "bytes": 58726
+          },
+          {
+            "path": "/api/market?type=history&key=BSE_INDEX%7CSENSEX&range=1D&format=candles&interval=1",
+            "start": 911.3999999761581,
+            "duration": 204.10000002384186,
+            "bytes": 7437
+          },
+          {
+            "path": "/api/market?type=instrument&key=BSE_INDEX%7CSENSEX&metadataOnly=true",
+            "start": 932.6000000238419,
+            "duration": 615.6999999880791,
+            "bytes": 188
+          },
+          {
+            "path": "/feeaa1a274372e3e/script.js",
+            "start": 970.5,
+            "duration": 60.60000002384186,
+            "bytes": 4746
+          },
+          {
+            "path": "/api/market?type=instrument&key=BSE_INDEX%7CSENSEX",
+            "start": 1634.3999999761581,
+            "duration": 100.90000003576279,
+            "bytes": 203
+          }
+        ]
+      },
+      "ranges": [
+        {
+          "range": "1W",
+          "dataReadyMs": 188.29999995231628,
+          "clickToFrameOpportunityMs": 413.4000000357628
+        },
+        {
+          "range": "1M",
+          "dataReadyMs": 250.19999998807907,
+          "clickToFrameOpportunityMs": 370.69999998807907
+        },
+        {
+          "range": "1D",
+          "dataReadyMs": 14,
+          "clickToFrameOpportunityMs": 131.30000001192093
+        },
+        {
+          "range": "1W",
+          "dataReadyMs": 12.699999988079071,
+          "clickToFrameOpportunityMs": 125
+        }
+      ],
+      "errors": []
+    },
+    {
+      "key": "NSE_INDEX|Nifty 50",
+      "initial": {
+        "mounted": 1301.9000000357628,
+        "frameOpportunity": 1379.7000000476837,
+        "longTasks": [
+          {
+            "start": 506.5,
+            "duration": 97
+          },
+          {
+            "start": 638.7000000476837,
+            "duration": 57
+          },
+          {
+            "start": 697.9000000357628,
+            "duration": 123
+          },
+          {
+            "start": 862.7000000476837,
+            "duration": 80
+          },
+          {
+            "start": 1041.800000011921,
+            "duration": 51
+          },
+          {
+            "start": 1301.7000000476837,
+            "duration": 55
+          }
+        ],
+        "navigation": [
+          {
+            "responseStart": 94.40000003576279,
+            "domContentLoaded": 504.30000001192093
+          }
+        ],
+        "resources": [
+          {
+            "path": "/_next/static/immutable/chunks/0ykyzfd0mwwu3.js",
+            "start": 353.60000002384186,
+            "duration": 52.10000002384186,
+            "bytes": 8510
+          },
+          {
+            "path": "/_next/static/immutable/chunks/3s7w52yf50pn7.js",
+            "start": 353.7000000476837,
+            "duration": 69.59999996423721,
+            "bytes": 73427
+          },
+          {
+            "path": "/_next/static/immutable/chunks/1vfex4790r9tg.js",
+            "start": 353.80000001192093,
+            "duration": 88.69999998807907,
+            "bytes": 45149
+          },
+          {
+            "path": "/_next/static/immutable/chunks/turbopack-1cvbnb3nlabgn.js",
+            "start": 354,
+            "duration": 67.10000002384186,
+            "bytes": 4130
+          },
+          {
+            "path": "/_next/static/immutable/chunks/18magfhs95caj.js",
+            "start": 354.2000000476837,
+            "duration": 74.09999996423721,
+            "bytes": 8069
+          },
+          {
+            "path": "/_next/static/immutable/chunks/207cpsoky4qrc.js",
+            "start": 354.2000000476837,
+            "duration": 80.19999998807907,
+            "bytes": 73332
+          },
+          {
+            "path": "/_next/static/immutable/chunks/0_iuj_qi5q132.js",
+            "start": 354.30000001192093,
+            "duration": 77.69999998807907,
+            "bytes": 580
+          },
+          {
+            "path": "/_next/static/immutable/chunks/2fl-10sxxqne_.js",
+            "start": 354.4000000357628,
+            "duration": 82.19999998807907,
+            "bytes": 3457
+          },
+          {
+            "path": "/_next/static/immutable/chunks/2ja4q9f_6xodj.js",
+            "start": 354.4000000357628,
+            "duration": 76.80000001192093,
+            "bytes": 16578
+          },
+          {
+            "path": "/_next/static/immutable/chunks/01z87r-8wiab7.js",
+            "start": 354.60000002384186,
+            "duration": 78.39999997615814,
+            "bytes": 5237
+          },
+          {
+            "path": "/_next/static/immutable/chunks/1cv0y991rqnqo.js",
+            "start": 354.7000000476837,
+            "duration": 75.5,
+            "bytes": 6970
+          },
+          {
+            "path": "/_next/static/immutable/chunks/0pz7id-u2iu38.js",
+            "start": 354.7000000476837,
+            "duration": 84.59999996423721,
+            "bytes": 151580
+          },
+          {
+            "path": "/_next/static/immutable/chunks/39gow6_5hid-r.js",
+            "start": 930,
+            "duration": 39.30000001192093,
+            "bytes": 1427
+          },
+          {
+            "path": "/_next/static/immutable/chunks/2-q2zt0-whlu4.js",
+            "start": 931.6000000238419,
+            "duration": 38.80000001192093,
+            "bytes": 58726
+          },
+          {
+            "path": "/api/market?type=history&key=NSE_INDEX%7CNifty%2050&range=1D&format=candles&interval=1",
+            "start": 934.7000000476837,
+            "duration": 190.5,
+            "bytes": 6548
+          },
+          {
+            "path": "/api/market?keys=BSE_INDEX%7CSENSEX%2CNSE_INDEX%7CNifty%2050%2CNSE_INDEX%7CNifty%20Bank",
+            "start": 942.9000000357628,
+            "duration": 181.30000001192093,
+            "bytes": 607
+          },
+          {
+            "path": "/api/market?type=instrument&key=NSE_INDEX%7CNifty%2050&metadataOnly=true",
+            "start": 958.1000000238419,
+            "duration": 79.80000001192093,
+            "bytes": 193
+          },
+          {
+            "path": "/feeaa1a274372e3e/script.js",
+            "start": 984.8000000119209,
+            "duration": 41.19999998807907,
+            "bytes": 4746
+          },
+          {
+            "path": "/api/market?type=instrument&key=NSE_INDEX%7CNifty%2050",
+            "start": 1115.7000000476837,
+            "duration": 158,
+            "bytes": 205
+          }
+        ]
+      },
+      "ranges": [
+        {
+          "range": "1W",
+          "dataReadyMs": 359.89999997615814,
+          "clickToFrameOpportunityMs": 484.19999998807907
+        },
+        {
+          "range": "1M",
+          "dataReadyMs": 165,
+          "clickToFrameOpportunityMs": 255.30000001192093
+        },
+        {
+          "range": "1D",
+          "dataReadyMs": 17.5,
+          "clickToFrameOpportunityMs": 174.69999998807907
+        },
+        {
+          "range": "1W",
+          "dataReadyMs": 10.700000047683716,
+          "clickToFrameOpportunityMs": 110.39999997615814
+        }
+      ],
+      "errors": []
+    },
+    {
+      "key": "NSE_INDEX|Nifty Bank",
+      "initial": {
+        "mounted": 1222.300000011921,
+        "frameOpportunity": 1292.699999988079,
+        "longTasks": [
+          {
+            "start": 303.89999997615814,
+            "duration": 98
+          },
+          {
+            "start": 470,
+            "duration": 59
+          },
+          {
+            "start": 531,
+            "duration": 125
+          },
+          {
+            "start": 733.0999999642372,
+            "duration": 96
+          },
+          {
+            "start": 1222.199999988079,
+            "duration": 58
+          }
+        ],
+        "navigation": [
+          {
+            "responseStart": 100.59999996423721,
+            "domContentLoaded": 252.30000001192093
+          }
+        ],
+        "resources": [
+          {
+            "path": "/_next/static/immutable/chunks/0ykyzfd0mwwu3.js",
+            "start": 150.30000001192093,
+            "duration": 50.89999997615814,
+            "bytes": 8510
+          },
+          {
+            "path": "/_next/static/immutable/chunks/3s7w52yf50pn7.js",
+            "start": 150.39999997615814,
+            "duration": 75.60000002384186,
+            "bytes": 73427
+          },
+          {
+            "path": "/_next/static/immutable/chunks/1vfex4790r9tg.js",
+            "start": 150.5999999642372,
+            "duration": 75.90000003576279,
+            "bytes": 45149
+          },
+          {
+            "path": "/_next/static/immutable/chunks/turbopack-1cvbnb3nlabgn.js",
+            "start": 150.5999999642372,
+            "duration": 85.40000003576279,
+            "bytes": 4130
+          },
+          {
+            "path": "/_next/static/immutable/chunks/18magfhs95caj.js",
+            "start": 150.69999998807907,
+            "duration": 78.69999998807907,
+            "bytes": 8069
+          },
+          {
+            "path": "/_next/static/immutable/chunks/0_iuj_qi5q132.js",
+            "start": 150.80000001192093,
+            "duration": 68.19999998807907,
+            "bytes": 580
+          },
+          {
+            "path": "/_next/static/immutable/chunks/207cpsoky4qrc.js",
+            "start": 150.80000001192093,
+            "duration": 83.89999997615814,
+            "bytes": 73332
+          },
+          {
+            "path": "/_next/static/immutable/chunks/2fl-10sxxqne_.js",
+            "start": 151,
+            "duration": 50.89999997615814,
+            "bytes": 3457
+          },
+          {
+            "path": "/_next/static/immutable/chunks/2ja4q9f_6xodj.js",
+            "start": 151,
+            "duration": 71.19999998807907,
+            "bytes": 16578
+          },
+          {
+            "path": "/_next/static/immutable/chunks/01z87r-8wiab7.js",
+            "start": 151.19999998807907,
+            "duration": 77.39999997615814,
+            "bytes": 5237
+          },
+          {
+            "path": "/_next/static/immutable/chunks/1cv0y991rqnqo.js",
+            "start": 151.19999998807907,
+            "duration": 79,
+            "bytes": 6970
+          },
+          {
+            "path": "/_next/static/immutable/chunks/0pz7id-u2iu38.js",
+            "start": 151.30000001192093,
+            "duration": 87.29999995231628,
+            "bytes": 151580
+          },
+          {
+            "path": "/_next/static/immutable/chunks/39gow6_5hid-r.js",
+            "start": 799.5,
+            "duration": 162.80000001192093,
+            "bytes": 1427
+          },
+          {
+            "path": "/_next/static/immutable/chunks/2-q2zt0-whlu4.js",
+            "start": 800.5,
+            "duration": 166.69999998807907,
+            "bytes": 58726
+          },
+          {
+            "path": "/api/market?type=history&key=NSE_INDEX%7CNifty%20Bank&range=1D&format=candles&interval=1",
+            "start": 803.8000000119209,
+            "duration": 347.0999999642372,
+            "bytes": 6858
+          },
+          {
+            "path": "/api/market?keys=BSE_INDEX%7CSENSEX%2CNSE_INDEX%7CNifty%2050%2CNSE_INDEX%7CNifty%20Bank",
+            "start": 829.3000000119209,
+            "duration": 241.69999998807907,
+            "bytes": 607
+          },
+          {
+            "path": "/api/market?type=instrument&key=NSE_INDEX%7CNifty%20Bank&metadataOnly=true",
+            "start": 852.3999999761581,
+            "duration": 174.10000002384186,
+            "bytes": 203
+          },
+          {
+            "path": "/feeaa1a274372e3e/script.js",
+            "start": 884.6999999880791,
+            "duration": 78.80000001192093,
+            "bytes": 4746
+          },
+          {
+            "path": "/api/market?type=instrument&key=NSE_INDEX%7CNifty%20Bank",
+            "start": 1104.5999999642372,
+            "duration": 87.30000001192093,
+            "bytes": 216
+          }
+        ]
+      },
+      "ranges": [
+        {
+          "range": "1W",
+          "dataReadyMs": 158.5,
+          "clickToFrameOpportunityMs": 281.89999997615814
+        },
+        {
+          "range": "1M",
+          "dataReadyMs": 150.5999999642372,
+          "clickToFrameOpportunityMs": 260.19999998807907
+        },
+        {
+          "range": "1D",
+          "dataReadyMs": 16.69999998807907,
+          "clickToFrameOpportunityMs": 289.69999998807907
+        },
+        {
+          "range": "1W",
+          "dataReadyMs": 18.200000047683716,
+          "clickToFrameOpportunityMs": 187.89999997615814
+        }
+      ],
+      "errors": []
+    },
+    {
+      "key": "NSE_EQ|INE002A01018",
+      "initial": {
+        "mounted": 1404.0999999642372,
+        "frameOpportunity": 1471.699999988079,
+        "longTasks": [
+          {
+            "start": 550.2999999523163,
+            "duration": 89
+          },
+          {
+            "start": 703.1999999880791,
+            "duration": 50
+          },
+          {
+            "start": 754.8999999761581,
+            "duration": 109
+          },
+          {
+            "start": 902,
+            "duration": 68
+          },
+          {
+            "start": 1068.3999999761581,
+            "duration": 124
+          },
+          {
+            "start": 1404,
+            "duration": 54
+          }
+        ],
+        "navigation": [
+          {
+            "responseStart": 98.19999998807907,
+            "domContentLoaded": 473
+          }
+        ],
+        "resources": [
+          {
+            "path": "/_next/static/immutable/chunks/0ykyzfd0mwwu3.js",
+            "start": 404.89999997615814,
+            "duration": 63.80000001192093,
+            "bytes": 8510
+          },
+          {
+            "path": "/_next/static/immutable/chunks/3s7w52yf50pn7.js",
+            "start": 405,
+            "duration": 77.5,
+            "bytes": 73427
+          },
+          {
+            "path": "/_next/static/immutable/chunks/1vfex4790r9tg.js",
+            "start": 405.0999999642372,
+            "duration": 69.60000002384186,
+            "bytes": 45149
+          },
+          {
+            "path": "/_next/static/immutable/chunks/turbopack-1cvbnb3nlabgn.js",
+            "start": 405.19999998807907,
+            "duration": 66.69999998807907,
+            "bytes": 4130
+          },
+          {
+            "path": "/_next/static/immutable/chunks/18magfhs95caj.js",
+            "start": 405.2999999523163,
+            "duration": 53.30000001192093,
+            "bytes": 8069
+          },
+          {
+            "path": "/_next/static/immutable/chunks/0_iuj_qi5q132.js",
+            "start": 405.39999997615814,
+            "duration": 71.39999997615814,
+            "bytes": 580
+          },
+          {
+            "path": "/_next/static/immutable/chunks/207cpsoky4qrc.js",
+            "start": 405.39999997615814,
+            "duration": 74.80000001192093,
+            "bytes": 73332
+          },
+          {
+            "path": "/_next/static/immutable/chunks/2ja4q9f_6xodj.js",
+            "start": 405.5999999642372,
+            "duration": 86.60000002384186,
+            "bytes": 16578
+          },
+          {
+            "path": "/_next/static/immutable/chunks/2fl-10sxxqne_.js",
+            "start": 405.69999998807907,
+            "duration": 66.89999997615814,
+            "bytes": 3457
+          },
+          {
+            "path": "/_next/static/immutable/chunks/01z87r-8wiab7.js",
+            "start": 405.7999999523163,
+            "duration": 68.10000002384186,
+            "bytes": 5237
+          },
+          {
+            "path": "/_next/static/immutable/chunks/1cv0y991rqnqo.js",
+            "start": 405.89999997615814,
+            "duration": 84.10000002384186,
+            "bytes": 6970
+          },
+          {
+            "path": "/_next/static/immutable/chunks/0pz7id-u2iu38.js",
+            "start": 406.0999999642372,
+            "duration": 86.80000001192093,
+            "bytes": 151580
+          },
+          {
+            "path": "/_next/static/immutable/chunks/39gow6_5hid-r.js",
+            "start": 959.0999999642372,
+            "duration": 39.30000001192093,
+            "bytes": 1427
+          },
+          {
+            "path": "/_next/static/immutable/chunks/2-q2zt0-whlu4.js",
+            "start": 960.2999999523163,
+            "duration": 38.700000047683716,
+            "bytes": 58726
+          },
+          {
+            "path": "/api/market?type=history&key=NSE_EQ%7CINE002A01018&range=1D&format=candles&interval=1",
+            "start": 962.8999999761581,
+            "duration": 149.60000002384186,
+            "bytes": 5833
+          },
+          {
+            "path": "/api/market?keys=BSE_INDEX%7CSENSEX%2CNSE_INDEX%7CNifty%2050%2CNSE_INDEX%7CNifty%20Bank",
+            "start": 970.0999999642372,
+            "duration": 167,
+            "bytes": 607
+          },
+          {
+            "path": "/api/market?type=instrument&key=NSE_EQ%7CINE002A01018&metadataOnly=true",
+            "start": 984.1999999880791,
+            "duration": 82.69999998807907,
+            "bytes": 226
+          },
+          {
+            "path": "/feeaa1a274372e3e/script.js",
+            "start": 1008.7999999523163,
+            "duration": 39.200000047683716,
+            "bytes": 4746
+          },
+          {
+            "path": "/api/market?type=instrument&key=NSE_EQ%7CINE002A01018",
+            "start": 1200.2999999523163,
+            "duration": 141.60000002384186,
+            "bytes": 847
+          }
+        ]
+      },
+      "ranges": [
+        {
+          "range": "1W",
+          "dataReadyMs": 450.60000002384186,
+          "clickToFrameOpportunityMs": 655.8999999761581
+        },
+        {
+          "range": "1M",
+          "dataReadyMs": 337.60000002384186,
+          "clickToFrameOpportunityMs": 433.4000000357628
+        },
+        {
+          "range": "1D",
+          "dataReadyMs": 23.399999976158142,
+          "clickToFrameOpportunityMs": 235.89999997615814
+        },
+        {
+          "range": "1W",
+          "dataReadyMs": 32.5,
+          "clickToFrameOpportunityMs": 245
+        }
+      ],
+      "errors": []
+    },
+    {
+      "key": "NSE_EQ|INE040A01034",
+      "initial": {
+        "mounted": 1145.800000011921,
+        "frameOpportunity": 1215.9000000357628,
+        "longTasks": [
+          {
+            "start": 265.30000001192093,
+            "duration": 82
+          },
+          {
+            "start": 442.5,
+            "duration": 53
+          },
+          {
+            "start": 497.10000002384186,
+            "duration": 110
+          },
+          {
+            "start": 644.4000000357628,
+            "duration": 69
+          },
+          {
+            "start": 813.1999999880791,
+            "duration": 96
+          },
+          {
+            "start": 1145.699999988079,
+            "duration": 52
+          }
+        ],
+        "navigation": [
+          {
+            "responseStart": 91.80000001192093,
+            "domContentLoaded": 222.4000000357628
+          }
+        ],
+        "resources": [
+          {
+            "path": "/_next/static/immutable/chunks/0ykyzfd0mwwu3.js",
+            "start": 152.9000000357628,
+            "duration": 54.59999996423721,
+            "bytes": 8510
+          },
+          {
+            "path": "/_next/static/immutable/chunks/3s7w52yf50pn7.js",
+            "start": 153,
+            "duration": 80.69999998807907,
+            "bytes": 73427
+          },
+          {
+            "path": "/_next/static/immutable/chunks/1vfex4790r9tg.js",
+            "start": 153.10000002384186,
+            "duration": 74.69999998807907,
+            "bytes": 45149
+          },
+          {
+            "path": "/_next/static/immutable/chunks/turbopack-1cvbnb3nlabgn.js",
+            "start": 153.19999998807907,
+            "duration": 72.20000004768372,
+            "bytes": 4130
+          },
+          {
+            "path": "/_next/static/immutable/chunks/18magfhs95caj.js",
+            "start": 153.19999998807907,
+            "duration": 78.60000002384186,
+            "bytes": 8069
+          },
+          {
+            "path": "/_next/static/immutable/chunks/207cpsoky4qrc.js",
+            "start": 153.30000001192093,
+            "duration": 82.30000001192093,
+            "bytes": 73332
+          },
+          {
+            "path": "/_next/static/immutable/chunks/0_iuj_qi5q132.js",
+            "start": 153.4000000357628,
+            "duration": 52.09999996423721,
+            "bytes": 580
+          },
+          {
+            "path": "/_next/static/immutable/chunks/2ja4q9f_6xodj.js",
+            "start": 153.4000000357628,
+            "duration": 69,
+            "bytes": 16578
+          },
+          {
+            "path": "/_next/static/immutable/chunks/2fl-10sxxqne_.js",
+            "start": 153.60000002384186,
+            "duration": 55,
+            "bytes": 3457
+          },
+          {
+            "path": "/_next/static/immutable/chunks/01z87r-8wiab7.js",
+            "start": 153.69999998807907,
+            "duration": 79.20000004768372,
+            "bytes": 5237
+          },
+          {
+            "path": "/_next/static/immutable/chunks/1cv0y991rqnqo.js",
+            "start": 153.80000001192093,
+            "duration": 84.60000002384186,
+            "bytes": 6970
+          },
+          {
+            "path": "/_next/static/immutable/chunks/0pz7id-u2iu38.js",
+            "start": 153.9000000357628,
+            "duration": 88.29999995231628,
+            "bytes": 151580
+          },
+          {
+            "path": "/_next/static/immutable/chunks/39gow6_5hid-r.js",
+            "start": 701.6999999880791,
+            "duration": 33.60000002384186,
+            "bytes": 1427
+          },
+          {
+            "path": "/_next/static/immutable/chunks/2-q2zt0-whlu4.js",
+            "start": 702.6999999880791,
+            "duration": 49.200000047683716,
+            "bytes": 58726
+          },
+          {
+            "path": "/api/market?type=history&key=NSE_EQ%7CINE040A01034&range=1D&format=candles&interval=1",
+            "start": 706.1000000238419,
+            "duration": 186.39999997615814,
+            "bytes": 6072
+          },
+          {
+            "path": "/api/market?keys=BSE_INDEX%7CSENSEX%2CNSE_INDEX%7CNifty%2050%2CNSE_INDEX%7CNifty%20Bank",
+            "start": 713.4000000357628,
+            "duration": 202.39999997615814,
+            "bytes": 0
+          },
+          {
+            "path": "/api/market?type=instrument&key=NSE_EQ%7CINE040A01034&metadataOnly=true",
+            "start": 727.5,
+            "duration": 82,
+            "bytes": 213
+          },
+          {
+            "path": "/feeaa1a274372e3e/script.js",
+            "start": 745.5,
+            "duration": 33.69999998807907,
+            "bytes": 4746
+          },
+          {
+            "path": "/api/market?type=instrument&key=NSE_EQ%7CINE040A01034",
+            "start": 915.6000000238419,
+            "duration": 174.0999999642372,
+            "bytes": 765
+          }
+        ]
+      },
+      "ranges": [
+        {
+          "range": "1W",
+          "dataReadyMs": 425.5,
+          "clickToFrameOpportunityMs": 604.0999999642372
+        },
+        {
+          "range": "1M",
+          "dataReadyMs": 348.19999998807907,
+          "clickToFrameOpportunityMs": 477
+        },
+        {
+          "range": "1D",
+          "dataReadyMs": 17.30000001192093,
+          "clickToFrameOpportunityMs": 223.69999998807907
+        },
+        {
+          "range": "1W",
+          "dataReadyMs": 17.799999952316284,
+          "clickToFrameOpportunityMs": 176.79999995231628
+        }
+      ],
+      "errors": []
+    }
+  ]
+}

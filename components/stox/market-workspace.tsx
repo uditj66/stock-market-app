@@ -1,19 +1,47 @@
 "use client"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { type Instrument } from "@/lib/stox/catalogue"
+import dynamic from "next/dynamic"
 import { usePathname } from "next/navigation"
 import { Suspense, useEffect, useState } from "react"
-import { ActivityPage, PortfolioPage, WatchlistPage } from "./account-pages"
 import { AppShell } from "./app-shell"
-import { AuthPage } from "./auth-page"
-import { ExplorePage } from "./explore-page"
 import { useStox } from "./provider"
-import { ScreenerPage } from "./screener-page"
 import { SearchDialog } from "./search-dialog"
-import { SettingsPage } from "./settings-page"
 import { StockResolver } from "./stock-page"
-import { NotificationsPage } from "./notifications"
 import { ErrorBox, Loading } from "./ui-patterns"
+
+const ExplorePage = dynamic(
+  () => import("./explore-page").then((module) => module.ExplorePage),
+  { loading: () => <Loading label="Loading Explore" /> }
+)
+const ScreenerPage = dynamic(
+  () => import("./screener-page").then((module) => module.ScreenerPage),
+  { loading: () => <Loading label="Loading screener" /> }
+)
+const WatchlistPage = dynamic(
+  () => import("./watchlist-page").then((module) => module.WatchlistPage),
+  { loading: () => <Loading layout="watchlist" label="Loading watchlist" /> }
+)
+const PortfolioPage = dynamic(
+  () => import("./portfolio-page").then((module) => module.PortfolioPage),
+  { loading: () => <Loading layout="portfolio" label="Loading holdings" /> }
+)
+const ActivityPage = dynamic(
+  () => import("./account-pages").then((module) => module.ActivityPage),
+  { loading: () => <Loading layout="orders" label="Loading orders" /> }
+)
+const AuthPage = dynamic(
+  () => import("./auth-page").then((module) => module.AuthPage),
+  { loading: () => <Loading label="Loading sign in" /> }
+)
+const SettingsPage = dynamic(
+  () => import("./settings-page").then((module) => module.SettingsPage),
+  { loading: () => <Loading label="Loading settings" /> }
+)
+const NotificationsPage = dynamic(
+  () => import("./notifications").then((module) => module.NotificationsPage),
+  { loading: () => <Loading label="Loading notifications" /> }
+)
 
 export function Workspace({
   initialInstrument,
