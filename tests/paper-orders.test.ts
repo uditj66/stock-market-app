@@ -206,8 +206,9 @@ describe.sequential("durable paper orders", () => {
       order = await submit(user),
       requestId = uuid()
     const args = [user, order.order.id, requestId, 0, 2, 11000]
+    // Keep the supplied quote strictly before the edit, even on a coarse clock.
     await db.query(
-      "select public.modify_paper_order($1,$2,$3,$4,$5,$6,10000,clock_timestamp(),clock_timestamp(),clock_timestamp())",
+      "select public.modify_paper_order($1,$2,$3,$4,$5,$6,10000,clock_timestamp() - interval '1 second',clock_timestamp(),clock_timestamp())",
       args
     )
     expect((await account(user)).trades).toHaveLength(0)
