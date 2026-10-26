@@ -528,7 +528,7 @@ test("shared feed uses one socket through navigation and subscription changes", 
     .fill("fixture-password-123")
   await page.getByRole("button", { name: "Sign in", exact: true }).click()
   await expect(
-    page.getByRole("heading", { name: "Portfolio", exact: true })
+    page.getByRole("heading", { name: "Holdings", exact: true })
   ).toBeVisible()
   await expect.poll(() => stats.connections).toBe(1)
   await navigateMain(page, "Explore")
@@ -1091,7 +1091,7 @@ test("index pages use points and a full-width research layout", async ({
     .fill("fixture-password-123")
   await page.getByRole("button", { name: "Sign in", exact: true }).click()
   await expect(
-    page.getByRole("heading", { name: "Portfolio", exact: true })
+    page.getByRole("heading", { name: "Holdings", exact: true })
   ).toBeVisible()
   await page.goto("/")
   for (const i of indices) {
@@ -1281,7 +1281,7 @@ test("new account is empty; saving and paper trading work outside the old catalo
     .fill("fixture-password-123")
   await page.getByRole("button", { name: "Sign in", exact: true }).click()
   await expect(
-    page.getByRole("heading", { name: "Portfolio", exact: true })
+    page.getByRole("heading", { name: "Holdings", exact: true })
   ).toBeVisible()
   await expect(page.getByText("No holdings yet")).toBeVisible()
   await page.goto(`/stocks/${encodeURIComponent(listing.key)}`)
@@ -1337,7 +1337,7 @@ for (const mode of ["dark", "light"] as const) {
       .fill("fixture-password-123")
     await page.getByRole("button", { name: "Sign in", exact: true }).click()
     await expect(
-      page.getByRole("heading", { name: "Portfolio", exact: true })
+      page.getByRole("heading", { name: "Holdings", exact: true })
     ).toBeVisible()
     if (
       await page
@@ -1468,7 +1468,7 @@ test("shared menus and selected ranges", async ({ page }, info) => {
     "Explore",
     "Screener",
     "Watchlist",
-    "Portfolio",
+    "Holdings",
     "Orders",
   ]) {
     await expect(
@@ -2259,6 +2259,7 @@ test("iteration 5 portfolio responsive evidence", async ({ page }, info) => {
         await page.setViewportSize({ width, height: 1000 })
         await page.goto("/portfolio")
         await expect(page.locator("h1")).toBeVisible()
+        await expect(page.locator(".workspace-footer")).toHaveCount(0)
         if (state === "populated")
           await expect(
             page.getByRole("link", { name: /Canara Bank CANBK NSE/ })
@@ -2271,8 +2272,22 @@ test("iteration 5 portfolio responsive evidence", async ({ page }, info) => {
             )
           )
           .toBe(true)
+        const main = (await page.locator(".portfolio-primary").boundingBox())!
+        const rail = (await page
+          .getByRole("complementary", { name: "Account analytics" })
+          .boundingBox())!
+        if (width >= 1200) {
+          expect(rail.width).toBe(360)
+          expect(rail.x - main.x - main.width).toBe(24)
+          expect(rail.y).toBe(main.y)
+        } else {
+          expect(rail.y).toBeGreaterThanOrEqual(main.y + main.height)
+          expect(rail.x).toBe(main.x)
+        }
         await page.screenshot({
-          path: `docs/ui-polish/iteration-8/regression/regression/portfolio/${phase}-${state}-${theme}-${width}.png`,
+          path: info.outputPath(
+            `${phase}-holdings-${state}-${theme}-${width}.png`
+          ),
           fullPage: true,
         })
       }
@@ -2286,7 +2301,7 @@ test("iteration 5 portfolio empty, single observation and keyboard tooltips", as
   const account = emptyAccount()
   await signIntoPortfolio(page, account)
   await expect(
-    page.getByRole("heading", { name: "Portfolio", exact: true })
+    page.getByRole("heading", { name: "Holdings", exact: true })
   ).toBeVisible()
   await expect(page.locator(".portfolio-summary")).toHaveCount(1)
   await expect(page.locator(".portfolio-allocation")).toHaveCount(0)
@@ -2309,7 +2324,7 @@ test("iteration 5 portfolio empty, single observation and keyboard tooltips", as
   await page.keyboard.press("Tab")
   await expect(infoButton).toBeFocused()
   await expect(page.locator('[role="tooltip"][data-open]')).toContainText(
-    "plus available virtual cash"
+    "plus total virtual cash, including reserved cash"
   )
   await page.keyboard.press("Escape")
   await expect(page.locator('[role="tooltip"][data-open]')).toHaveCount(0)
@@ -2333,12 +2348,14 @@ test("iteration 5 portfolio empty, single observation and keyboard tooltips", as
     "192px"
   )
   await expect(
-    page.getByRole("img", { name: /Recorded portfolio value:/ })
+    page.getByRole("img", { name: /Recorded account value:/ })
   ).toHaveCount(0)
   await page
-    .getByRole("button", { name: "Realised P&L definition", exact: true })
+    .getByRole("button", {
+      name: "Recorded account value details",
+      exact: true,
+    })
     .focus()
-  await page.keyboard.press("Tab")
   await expect(page.locator('[role="tooltip"][data-open]')).toContainText(
     "once every five minutes"
   )
@@ -2362,6 +2379,10 @@ test("iteration 5 portfolio returns, allocation and whole row links", async ({
   await expect(page.locator(".portfolio-total")).toHaveText("₹1,00,000.00")
   const rows = table.locator("tbody tr")
   await expect(rows).toHaveCount(3)
+  await expect(rows.first().getByRole("link")).toContainText(
+    "2 shares · Avg. ₹90.00"
+  )
+  await expect(page.locator(".workspace-footer")).toHaveCount(0)
   await expect(rows.nth(0).locator("td").nth(2)).toContainText("+₹20.00")
   await expect(rows.nth(1).locator("td").nth(2)).toContainText("-₹20.00")
   await expect(
@@ -2374,7 +2395,7 @@ test("iteration 5 portfolio returns, allocation and whole row links", async ({
     "8px"
   )
   await expect(
-    page.getByRole("img", { name: /Recorded portfolio value: 2 observations/ })
+    page.getByRole("img", { name: /Recorded account value: 2 observations/ })
   ).toBeVisible()
   for (const row of await rows.all())
     expect((await row.boundingBox())!.height).toBe(64)
@@ -2386,6 +2407,7 @@ test("iteration 5 portfolio returns, allocation and whole row links", async ({
   await expect(link).toBeFocused()
   await page.keyboard.press("Enter")
   await expect(page).toHaveURL(/stocks/)
+  await expect(page.locator(".workspace-footer")).toBeVisible()
   await page.goto("/portfolio")
   const lastCell = page
     .locator(".portfolio-holdings tbody tr")
@@ -2478,7 +2500,7 @@ test("iteration 5 portfolio unavailable prices, stale quotes and zoom reflow", a
       )
     ).toBe(true)
     await page.screenshot({
-      path: `docs/ui-polish/iteration-8/regression/regression/portfolio/zoom-${theme}-${info.project.name}.png`,
+      path: info.outputPath(`holdings-zoom-${theme}-${info.project.name}.png`),
       fullPage: true,
     })
   }
@@ -3766,7 +3788,7 @@ test("iteration 8 account loading, independent failure, retry and retained data"
     .fill("fixture-password-123")
   await page.getByRole("button", { name: "Sign in", exact: true }).click()
   await expect(
-    page.getByRole("status", { name: "Loading portfolio", exact: true })
+    page.getByRole("status", { name: "Loading holdings", exact: true })
   ).toBeVisible()
   await expect(
     page.getByText("Sign in to continue", { exact: true })
@@ -3784,14 +3806,14 @@ test("iteration 8 account loading, independent failure, retry and retained data"
   mode = "success"
   await error.getByRole("button", { name: "Retry", exact: true }).click()
   await expect(
-    page.getByLabel("Portfolio summary", { exact: true })
+    page.getByLabel("Holdings summary", { exact: true })
   ).toBeVisible()
   await expect(error).toHaveCount(0)
   mode = "failure"
   await page.clock.fastForward(300001)
   await expect(error).toBeVisible()
   await expect(
-    page.getByLabel("Portfolio summary", { exact: true })
+    page.getByLabel("Holdings summary", { exact: true })
   ).toBeVisible()
 })
 
@@ -3818,7 +3840,7 @@ test("iteration 8 an old account response cannot restore a signed-out owner", as
     .fill("fixture-password-123")
   await page.getByRole("button", { name: "Sign in", exact: true }).click()
   await expect(
-    page.getByRole("status", { name: "Loading portfolio", exact: true })
+    page.getByRole("status", { name: "Loading holdings", exact: true })
   ).toBeVisible()
   await page.goto("/settings")
   await page.getByRole("button", { name: "Sign out", exact: true }).click()
@@ -3831,7 +3853,7 @@ test("iteration 8 an old account response cannot restore a signed-out owner", as
     page.getByText("Sign in to continue", { exact: true })
   ).toBeVisible()
   await expect(
-    page.getByLabel("Portfolio summary", { exact: true })
+    page.getByLabel("Holdings summary", { exact: true })
   ).toHaveCount(0)
 })
 
@@ -3991,7 +4013,7 @@ test("iteration 8 contrast across screens and interactive states", async ({
         await expect(page.getByRole("table")).toBeVisible()
       if (route === "/portfolio")
         await expect(
-          page.getByRole("img", { name: /Recorded portfolio value:/ })
+          page.getByRole("img", { name: /Recorded account value:/ })
         ).toBeVisible()
       const rest = await auditContrast(page)
       measurements.push({ theme, route, state: "rest/selected", ...rest })
@@ -4338,7 +4360,7 @@ test("iteration 8 transient and overlay evidence", async ({ page }, info) => {
       })
       await page.goto("/portfolio")
       await expect(
-        page.getByRole("status", { name: "Loading portfolio", exact: true })
+        page.getByRole("status", { name: "Loading holdings", exact: true })
       ).toBeVisible()
       await capture("account-loading")
       mode = "failure"

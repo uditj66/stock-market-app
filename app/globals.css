@@ -1288,15 +1288,34 @@
   }
 }
 
-/* Iteration 5: portfolio hierarchy and contained holdings table. */
+/* Holdings workspace: compact summary and table beside account analytics. */
 :root {
   --portfolio-chart-height: 280px;
   --portfolio-empty-chart-height: 192px;
-  --portfolio-allocation-width: 320px;
   --portfolio-summary-min-width: 160px;
   --portfolio-table-min-width: 720px;
   --portfolio-table-max-height: 480px;
   --portfolio-company-width: 260px;
+}
+.portfolio-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.portfolio-summary-details {
+  border-top: 1px dashed var(--border);
+  padding-top: var(--space-4);
+}
+.portfolio-holdings-section {
+  margin-top: var(--space-2);
+}
+.portfolio-holdings-scroll {
+  border: 1px solid var(--border);
+}
+.portfolio-history-grid > [data-slot="card"] {
+  min-width: 0;
 }
 .portfolio-total {
   font-size: var(--text-value);
@@ -1362,9 +1381,9 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
-@media (min-width: 1024px) {
-  .portfolio-has-allocation {
-    grid-template-columns: minmax(0, 1fr) var(--portfolio-allocation-width);
+@media (min-width: 1200px) {
+  .portfolio-layout {
+    grid-template-columns: minmax(0, 1fr) 360px;
   }
 }
 @media (max-width: 767px) {

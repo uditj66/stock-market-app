@@ -46,7 +46,7 @@ const navigation = [
   { href: "/", name: "Explore", icon: Compass },
   { href: "/screener", name: "Screener", icon: SlidersHorizontal },
   { href: "/watchlists", name: "Watchlist", icon: Bookmark },
-  { href: "/portfolio", name: "Portfolio", icon: Wallet },
+  { href: "/portfolio", name: "Holdings", icon: Wallet },
   { href: "/activity", name: "Orders", icon: ReceiptText },
 ]
 
@@ -224,9 +224,11 @@ function ShellContent({
       <main id="main" tabIndex={-1} className="app-width workspace-main">
         {children}
       </main>
-      <footer className="app-width workspace-footer">
-        Paper trading · No real orders
-      </footer>
+      {path !== "/portfolio" && (
+        <footer className="app-width workspace-footer">
+          Paper trading · No real orders
+        </footer>
+      )}
       <nav className="mobile-navigation" aria-label="Mobile navigation">
         {navigation.map(({ href, name, icon: Icon }) => (
           <Link

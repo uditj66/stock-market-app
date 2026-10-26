@@ -125,7 +125,7 @@ export function AuthPage() {
             <p className="mb-4 text-xs text-primary">
               Signed in as {user.email}.{" "}
               <Link href="/portfolio" className="underline">
-                Open portfolio
+                Open holdings
               </Link>
             </p>
           )}

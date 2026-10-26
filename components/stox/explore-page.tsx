@@ -209,7 +209,7 @@ export function PortfolioPeek() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Portfolio</CardTitle>
+        <CardTitle>Holdings</CardTitle>
       </CardHeader>
       <CardContent>
         {a ? (
@@ -229,13 +229,13 @@ export function PortfolioPeek() {
           </>
         ) : (
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Sign in to view your virtual cash and portfolio.
+            Sign in to view your virtual cash and holdings.
           </p>
         )}
       </CardContent>
       <CardFooter>
         <LinkButton href={a ? "/portfolio" : "/auth"}>
-          {a ? "See portfolio" : "Create your account"}
+          {a ? "See holdings" : "Create your account"}
           <ArrowRight data-icon="inline-end" />
         </LinkButton>
       </CardFooter>

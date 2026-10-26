@@ -195,14 +195,23 @@ export function Loading({
           <Skeleton className="h-12 w-60" />
           <Skeleton className="stock-chart-placeholder w-full" />
         </>
+      ) : layout === "portfolio" ? (
+        <div className="portfolio-layout">
+          <div className="flex min-w-0 flex-col gap-6">
+            <Skeleton className="h-44 w-full" />
+            <div className="flex flex-col gap-2">
+              {[0, 1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-16 w-full" />
+              ))}
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-col gap-6">
+            <Skeleton className="portfolio-chart-loading w-full" />
+            <Skeleton className="h-44 w-full" />
+          </div>
+        </div>
       ) : (
         <>
-          {layout === "portfolio" && (
-            <>
-              <Skeleton className="h-32 w-full" />
-              <Skeleton className="portfolio-chart-loading w-full" />
-            </>
-          )}
           {layout === "orders" && (
             <div className="grid gap-4 sm:grid-cols-3">
               {[0, 1, 2].map((n) => (
@@ -499,14 +508,14 @@ export function AccountGate({
     return (
       <Loading
         layout={layout}
-        label={`Loading ${layout === "orders" ? "orders" : layout}`}
+        label={`Loading ${layout === "portfolio" ? "holdings" : layout}`}
       />
     )
   if (accountStatus === "guest")
     return (
       <Blank
         title="Sign in to continue"
-        description="Sign in to save watchlists and build your paper portfolio."
+        description="Sign in to save watchlists and build your paper holdings."
         icon={<UserRound aria-hidden="true" />}
         action={<LinkButton href="/auth">Sign in or create account</LinkButton>}
       />
