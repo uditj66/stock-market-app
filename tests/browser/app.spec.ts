@@ -770,7 +770,7 @@ test("discovery advances all sections together and refetches rows only for a new
   )
   await page.route("**/api/market?type=rankings&*", async (route) => {
     requests++
-    const id = new URL(route.request().url()).searchParams.get("generationId")!
+    const id = new URL(route.request().url()).searchParams.get("generationId") ?? generation
     if (id === second) await held
     await route.fulfill({
       json: rankingFixtureBundle(undefined, id, id === second ? 200 : 100),
@@ -830,7 +830,7 @@ test("discovery rejects an obsolete group response and recovers an expired gener
     return route.fulfill({
       json: rankingFixtureBundle(
         undefined,
-        p.get("generationId")!,
+        p.get("generationId") ?? generation,
         p.get("universe") === "total" ? 300 : 100
       ),
     })
@@ -2404,7 +2404,7 @@ test("Explore renders six stale first responses while refresh retries are pendin
     const movers = page.locator(".explore-movers")
     await movers.scrollIntoViewIfNeeded()
     await expect(movers.locator(".explore-sparkline svg")).toHaveCount(6)
-    await expect(movers.getByText(/Cached ·/)).toHaveCount(6)
+    await expect(movers.getByText(/Cached ·/)).toHaveCount(0)
     expect(calls.size).toBe(6)
     expect(maximum).toBeLessThanOrEqual(3)
     expect([...calls.values()]).toEqual(Array(6).fill(1))
@@ -2488,7 +2488,7 @@ test("Explore restores all six persisted sparklines while the network is held", 
     await page.reload()
     await movers.scrollIntoViewIfNeeded()
     await expect(movers.locator(".explore-sparkline svg")).toHaveCount(6)
-    await expect(movers.getByText(/Cached ·/)).toHaveCount(6)
+    await expect(movers.getByText(/Cached ·/)).toHaveCount(0)
     await expect(
       movers.getByRole("status", { name: "Loading chart" })
     ).toHaveCount(0)
@@ -2498,7 +2498,7 @@ test("Explore restores all six persisted sparklines while the network is held", 
   }
   await expect.poll(() => failed).toBe(6)
   await expect(movers.locator(".explore-sparkline svg")).toHaveCount(6)
-  await expect(movers.getByText(/Cached ·/)).toHaveCount(6)
+  await expect(movers.getByText(/Cached ·/)).toHaveCount(0)
 })
 
 test("Explore drops queued old-universe histories during filter changes", async ({
@@ -2589,7 +2589,7 @@ test("Explore discovery empty, loading and failed modules remain contained", asy
   })
   await page.route("**/api/market*", async (route) => {
     const type = new URL(route.request().url()).searchParams.get("type")
-    if (!["screen", "news", "mtf", "sectors"].includes(type ?? ""))
+    if (!["rankings", "screen", "news", "mtf", "sectors"].includes(type ?? ""))
       return route.fallback()
     if (state === "loading") await held
     if (state === "failed")
@@ -2597,6 +2597,16 @@ test("Explore discovery empty, loading and failed modules remain contained", asy
         status: 503,
         json: { error: { message: "Research section unavailable" } },
       })
+    if (type === "rankings") {
+      const bundle = rankingFixtureBundle([])
+      return route.fulfill({
+        json: {
+          ...bundle,
+          active: { ...bundle.active, data: [], total: 0 },
+          etfs: { ...bundle.etfs, data: [], total: 0 },
+        },
+      })
+    }
     return route.fulfill({
       json: {
         data: [],
@@ -2647,7 +2657,11 @@ test("Explore discovery empty, loading and failed modules remain contained", asy
   await page.reload()
   await expect(
     page.getByRole("status", { name: "Loading discovery section", exact: true })
-  ).toHaveCount(6)
+  ).toHaveCount(3)
+  // A saved empty ranking bundle is still usable while its refresh is held.
+  await expect(
+    page.getByText("No matching listings", { exact: true })
+  ).toBeVisible()
   await page.screenshot({
     path: info.outputPath("explore-loading.png"),
     fullPage: true,
@@ -5933,4 +5947,176 @@ test("notification inbox retries a failed history request", async ({
   await expect(
     page.getByText("No notifications yet", { exact: true })
   ).toBeVisible()
+})
+
+test("Explore restores saved rows and charts with all ranking and history requests held", async ({
+  page,
+}, info) => {
+  await page.addInitScript(() => {
+    const check = () => {
+      const rows = document.querySelectorAll(".explore-movers tbody tr")
+      if (
+        rows.length === 6 &&
+        !performance.getEntriesByName("stox:rows").length
+      )
+        performance.mark("stox:rows")
+      if (document.querySelectorAll(".explore-sparkline svg").length === 6)
+        performance.mark("stox:charts")
+      else requestAnimationFrame(check)
+    }
+    requestAnimationFrame(check)
+  })
+  const timings = () =>
+    page.evaluate(() => ({
+      rowsMs: performance.getEntriesByName("stox:rows")[0]?.startTime,
+      chartsMs: performance.getEntriesByName("stox:charts")[0]?.startTime,
+    }))
+  await page.goto("/?sort=losers&universe=nifty50")
+  const movers = page.getByRole("region", {
+    name: "Top movers today",
+    exact: true,
+  })
+  await expect(movers.locator("tbody tr")).toHaveCount(6)
+  await movers.locator(".explore-movers").scrollIntoViewIfNeeded()
+  await expect(movers.locator(".explore-sparkline svg")).toHaveCount(6)
+  await expect.poll(async () => (await timings()).chartsMs).toBeDefined()
+  const cold = await timings()
+  const originalRows = await movers.locator("tbody").innerText()
+  const originalGeneration = await page
+    .locator(".explore-page")
+    .getAttribute("data-ranking-generation")
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<IDBValidKey[]>((resolve) => {
+            const open = indexedDB.open("stox-public-market-v1")
+            open.onsuccess = () => {
+              const db = open.result
+              const read = db
+                .transaction("entries")
+                .objectStore("entries")
+                .getAllKeys()
+              read.onsuccess = () => {
+                resolve(read.result)
+                db.close()
+              }
+            }
+          })
+      )
+    )
+    .toEqual(
+      expect.arrayContaining([
+        "rankings:v1:nifty50:losers",
+        ...listings
+          .filter((i) => i.kind !== "index")
+          .slice(0, 6)
+          .map((i) => `history:v6:${i.key}:1D:candles:5`),
+      ])
+    )
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const pending: string[] = []
+  await page.route("**/api/market*", async (route) => {
+    const type = new URL(route.request().url()).searchParams.get("type")
+    if (!["rankings", "ranking-status", "history"].includes(type ?? ""))
+      return route.fallback()
+    pending.push(type!)
+    await held
+    return route.fulfill({
+      status: 503,
+      json: { error: { message: "Refresh unavailable" } },
+    })
+  })
+  try {
+    await page.reload()
+    await expect(movers.locator("tbody tr")).toHaveCount(6)
+    await movers.locator(".explore-movers").scrollIntoViewIfNeeded()
+    await expect(movers.locator(".explore-sparkline svg")).toHaveCount(6)
+    await expect(movers.locator("tbody")).toHaveText(originalRows, {
+      useInnerText: true,
+    })
+    await expect(page.locator(".explore-page")).toHaveAttribute(
+      "data-ranking-generation",
+      originalGeneration!
+    )
+    await expect(movers.getByRole("status", { name: /Loading/ })).toHaveCount(0)
+    await expect(
+      movers.getByText(/Cached ·|Not collected yet|Intraday charts update/)
+    ).toHaveCount(0)
+    expect(pending).toContain("rankings")
+    expect(pending).toContain("ranking-status")
+    await expect.poll(async () => (await timings()).chartsMs).toBeDefined()
+    const measured = {
+      cold,
+      cachedReload: await timings(),
+      note: "Local fixtures; DOM insertion sampled with requestAnimationFrame, not verified paint. Cached reload has all ranking/history requests held.",
+    }
+    console.log(
+      `${info.project.name}: Explore cache timings ${JSON.stringify(measured)}`
+    )
+    await info.attach("cache-render-timings.json", {
+      body: Buffer.from(JSON.stringify(measured)),
+      contentType: "application/json",
+    })
+    await movers.screenshot({
+      path: info.outputPath("restored-ranking-charts.png"),
+    })
+  } finally {
+    release()
+  }
+  await expect(movers.getByText("Refresh unavailable")).toBeVisible()
+  await expect(movers.locator(".explore-sparkline svg")).toHaveCount(6)
+})
+
+test("Explore returns to saved selections without skeletons or another rankings fetch", async ({
+  page,
+}) => {
+  let requests = 0
+  await page.route("**/api/market?type=rankings&*", (route) => {
+    requests++
+    return route.fulfill({ json: rankingFixtureBundle() })
+  })
+  await page.goto("/?sort=gainers&universe=nifty50")
+  const movers = page.getByRole("region", {
+    name: "Top movers today",
+    exact: true,
+  })
+  await expect(movers.locator("tbody tr")).toHaveCount(6)
+  await movers.getByRole("button", { name: "Losers", exact: true }).click()
+  await expect(page).toHaveURL(/sort=losers/)
+  await expect(movers.locator("tbody tr")).toHaveCount(6)
+  const before = requests
+  await movers.getByRole("button", { name: "Gainers", exact: true }).click()
+  await expect(page).toHaveURL(/sort=gainers/)
+  await expect(movers.locator("tbody tr")).toHaveCount(6)
+  await expect(
+    movers.getByRole("status", { name: /Loading discovery/ })
+  ).toHaveCount(0)
+  expect(requests).toBe(before)
+})
+
+test("Explore settles to an empty state when no ranking generation is published", async ({
+  page,
+}) => {
+  const status = { ...rankingFixtureStatus(), generationId: null }
+  await page.route("**/api/market?type=ranking-status", (route) =>
+    route.fulfill({ json: status })
+  )
+  await page.route("**/api/market?type=rankings&*", (route) =>
+    route.fulfill({ json: { status, active: null, movers: null, etfs: null } })
+  )
+  await page.goto("/")
+  const movers = page.getByRole("region", {
+    name: "Top movers today",
+    exact: true,
+  })
+  await expect(
+    movers.getByText("No published market refresh is available yet.")
+  ).toBeVisible()
+  await expect(
+    movers.getByRole("status", { name: "Loading discovery section" })
+  ).toHaveCount(0)
 })

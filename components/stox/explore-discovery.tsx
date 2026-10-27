@@ -116,6 +116,7 @@ function SeeAll({ href, children }: { href: string; children: ReactNode }) {
 function ResourceState({
   resource,
   empty,
+  table = false,
 }: {
   resource: {
     loading: boolean
@@ -124,18 +125,26 @@ function ResourceState({
     data: unknown
   }
   empty?: boolean
+  table?: boolean
 }) {
   return (
     <>
       <ErrorBox message={resource.error} retry={resource.retry} />
       {resource.loading && (
         <div
-          className="explore-card-grid"
+          className={
+            table
+              ? "flex flex-col gap-3 rounded-xl border p-3"
+              : "explore-card-grid"
+          }
           role="status"
           aria-label="Loading discovery section"
         >
-          {[0, 1, 2, 3].map((n) => (
-            <Skeleton key={n} className="h-36 w-full" />
+          {(table ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3]).map((n) => (
+            <Skeleton
+              key={n}
+              className={table ? "h-14 w-full" : "h-36 w-full"}
+            />
           ))}
         </div>
       )}
@@ -353,6 +362,7 @@ export function ExploreDiscovery({ holdings }: { holdings: ReactNode }) {
     <div
       className="explore-page flex min-w-0 flex-col gap-6"
       data-ranking-generation={publication?.generationId}
+      data-ranking-scope={`${universe}:${preset}`}
     >
       <Heading title="Explore" />
       <nav className="explore-index-strip" aria-label="Market indices">
@@ -455,7 +465,7 @@ export function ExploreDiscovery({ holdings }: { holdings: ReactNode }) {
                 ))}
               </MarketSelect>
             </div>
-            {snapshot(screen.data?.coverage.snapshotAt)}
+            {screen.data && snapshot(screen.data.coverage.snapshotAt)}
             {screen.data?.ranking?.coverage && (
               <p className="text-xs text-muted-foreground">
                 {screen.data.ranking.coverage.resolvedCount} supported
@@ -467,10 +477,13 @@ export function ExploreDiscovery({ holdings }: { holdings: ReactNode }) {
                   ` · Unresolved: ${screen.data.ranking.coverage.missingISINs.join(", ")}`}
               </p>
             )}
-            <ResourceState resource={screen} />
-            {rankings.status && !rankings.status.generationId && (
-              <NoData>No published market refresh is available yet.</NoData>
-            )}
+            <ResourceState resource={screen} table />
+            {!screen.loading &&
+              !screen.data &&
+              rankings.status &&
+              !rankings.status.generationId && (
+                <NoData>No published market refresh is available yet.</NoData>
+              )}
             {!screen.loading && screen.data && (
               <>
                 <div
@@ -507,9 +520,6 @@ export function ExploreDiscovery({ holdings }: { holdings: ReactNode }) {
                 <CoverageNote coverage={screen.data.coverage} />
               </>
             )}
-            <p className="text-xs text-muted-foreground">
-              Intraday charts update separately from the ranking refresh.
-            </p>
             <SeeAll
               href={`/screener?sort=${preset}&universe=${universe}&companies=true`}
             >

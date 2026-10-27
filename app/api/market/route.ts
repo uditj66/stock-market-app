@@ -1,4 +1,4 @@
-import { INDEX_KEYS } from "@/lib/stox/catalogue"
+import { INDEX_KEYS, type RankingResponse } from "@/lib/stox/catalogue"
 import {
   resolveInstrument,
   instrumentsByKeys,
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
       page = pageSchema.parse(p.get("page") ?? 1)
     const generationId = p.get("generationId") ?? undefined
     if (
-      generationId &&
+      generationId !== undefined &&
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
         generationId
       )
@@ -43,13 +43,15 @@ export async function GET(request: Request) {
       throw new AppError("INVALID_INPUT", "Invalid market generation.")
     if (type === "ranking-status")
       return Response.json(await rankingStatus(), {
-        headers: { "Cache-Control": "no-store" },
+        headers: {
+          "Cache-Control": "no-store",
+          "Server-Timing": `ranking-status;dur=${(performance.now() - started).toFixed(1)}`,
+        },
       })
     if (type === "rankings") {
       const universe = p.get("universe") ?? "nifty100",
         sort = p.get("sort") ?? "gainers"
       if (
-        !generationId ||
         !isUniverse(universe) ||
         !["gainers", "losers", "volume"].includes(sort)
       )
@@ -57,9 +59,24 @@ export async function GET(request: Request) {
           "INVALID_INPUT",
           "Choose a valid ranking generation and stock group."
         )
-      return Response.json(await rankingBundle(generationId, universe, sort), {
-        headers: { "Cache-Control": "no-store" },
-      })
+      const latest = generationId ? undefined : await rankingStatus()
+      const selected = generationId ?? latest?.generationId
+      return Response.json(
+        selected
+          ? await rankingBundle(selected, universe, sort)
+          : ({
+              status: latest!,
+              active: null,
+              movers: null,
+              etfs: null,
+            } satisfies RankingResponse),
+        {
+          headers: {
+            "Cache-Control": "no-store",
+            "Server-Timing": `rankings;dur=${(performance.now() - started).toFixed(1)}`,
+          },
+        }
+      )
     }
     if (["news", "mtf", "sectors"].includes(type)) {
       const result = await (type === "news"

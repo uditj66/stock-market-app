@@ -105,14 +105,6 @@ export function ExploreSparkline({
               {stamp(payload?.lastCandleAt ?? points.at(-1)?.time)}
             </title>
           </svg>
-          {cached && (
-            <span
-              className="block truncate text-xs text-muted-foreground"
-              title={`Cached · ${asOf}`}
-            >
-              Cached · {asOf}
-            </span>
-          )}
         </>
       ) : payload || snapshot.error ? (
         <span className="text-xs text-muted-foreground">Unavailable</span>

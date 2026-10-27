@@ -1,7 +1,11 @@
 "use client"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react"
 import { useRemote } from "./use-remote"
-import type { RankingBundle, RankingStatus } from "@/lib/stox/catalogue"
+import type { RankingStatus } from "@/lib/stox/catalogue"
+import {
+  rankingResources,
+  type RankingSnapshot,
+} from "@/lib/stox/ranking-resource"
 
 /** A single response advances all discovery sections to one generation. */
 export function useRankingDiscovery(universe: string, sort: string) {
@@ -10,58 +14,34 @@ export function useRankingDiscovery(universe: string, sort: string) {
     0,
     10000
   )
-  const generation = status.data?.generationId
-  const scope = `${universe}:${sort}`
-  const [retry, setRetry] = useState(0)
-  const [resource, setResource] = useState<{
-    scope: string
-    data: RankingBundle | null
-    error: string
-  }>({ scope: "", data: null, error: "" })
-  const retryStatus = status.retry
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      rankingResources.subscribe(universe, sort, listener),
+    [universe, sort]
+  )
+  const get = useCallback(
+    () => rankingResources.get(universe, sort),
+    [universe, sort]
+  )
+  const empty = useMemo<RankingSnapshot>(
+    () => ({ data: null, error: "", refreshing: false }),
+    []
+  )
+  const getServer = useCallback(() => empty, [empty])
+  const resource = useSyncExternalStore(subscribe, get, getServer)
+  const generation = status.data?.generationId ?? undefined
   useEffect(() => {
-    if (!generation) return
-    const abort = new AbortController()
-    void fetch(
-      `/api/market?type=rankings&generationId=${generation}&universe=${universe}&sort=${sort}`,
-      { signal: abort.signal, cache: "no-store" }
-    )
-      .then(async (response) => {
-        const body = await response.json()
-        if (response.status === 410) {
-          retryStatus()
-          return
-        }
-        if (!response.ok)
-          throw new Error(
-            body.error?.message ?? "Rankings could not be refreshed."
-          )
-        if (!abort.signal.aborted) setResource({ scope, data: body, error: "" })
-      })
-      .catch((error) => {
-        if (!abort.signal.aborted)
-          setResource((previous) => ({
-            scope,
-            data: previous.scope === scope ? previous.data : null,
-            error:
-              error instanceof Error
-                ? error.message
-                : "Rankings could not be refreshed.",
-          }))
-      })
-    return () => abort.abort()
-  }, [generation, universe, sort, scope, retry, retryStatus])
-  const data = resource.scope === scope ? resource.data : null
+    void rankingResources.hydrate(universe, sort)
+    void rankingResources.load(universe, sort, generation)
+  }, [universe, sort, generation])
   return {
-    data,
-    loading:
-      status.loading ||
-      (!!generation && !data && !resource.error && !status.error),
-    error: (resource.scope === scope ? resource.error : "") || status.error,
-    status: status.data,
+    data: resource.data,
+    loading: !resource.data && !resource.status && !resource.error,
+    error: resource.error || (resource.data ? "" : status.error),
+    status: status.data ?? resource.status ?? resource.data?.status,
     retry: () => {
       status.retry()
-      setRetry((value) => value + 1)
+      void rankingResources.load(universe, sort, undefined, true)
     },
   }
 }

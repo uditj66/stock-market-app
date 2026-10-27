@@ -2,7 +2,7 @@
 export const MARKET_CACHE_MAX_AGE = 7 * 86400000
 export type CacheMetadata = {
   key: string
-  kind: "history" | "instrument" | "quote"
+  kind: "history" | "instrument" | "quote" | "rankings"
   savedAt: number
   accessedAt: number
   bytes: number
@@ -15,7 +15,8 @@ export function retainedMarketKeys(rows: CacheMetadata[], now = Date.now()) {
   let histories = 0,
     bytes = 0,
     instruments = 0,
-    quotes = 0
+    quotes = 0,
+    rankings = 0
   for (const item of [...rows]
     .filter(
       (r) =>
@@ -30,6 +31,8 @@ export function retainedMarketKeys(rows: CacheMetadata[], now = Date.now()) {
       if (histories >= 24 || bytes + item.bytes > 10 * 1024 * 1024) continue
       histories++
       bytes += item.bytes
+    } else if (item.kind === "rankings") {
+      if (rankings++ >= 24) continue
     } else if (item.kind === "instrument") {
       if (instruments++ >= 50) continue
     } else if (item.kind === "quote") {

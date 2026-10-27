@@ -98,6 +98,15 @@ export type RankingBundle = {
   movers: PageResult<ScreenRow>
   etfs: PageResult<ScreenRow>
 }
+/** Latest-ranking reads can succeed before any generation has been published. */
+export type RankingResponse =
+  | RankingBundle
+  | {
+      status: RankingStatus
+      active: null
+      movers: null
+      etfs: null
+    }
 export const INDEX_KEYS = [
   "NSE_INDEX|Nifty 50",
   "BSE_INDEX|SENSEX",

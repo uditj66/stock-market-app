@@ -44,3 +44,14 @@ it("discards stale, future and corrupt records", () => {
     ]).size
   ).toBe(0)
 })
+it("retains 24 ranking selections independently of chart history", () => {
+  const keep = retainedMarketKeys(
+    Array.from({ length: 30 }, (_, n) => [
+      row(`r${n}`, "rankings", 100, n),
+      row(`h${n}`, "history", 100, n),
+    ]).flat()
+  )
+  expect(keep.size).toBe(48)
+  expect(keep.has("r0")).toBe(false)
+  expect(keep.has("r29")).toBe(true)
+})

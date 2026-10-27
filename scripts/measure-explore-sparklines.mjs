@@ -14,37 +14,77 @@ const errors = []
 const historyResponses = []
 page.on("pageerror", (error) => errors.push(error.message))
 page.on("response", (response) => {
-  if (response.url().includes("type=history"))
+  if (
+    ["history", "rankings", "ranking-status"].includes(
+      new URL(response.url()).searchParams.get("type")
+    )
+  )
     historyResponses.push({
       path: new URL(response.url()).search,
       status: response.status(),
       cache: response.headers()["x-chart-cache"],
+      serverTiming: response.headers()["server-timing"],
     })
 })
 await page.addInitScript(() => {
-  window.sparklineTimings = { rowsAt: null, allSixAt: null }
-  const check = () => {
-    const rows = [...document.querySelectorAll(".explore-movers tbody tr")]
-    if (rows.length === 6 && window.sparklineTimings.rowsAt === null)
-      window.sparklineTimings.rowsAt = performance.now()
-    if (
-      rows.length === 6 &&
-      rows.every((row) => row.querySelector(".explore-sparkline svg"))
-    ) {
-      window.sparklineTimings.allSixAt = performance.now()
-    } else requestAnimationFrame(check)
+  window.startSparklineMeasurement = (startedAt = performance.now()) => {
+    const timing = {
+      startedAt,
+      rowsAt: null,
+      allSixAt: null,
+    }
+    window.sparklineTimings = timing
+    const check = () => {
+      if (window.sparklineTimings !== timing) return
+      const rows = [...document.querySelectorAll(".explore-movers tbody tr")]
+      const selected =
+        document
+          .querySelector(".explore-page")
+          ?.getAttribute("data-ranking-scope")
+          ?.endsWith(":losers") ??
+        new URL(location.href).searchParams.get("sort") === "losers"
+      if (
+        selected &&
+        rows.length === 6 &&
+        window.sparklineTimings.rowsAt === null
+      )
+        window.sparklineTimings.rowsAt = performance.now()
+      if (
+        selected &&
+        rows.length === 6 &&
+        rows.every((row) => row.querySelector(".explore-sparkline svg"))
+      ) {
+        window.sparklineTimings.allSixAt = performance.now()
+      } else requestAnimationFrame(check)
+    }
+    requestAnimationFrame(check)
   }
-  requestAnimationFrame(check)
+  window.startSparklineMeasurement(0)
 })
 try {
-  for (const visit of ["cold", "cached-reload"]) {
-    await page.goto(`${base}/?sort=losers`, {
-      waitUntil: "domcontentloaded",
-      timeout: 60000,
-    })
+  for (const visit of ["cold", "cached-reload", "returning-selection"]) {
+    if (visit === "returning-selection") {
+      const movers = page.getByRole("region", {
+        name: "Top movers today",
+        exact: true,
+      })
+      await movers.getByRole("button", { name: "Gainers", exact: true }).click()
+      await page.waitForURL(/sort=gainers/)
+      await page.waitForFunction(
+        () => document.querySelectorAll(".explore-movers tbody tr").length === 6
+      )
+      historyResponses.length = 0
+      await page.evaluate(() => window.startSparklineMeasurement())
+      await movers.getByRole("button", { name: "Losers", exact: true }).click()
+      await page.waitForURL(/sort=losers/)
+    } else
+      await page.goto(`${base}/?sort=losers`, {
+        waitUntil: "domcontentloaded",
+        timeout: 60000,
+      })
     await page
-      .getByRole("region", { name: "Top movers today", exact: true })
-      .scrollIntoViewIfNeeded()
+      .locator(".explore-movers")
+      .scrollIntoViewIfNeeded({ timeout: 45000 })
     let complete = true
     await page
       .waitForFunction(
@@ -64,6 +104,16 @@ try {
         ) ?? null
       return {
         ...window.sparklineTimings,
+        navigationToRowsMs:
+          window.sparklineTimings.rowsAt === null
+            ? null
+            : window.sparklineTimings.rowsAt -
+              window.sparklineTimings.startedAt,
+        navigationToChartsMs:
+          window.sparklineTimings.allSixAt === null
+            ? null
+            : window.sparklineTimings.allSixAt -
+              window.sparklineTimings.startedAt,
         rowsToChartsMs:
           window.sparklineTimings.allSixAt === null
             ? null
@@ -82,11 +132,20 @@ try {
         })),
         history: performance
           .getEntriesByType("resource")
-          .filter((r) => r.name.includes("type=history"))
+          .filter(
+            (r) =>
+              ["history", "rankings", "ranking-status"].includes(
+                new URL(r.name).searchParams.get("type")
+              ) && r.startTime >= window.sparklineTimings.startedAt
+          )
           .map((r) => ({
             path: new URL(r.name).search,
             start: r.startTime,
             duration: r.duration,
+            serverTiming: r.serverTiming?.map(({ name, duration }) => ({
+              name,
+              duration,
+            })),
           })),
       }
     })
