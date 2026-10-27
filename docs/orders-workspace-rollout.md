@@ -1,8 +1,10 @@
 # Orders workspace
 
-Orders opens at `/activity` with pending orders and a selection panel. `/activity?view=all` shows date-grouped history. `order=<uuid>` selects an order in either view and remains compatible with notification links. Below 1280px, details and actions use a Sheet.
+Orders opens at `/activity` with pending orders and a local action panel. `/activity/all` shows date-grouped history, and `/activity/<uuid>` shows a dedicated order details page. Legacy `?view=all` and `?order=<uuid>` links redirect to these routes, with order selection taking precedence. Notification links point directly to the details route. Below 1280px, list actions use a Sheet; the details page stacks its summary and timeline.
 
-History joins persisted orders and trades by ID, then includes unmatched legacy trades once. Placement dates and inclusive date filters use Asia/Kolkata. Filter categories combine with AND, choices within a category with OR. Results load 50 at a time. URL parameters are `view`, `order`, `q`, repeated `product`, `type`, `company`, `status`, `side`, and `from`/`to` dates in YYYY-MM-DD format. Company values are instrument keys; status values are the persisted open/filled/cancelled/rejected states.
+History joins persisted orders and trades by ID, then includes unmatched legacy trades once. Placement dates and inclusive date filters use Asia/Kolkata. Filter categories combine with AND, choices within a category with OR. Results load 50 at a time. URL parameters are `q`, repeated `product`, `type`, `company`, `status`, `side`, and `from`/`to` dates in YYYY-MM-DD format. Company values are instrument keys; status values are the persisted open/filled/cancelled/rejected states. Account-scoped session storage preserves the originating list URL, loaded count, selected row and vertical scroll for return navigation.
+
+Date-group tables share fixed 30/17/11/8/13/11/10% columns and an 880px minimum width. Company links use the theme foreground. The Orders search uses one outer focus ring. Row clicks navigate, while checkboxes and action controls stay local. Three-dot menus support hover (100ms open/150ms close), click/tap and keyboard access. Selected open orders reveal a cancellation footer.
 
 ## Market conversion
 

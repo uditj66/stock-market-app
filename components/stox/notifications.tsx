@@ -76,7 +76,7 @@ function NotificationItems({
         return (
           <li key={event.id} className="border-b last:border-b-0">
             <Link
-              href={`/activity?order=${encodeURIComponent(event.orderId)}`}
+              href={`/activity/${encodeURIComponent(event.orderId)}`}
               className="flex gap-3 p-4 hover:bg-muted focus-visible:outline-ring"
               onClick={() => {
                 void markNotificationRead(event)

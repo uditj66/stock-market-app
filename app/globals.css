@@ -1829,6 +1829,25 @@ button, a, [role="button"] { touch-action: manipulation; }
 .orders-grid-table { min-width: 0; overflow: hidden; }
 .orders-grid-table [data-slot="table-container"] { overflow-x: auto; overscroll-behavior-x: contain; }
 .orders-grid-table table { min-width: 720px; }
+.orders-history-table table { min-width: 880px; table-layout: fixed; }
+.orders-history-table th, .orders-history-table td { white-space: normal; overflow-wrap: anywhere; }
+.orders-history-table td:first-child { max-width: none; }
+.orders-company-link { display: inline-flex; align-items: center; min-height: 40px; max-width: 100%; color: var(--foreground); font-weight: 600; overflow-wrap: anywhere; text-decoration: none; }
+.orders-company-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.orders-clickable-row { cursor: pointer; }
+.orders-clickable-row:focus-within { outline: 2px solid var(--ring); outline-offset: -2px; }
+.orders-all-link, .orders-back-link { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; color: var(--foreground); font-weight: 500; }
+.orders-all-link { color: var(--primary); }
+.orders-all-link:hover, .orders-back-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.orders-controls [data-slot="input-group"] { height: var(--control-height); min-height: var(--control-height); }
+.orders-controls [data-slot="input-group-control"] { height: 100%; outline: none; outline-offset: 0; }
+.orders-controls [data-slot="input-group-addon"] { flex-shrink: 0; padding-left: 12px; }
+.order-detail-facts > div + div { border-left: 1px solid var(--border); padding-left: 16px; }
+.order-timeline li:not(:last-child)::after { content: ""; position: absolute; left: 9px; top: 28px; bottom: -24px; border-left: 1px dashed var(--border); }
+@media (max-width: 767px) {
+  .orders-controls [data-slot="input-group"] { height: var(--touch-target); min-height: var(--touch-target); }
+  .order-detail-facts > div + div { border-left: 0; padding-left: 0; }
+}
 .orders-grid-table th { height: 52px; color: var(--muted-foreground); font-weight: 500; }
 .orders-grid-table td { height: 72px; }
 .orders-grid-table th, .orders-grid-table td { padding-inline: 16px; }

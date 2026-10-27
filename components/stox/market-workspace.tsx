@@ -30,6 +30,9 @@ const ActivityPage = dynamic(
   () => import("./account-pages").then((module) => module.ActivityPage),
   { loading: () => <Loading layout="orders" label="Loading orders" /> }
 )
+const OrderDetailsPage = dynamic(() => import("./order-details-page"), {
+  loading: () => <Loading layout="orders" label="Loading order details" />,
+})
 const AuthPage = dynamic(
   () => import("./auth-page").then((module) => module.AuthPage),
   { loading: () => <Loading label="Loading sign in" /> }
@@ -91,7 +94,7 @@ export function Workspace({
                   ? "portfolio"
                   : path === "/watchlists"
                     ? "watchlist"
-                    : path === "/activity"
+                    : path === "/activity" || path.startsWith("/activity/")
                       ? "orders"
                       : "list"
             }
@@ -110,8 +113,10 @@ export function Workspace({
             <WatchlistPage />
           ) : path === "/portfolio" ? (
             <PortfolioPage />
-          ) : path === "/activity" ? (
+          ) : path === "/activity" || path === "/activity/all" ? (
             <ActivityPage />
+          ) : path.startsWith("/activity/") ? (
+            <OrderDetailsPage orderId={decodeURIComponent(path.slice(10))} />
           ) : path === "/notifications" ? (
             <NotificationsPage />
           ) : path === "/auth" ? (

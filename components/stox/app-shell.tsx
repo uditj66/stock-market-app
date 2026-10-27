@@ -131,7 +131,9 @@ function ShellContent({
               key={href}
               href={href}
               aria-current={
-                path === href || (href === "/" && path.startsWith("/stocks/"))
+                path === href ||
+                (href === "/activity" && path.startsWith("/activity/")) ||
+                (href === "/" && path.startsWith("/stocks/"))
                   ? "page"
                   : undefined
               }
@@ -235,7 +237,9 @@ function ShellContent({
             key={href}
             href={href}
             aria-current={
-              path === href || (href === "/" && path.startsWith("/stocks/"))
+              path === href ||
+              (href === "/activity" && path.startsWith("/activity/")) ||
+              (href === "/" && path.startsWith("/stocks/"))
                 ? "page"
                 : undefined
             }

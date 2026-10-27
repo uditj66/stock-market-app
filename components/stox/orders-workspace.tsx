@@ -9,17 +9,14 @@ import {
 } from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
-import { useSearchParams } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import {
   ArrowLeft,
   ArrowUpRight,
-  Check,
   ChevronDown,
   ChevronRight,
-  Copy,
   EllipsisVertical,
   ListFilter,
-  MousePointer2,
   Pencil,
   ReceiptText,
   Search,
@@ -34,7 +31,6 @@ import {
   CardTitle,
   CardDescription,
   CardContent,
-  CardFooter,
 } from "@/components/ui/card"
 import {
   Table,
@@ -43,6 +39,7 @@ import {
   TableBody,
   TableRow,
   TableCell,
+  TableFooter,
 } from "@/components/ui/table"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -72,35 +69,30 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog"
-import {
-  Empty,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-  EmptyDescription,
-  EmptyContent,
-} from "@/components/ui/empty"
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert"
 import {
   InputGroup,
   InputGroupInput,
   InputGroupAddon,
 } from "@/components/ui/input-group"
-import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useMarketKeys, useStox } from "./provider"
+import { AccountGate, Heading, useClock } from "./ui-patterns"
 import {
-  AccountGate,
-  Heading,
-  LinkButton,
-  stamp,
-  useClock,
-} from "./ui-patterns"
-import { ModifyForm } from "./modify-order"
+  Side,
+  OrderStatus,
+  MarketPrice,
+  OrdersEmpty,
+  OrderPanel,
+} from "./order-components"
+import {
+  orderUrl,
+  readOrdersReturn,
+  saveOrdersReturn,
+  clearOrdersReturn,
+} from "@/lib/stox/orders-routing"
 import { money } from "@/lib/stox/domain"
-import { cn } from "@/lib/utils"
-import { stockUrl } from "@/lib/stox/catalogue"
 import { displayName } from "@/lib/stox/format"
 import {
   emptyOrderFilters,
@@ -147,10 +139,17 @@ export function OrdersWorkspace() {
   return <OrdersContent key={user?.id ?? "guest"} />
 }
 function OrdersContent() {
-  const { account, instruments, cancelOrder } = useStox()
+  const { account, instruments, cancelOrder, user } = useStox()
+  const pathname = usePathname()
+  const router = useRouter()
   const params = useSearchParams()
-  const all = params.get("view") === "all"
-  const selectedId = params.get("order")
+  const all = pathname === "/activity/all"
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [restored] = useState(() =>
+    typeof window !== "undefined" && user
+      ? readOrdersReturn(sessionStorage, user.id)
+      : null
+  )
   const returnFocusId = useRef<string | null>(null)
   const alive = useRef(true)
   useEffect(() => {
@@ -169,7 +168,13 @@ function OrdersContent() {
   const [bulkResults, setBulkResults] = useState<
     Array<{ id: string; message: string; failed: boolean }>
   >([])
-  const [limit, setLimit] = useState({ token: "", count: 50 })
+  const [limit, setLimit] = useState({
+    token: params.toString(),
+    count:
+      restored?.url === `${pathname}${params.size ? `?${params}` : ""}`
+        ? restored.count
+        : 50,
+  })
   const wide = useSyncExternalStore(subscribe, wideSnapshot, serverSnapshot)
   const now = useClock()
   const rows = useMemo(() => (account ? orderRows(account) : []), [account])
@@ -181,7 +186,7 @@ function OrdersContent() {
       filterOrders(rows, JSON.parse(filterToken) as OrderFilters, instruments),
     [rows, filterToken, instruments]
   )
-  const token = params.toString().replace(/&?order=[^&]*/, "")
+  const token = params.toString()
   const count = limit.token === token ? limit.count : 50
   const visible = filtered.slice(0, count)
   const groups = new Map<string, OrderRow[]>()
@@ -200,19 +205,82 @@ function OrdersContent() {
     if (busy) return
     const next = new URLSearchParams(window.location.search)
     change(next)
-    const url = `/activity${next.size ? `?${next}` : ""}`
+    const url = `${pathname}${next.size ? `?${next}` : ""}`
     if (replace) window.history.replaceState(null, "", url)
     else window.history.pushState(null, "", url)
   }
+
+  const restoredScroll = useRef(false)
+  useEffect(() => {
+    if (
+      restoredScroll.current ||
+      !restored ||
+      !account ||
+      restored.url !== pathname + (params.size ? `?${params}` : "")
+    )
+      return
+    const frame = requestAnimationFrame(() => {
+      restoredScroll.current = true
+      window.scrollTo({ top: restored.scrollY, behavior: "instant" })
+      document
+        .getElementById(`order-${restored.orderId}`)
+        ?.querySelector<HTMLAnchorElement>("a")
+        ?.focus({ preventScroll: true })
+      if (user) clearOrdersReturn(sessionStorage, user.id)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [account, restored, pathname, params, user])
+  function remember(order: OrderRow) {
+    if (user)
+      saveOrdersReturn(sessionStorage, user.id, {
+        url: pathname + window.location.search,
+        count,
+        scrollY: window.scrollY,
+        orderId: order.id,
+      })
+  }
+  function navigateRow(
+    event: React.MouseEvent<HTMLTableRowElement>,
+    order: OrderRow
+  ) {
+    if (
+      busy ||
+      event.defaultPrevented ||
+      (event.target as HTMLElement).closest(
+        'a,button,input,[role="checkbox"],[role="menuitem"],[data-order-action]'
+      ) ||
+      window.getSelection()?.toString()
+    )
+      return
+    remember(order)
+    if (event.metaKey || event.ctrlKey)
+      window.open(orderUrl(order.id), "_blank", "noopener")
+    else router.push(orderUrl(order.id))
+  }
+  function orderLink(order: OrderRow) {
+    return (
+      <Link
+        className="orders-company-link"
+        href={orderUrl(order.id)}
+        onClick={(event) => {
+          if (busy) event.preventDefault()
+          else remember(order)
+        }}
+      >
+        {company(order)}
+      </Link>
+    )
+  }
+
   function choose(order: OrderRow, nextMode: Mode = "details") {
     if (busy) return
     setMode(nextMode)
-    update((next) => next.set("order", order.id))
+    setSelectedId(order.id)
   }
   function close() {
     if (busy) return
     returnFocusId.current = selectedId
-    update((next) => next.delete("order"))
+    setSelectedId(null)
     setMode("details")
   }
   function apply(nextFilters: OrderFilters, replace = false) {
@@ -289,16 +357,10 @@ function OrdersContent() {
             </span>
           </div>
           {all ? (
-            <Button
-              variant="ghost"
-              onClick={() => {
-                close()
-                update((next) => next.delete("view"))
-              }}
-            >
-              <ArrowLeft data-icon="inline-start" />
+            <Link href="/activity" className="orders-back-link">
+              <ArrowLeft aria-hidden="true" className="size-4" />
               Open orders
-            </Button>
+            </Link>
           ) : null}
         </div>
         {open.length > 0 ? (
@@ -324,11 +386,8 @@ function OrdersContent() {
                   ({filtered.length})
                 </span>
               </h2>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="orders-controls flex w-full flex-wrap items-center gap-2 sm:w-auto">
                 <InputGroup className="w-full sm:w-64">
-                  <InputGroupAddon>
-                    <Search aria-hidden="true" />
-                  </InputGroupAddon>
                   <InputGroupInput
                     name="q"
                     autoComplete="off"
@@ -339,6 +398,9 @@ function OrdersContent() {
                       apply({ ...filters, search: event.target.value }, true)
                     }
                   />
+                  <InputGroupAddon align="inline-start">
+                    <Search aria-hidden="true" />
+                  </InputGroupAddon>
                 </InputGroup>
                 <Button variant="outline" onClick={() => setFiltersOpen(true)}>
                   <ListFilter data-icon="inline-start" />
@@ -410,8 +472,13 @@ function OrdersContent() {
                       ? date.format(new Date(`${day}T12:00:00+05:30`))
                       : "Date unavailable"}
                   </h3>
-                  <div className="orders-grid-table rounded-xl border">
+                  <div className="orders-grid-table orders-history-table rounded-xl border">
                     <Table>
+                      <colgroup>
+                        {[30, 17, 11, 8, 13, 11, 10].map((width, index) => (
+                          <col key={index} style={{ width: `${width}%` }} />
+                        ))}
+                      </colgroup>
                       <TableHeader>
                         <TableRow>
                           <TableHead>Company</TableHead>
@@ -430,18 +497,15 @@ function OrdersContent() {
                           <TableRow
                             key={order.id}
                             id={`order-${order.id}`}
+                            className="orders-clickable-row"
+                            onClick={(event) => navigateRow(event, order)}
                             tabIndex={-1}
                             data-state={
                               selectedId === order.id ? "selected" : undefined
                             }
                           >
                             <TableCell>
-                              <Button
-                                variant="link"
-                                onClick={() => choose(order)}
-                              >
-                                {company(order)}
-                              </Button>
+                              {orderLink(order)}
                               <span className="block text-xs text-muted-foreground">
                                 {instruments[order.key]?.exchange}
                               </span>
@@ -513,24 +577,6 @@ function OrdersContent() {
                   </CollapsibleTrigger>
                 </div>
                 <CollapsibleContent>
-                  {selectedOpen.length ? (
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm">
-                        {selectedOpen.length} selected
-                      </span>
-                      <Button
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => {
-                          setBulkResults([])
-                          setBulkOpen(true)
-                        }}
-                      >
-                        <Trash2 data-icon="inline-start" />
-                        Cancel selected
-                      </Button>
-                    </div>
-                  ) : null}
                   {open.length ? (
                     <div
                       className="orders-grid-table rounded-xl border"
@@ -579,12 +625,17 @@ function OrdersContent() {
                             <TableRow
                               key={order.id}
                               id={`order-${order.id}`}
+                              className="orders-clickable-row"
+                              onClick={(event) => navigateRow(event, order)}
                               tabIndex={-1}
                               data-state={
-                                selectedId === order.id ? "selected" : undefined
+                                selection.has(order.id) ||
+                                selectedId === order.id
+                                  ? "selected"
+                                  : undefined
                               }
                             >
-                              <TableCell>
+                              <TableCell data-order-action>
                                 <Checkbox
                                   aria-label={`Select ${company(order)} ${order.side} order`}
                                   checked={selection.has(order.id)}
@@ -600,12 +651,7 @@ function OrdersContent() {
                                 />
                               </TableCell>
                               <TableCell>
-                                <Button
-                                  variant="link"
-                                  onClick={() => choose(order)}
-                                >
-                                  {company(order)}
-                                </Button>
+                                {orderLink(order)}
                                 <span className="block text-xs text-muted-foreground">
                                   {instruments[order.key]?.exchange}
                                 </span>
@@ -630,6 +676,9 @@ function OrdersContent() {
                               <TableCell>
                                 <DropdownMenu>
                                   <DropdownMenuTrigger
+                                    openOnHover
+                                    delay={100}
+                                    closeDelay={150}
                                     render={
                                       <Button
                                         variant="ghost"
@@ -668,10 +717,13 @@ function OrdersContent() {
                                     <DropdownMenuSeparator />
                                     <DropdownMenuGroup>
                                       <DropdownMenuItem
-                                        onClick={() => choose(order)}
+                                        render={
+                                          <Link href={orderUrl(order.id)} />
+                                        }
+                                        onClick={() => remember(order)}
                                       >
                                         <ReceiptText />
-                                        Details
+                                        View Details
                                       </DropdownMenuItem>
                                     </DropdownMenuGroup>
                                   </DropdownMenuContent>
@@ -680,6 +732,31 @@ function OrdersContent() {
                             </TableRow>
                           ))}
                         </TableBody>
+                        {selectedOpen.length ? (
+                          <TableFooter>
+                            <TableRow>
+                              <TableCell colSpan={8}>
+                                <div className="flex items-center gap-3">
+                                  <Button
+                                    disabled={busy}
+                                    onClick={() => {
+                                      setBulkResults([])
+                                      setBulkOpen(true)
+                                    }}
+                                  >
+                                    <Trash2 data-icon="inline-start" />
+                                    {selectedOpen.length === 1
+                                      ? "Cancel order"
+                                      : `Cancel selected (${selectedOpen.length})`}
+                                  </Button>
+                                  <span className="text-sm text-muted-foreground">
+                                    {selectedOpen.length} selected
+                                  </span>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          </TableFooter>
+                        ) : null}
                       </Table>
                     </div>
                   ) : (
@@ -690,20 +767,14 @@ function OrdersContent() {
                   )}
                 </CollapsibleContent>
               </Collapsible>
-              <Button
+              <Link
                 id="orders-view-link"
-                className="self-start"
-                variant="link"
-                onClick={() =>
-                  update((next) => {
-                    next.set("view", "all")
-                    next.delete("order")
-                  })
-                }
+                className="orders-all-link self-start"
+                href="/activity/all"
               >
                 All Orders
-                <ChevronRight data-icon="inline-end" />
-              </Button>
+                <ChevronRight aria-hidden="true" className="size-4" />
+              </Link>
             </div>
             {wide ? (
               <aside
@@ -713,9 +784,9 @@ function OrdersContent() {
                 {panel ?? (
                   <Card className="min-h-[480px]">
                     <CardHeader>
-                      <CardTitle>Order Workspace</CardTitle>
+                      <CardTitle>Order Actions</CardTitle>
                       <CardDescription>
-                        Review and manage your paper orders.
+                        Use an order’s menu to manage it.
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="flex flex-1 items-center">
@@ -723,12 +794,12 @@ function OrdersContent() {
                         title={
                           selectedId
                             ? "Order unavailable"
-                            : "Select an order to get started"
+                            : "Choose an order action"
                         }
                         description={
                           selectedId
                             ? "This order could not be found on your account."
-                            : "View details, adjust a limit, or manage execution."
+                            : "Use the three-dot menu to modify, cancel, or execute an open order."
                         }
                         pointer
                       />
@@ -751,8 +822,9 @@ function OrdersContent() {
             finalFocus={() =>
               document
                 .getElementById(`order-${returnFocusId.current ?? selectedId}`)
-                ?.querySelector<HTMLButtonElement>("button") ??
-              document.getElementById("orders-view-link")
+                ?.querySelector<HTMLElement>(
+                  '[data-slot="dropdown-menu-trigger"]'
+                ) ?? document.getElementById("orders-view-link")
             }
           >
             <SheetHeader>
@@ -830,399 +902,5 @@ function OrdersContent() {
         </Dialog>
       </AccountGate>
     </div>
-  )
-}
-
-function Side({ side }: { side: "buy" | "sell" }) {
-  return (
-    <span className={side === "buy" ? "text-positive" : "text-negative"}>
-      {side === "buy" ? "Buy" : "Sell"}
-    </span>
-  )
-}
-function OrderStatus({ order }: { order: OrderRow }) {
-  return (
-    <Badge variant="secondary">
-      <span
-        aria-hidden="true"
-        className={cn(
-          "size-2 rounded-full",
-          order.status === "filled"
-            ? "bg-positive"
-            : order.status === "rejected"
-              ? "bg-negative"
-              : "bg-muted-foreground"
-        )}
-      />
-      {statusLabel[order.status]}
-    </Badge>
-  )
-}
-function MarketPrice({ instrumentKey }: { instrumentKey: string }) {
-  const { quotes } = useStox()
-  return (
-    <span className="tabular-nums">
-      {money(quotes[instrumentKey]?.price ?? null)}
-    </span>
-  )
-}
-function OrdersEmpty({
-  title,
-  description,
-  pointer,
-}: {
-  title: string
-  description: string
-  pointer?: boolean
-}) {
-  return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          {pointer ? (
-            <MousePointer2 aria-hidden="true" />
-          ) : (
-            <ReceiptText aria-hidden="true" />
-          )}
-        </EmptyMedia>
-        <EmptyTitle>{title}</EmptyTitle>
-        <EmptyDescription>{description}</EmptyDescription>
-      </EmptyHeader>
-      {!pointer ? (
-        <EmptyContent>
-          <LinkButton href="/" outline>
-            Explore stocks
-          </LinkButton>
-        </EmptyContent>
-      ) : null}
-    </Empty>
-  )
-}
-
-function OrderPanel({
-  order,
-  mode,
-  setMode,
-  onBusy,
-  onClose,
-}: {
-  order: OrderRow
-  mode: Mode
-  setMode: (mode: Mode) => void
-  onBusy: (busy: boolean) => void
-  onClose: () => void
-}) {
-  const { instruments, convertToMarket, cancelOrder, notify } = useStox()
-  const [pending, setPending] = useState(false),
-    [error, setError] = useState("")
-  const [version] = useState(order.orderVersion ?? 0)
-  const requestId = useRef<string | null>(null)
-  const instrument = instruments[order.key]
-  const name = instrument ? displayName(instrument.name) : order.key
-  const changed =
-    order.status !== "open" || (order.orderVersion ?? 0) !== version
-  const actionable = order.status === "open"
-  async function confirm() {
-    if (pending || changed) return
-    setPending(true)
-    onBusy(true)
-    setError("")
-    try {
-      if (mode === "market") {
-        requestId.current ??= crypto.randomUUID()
-        await convertToMarket({
-          id: order.id,
-          requestId: requestId.current,
-          expectedVersion: version,
-        })
-      } else await cancelOrder(order.id)
-      setMode("details")
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not update this order. Retry."
-      )
-    } finally {
-      setPending(false)
-      onBusy(false)
-    }
-  }
-  return (
-    <Card data-order-panel className="min-w-0 border-0 shadow-none xl:border">
-      <CardHeader>
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 flex-col gap-2">
-            <Badge variant="secondary">
-              <Side side={order.side} /> · Paper {order.orderType}
-            </Badge>
-            <CardTitle className="break-words">{name}</CardTitle>
-            <CardDescription>
-              {instrument?.exchange ?? "Exchange unavailable"} ·{" "}
-              {order.quantity} shares
-            </CardDescription>
-          </div>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={onClose}
-            disabled={pending}
-            aria-label="Close order details"
-          >
-            <X />
-          </Button>
-        </div>
-      </CardHeader>
-      <Separator />
-      <CardContent className="flex flex-col gap-5 pt-5">
-        {mode === "modify" && actionable ? (
-          <>
-            <h3 className="font-semibold">Modify {order.side} order</h3>
-            <ModifyForm
-              order={order}
-              complete={() => setMode("details")}
-              onPending={(value) => {
-                setPending(value)
-                onBusy(value)
-              }}
-            />
-            <Button
-              variant="ghost"
-              disabled={pending}
-              onClick={() => setMode("details")}
-            >
-              Back to details
-            </Button>
-          </>
-        ) : mode === "cancel" || mode === "market" ? (
-          <>
-            <h3 className="font-semibold">
-              {mode === "cancel" ? "Cancel" : "Execute"} {order.side} order
-              {mode === "market" ? " at market" : ""}
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              {mode === "market"
-                ? `Convert this limit order for ${order.quantity} shares to a paper market ${order.side}. The execution price may differ from the displayed quote.`
-                : `Cancel your paper ${order.side} of ${order.quantity} shares of ${name}. Its reservation will be released after confirmation.`}
-            </p>
-            {mode === "market" ? (
-              <Alert>
-                <AlertTitle>Fresh market price required</AlertTitle>
-                <AlertDescription>
-                  Execution requires an open regular session. If it fails, your
-                  limit order stays active.
-                </AlertDescription>
-              </Alert>
-            ) : null}
-            {changed ? (
-              <p role="status">
-                This order changed or is no longer open. Return to details to
-                review it.
-              </p>
-            ) : null}
-            {error ? (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            ) : null}
-            <Button
-              disabled={pending || changed}
-              onClick={() => void confirm()}
-            >
-              {pending ? <Spinner data-icon="inline-start" /> : null}
-              {pending
-                ? "Submitting…"
-                : mode === "market"
-                  ? `Confirm ${order.side} at market`
-                  : "Confirm cancel"}
-            </Button>
-            <Button
-              variant="ghost"
-              disabled={pending}
-              onClick={() => setMode("details")}
-            >
-              Back to details
-            </Button>
-          </>
-        ) : (
-          <>
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold">Order Details</h3>
-              <OrderStatus order={order} />
-            </div>
-            <dl className="order-facts grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-4 gap-y-4 text-sm">
-              <dt>Order price</dt>
-              <dd>
-                {order.orderType === "market"
-                  ? "At market"
-                  : money(
-                      order.limitPricePaise == null
-                        ? null
-                        : order.limitPricePaise / 100
-                    )}
-              </dd>
-              <dt>Average price</dt>
-              <dd>
-                {money(
-                  order.pricePaise == null ? null : order.pricePaise / 100
-                )}
-              </dd>
-              <dt>Market price</dt>
-              <dd>
-                <MarketPrice instrumentKey={order.key} />
-              </dd>
-              <dt>Filled / Total</dt>
-              <dd>
-                {order.status === "filled" ? order.quantity : 0} /{" "}
-                {order.quantity}
-              </dd>
-              <dt>Validity</dt>
-              <dd>
-                {order.orderType === "limit"
-                  ? "Until cancelled"
-                  : "Immediate execution"}
-              </dd>
-              <dt>Order value</dt>
-              <dd>
-                {money(
-                  order.pricePaise != null
-                    ? (order.quantity * order.pricePaise) / 100
-                    : order.limitPricePaise != null
-                      ? (order.quantity * order.limitPricePaise) / 100
-                      : null
-                )}
-              </dd>
-              <dt>Reservation</dt>
-              <dd>
-                {actionable
-                  ? order.side === "buy"
-                    ? money(
-                        (order.quantity * (order.limitPricePaise ?? 0)) / 100
-                      )
-                    : `${order.quantity} shares`
-                  : "Released"}
-              </dd>
-            </dl>
-            <Separator />
-            <div className="flex flex-col gap-4">
-              <h3 className="font-semibold">Order Status</h3>
-              <div className="flex items-start gap-3">
-                <Check
-                  aria-hidden="true"
-                  className="mt-0.5 size-4 text-positive"
-                />
-                <div>
-                  <p className="text-sm font-medium">Order placed</p>
-                  <p className="text-xs text-muted-foreground">
-                    {stamp(order.createdAt)}
-                  </p>
-                </div>
-              </div>
-              {order.updatedAt !== order.createdAt ||
-              order.status !== "open" ? (
-                <div className="flex items-start gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="mt-1 size-2 rounded-full bg-muted-foreground"
-                  />
-                  <div>
-                    <p className="text-sm font-medium">
-                      {order.status === "open"
-                        ? "Order updated"
-                        : statusLabel[order.status]}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {stamp(order.updatedAt)}
-                    </p>
-                  </div>
-                </div>
-              ) : null}
-              {order.reason ? (
-                <Alert>
-                  <AlertDescription>{order.reason}</AlertDescription>
-                </Alert>
-              ) : null}
-            </div>
-            <Separator />
-            <div className="flex min-w-0 items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-xs text-muted-foreground">Order ID</p>
-                <p className="font-mono text-xs break-all">{order.id}</p>
-              </div>
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                aria-label="Copy order ID"
-                onClick={() => {
-                  void navigator.clipboard.writeText(order.id).then(
-                    () => notify("Order ID copied."),
-                    () => notify("Could not copy order ID.")
-                  )
-                }}
-              >
-                <Copy />
-              </Button>
-            </div>
-            <Collapsible>
-              <CollapsibleTrigger
-                render={
-                  <Button
-                    variant="outline"
-                    className="w-full justify-between"
-                  />
-                }
-              >
-                List of Trades
-                <ChevronDown data-icon="inline-end" />
-              </CollapsibleTrigger>
-              <CollapsibleContent className="pt-3">
-                {order.trade ? (
-                  <div className="flex flex-col gap-2 text-sm">
-                    <p>
-                      {order.trade.quantity} shares at{" "}
-                      {money(order.trade.pricePaise / 100)}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {stamp(order.trade.createdAt)}
-                    </p>
-                    <Link
-                      className="underline underline-offset-4"
-                      href={stockUrl({ key: order.key })}
-                    >
-                      View {instrument?.symbol ?? "stock"}
-                    </Link>
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    No executed trades for this order.
-                  </p>
-                )}
-              </CollapsibleContent>
-            </Collapsible>
-          </>
-        )}
-      </CardContent>
-      {mode === "details" && actionable ? (
-        <CardFooter className="flex flex-col gap-2">
-          <Button className="w-full" onClick={() => setMode("modify")}>
-            Modify Order
-          </Button>
-          <Button
-            className="w-full"
-            variant="outline"
-            onClick={() => setMode("market")}
-          >
-            {order.side === "buy" ? "Buy" : "Sell"} at Market
-          </Button>
-          <Button
-            className="w-full"
-            variant="ghost"
-            onClick={() => setMode("cancel")}
-          >
-            Cancel Order
-          </Button>
-        </CardFooter>
-      ) : null}
-    </Card>
   )
 }
