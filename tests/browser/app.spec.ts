@@ -1,4 +1,5 @@
 import { displayName } from "../../lib/stox/format"
+import type { Instrument, ScreenRow } from "../../lib/stox/catalogue"
 import { expect, test } from "@playwright/test"
 import {
   listings,
@@ -126,6 +127,78 @@ function emitNotification(
     )
 }
 
+function rankingFixtureStatus(
+  generationId = "00000000-0000-4000-8000-000000000101",
+  publishedAt = fixtureCoverage.snapshotAt!
+) {
+  return {
+    enabled: true,
+    serving: true,
+    generationId,
+    startedAt: fixtureCoverage.snapshotStartedAt,
+    collectedAt: publishedAt,
+    publishedAt,
+    session: "open",
+    delayed: true,
+    expected: 8864,
+    priced: 8860,
+    lastError: null,
+    lastAttempt: publishedAt,
+    durationMs: 1000,
+    providerBytes: 1000,
+    storageBytes: 75000000,
+    refreshSeconds: 30,
+  }
+}
+function rankingFixtureBundle(
+  movers: Instrument[] = listings.filter((i) => i.kind !== "index").slice(0, 6),
+  generationId?: string,
+  price = 100
+) {
+  const status = rankingFixtureStatus(generationId)
+  const result = (rows: Instrument[]) => ({
+    data: rows.map((i): ScreenRow => ({
+      ...i,
+      price,
+      change: 2,
+      changePct: 2,
+      volume: 12345,
+      pe: 8,
+      pb: 0.9,
+      roe: 15,
+      roce: 12,
+      ratiosAt: company.ratiosAt,
+      asOf: status.publishedAt,
+    })),
+    total: rows.length,
+    page: 1,
+    pageSize: rows.length,
+    coverage: {
+      ...fixtureCoverage,
+      snapshotId: status.generationId,
+      snapshotAt: status.publishedAt,
+    },
+    ranking: {
+      mode: "snapshot",
+      asOf: status.publishedAt,
+      universe: "nifty100",
+      membershipAt: null,
+      source: null,
+      coverage: {
+        officialCount: rows.length,
+        resolvedCount: rows.length,
+        pricedCount: rows.length,
+        missingISINs: [],
+      },
+    },
+  })
+  return {
+    status,
+    active: result(listings.filter((i) => i.kind === "equity").slice(0, 4)),
+    movers: result(movers),
+    etfs: result(listings.filter((i) => i.kind === "etf")),
+  }
+}
 async function mockMarket(page: Page) {
   const screenerListings = [
     ...listings,
@@ -145,6 +218,10 @@ async function mockMarket(page: Page) {
       asOf: new Date().toISOString(),
       stale: false,
     }
+    if (type === "ranking-status")
+      return route.fulfill({ json: rankingFixtureStatus() })
+    if (type === "rankings")
+      return route.fulfill({ json: rankingFixtureBundle() })
     if (type === "news")
       return route.fulfill({
         json: {
@@ -580,13 +657,15 @@ test("shared feed uses one socket through navigation and subscription changes", 
   ).toBeVisible()
   await expect.poll(() => stats.connections).toBe(1)
   await navigateMain(page, "Explore")
-  await expect(page.getByText(/Live rankings/)).toBeVisible()
+  await expect(page.getByText(/Updates every 30 seconds/).first()).toBeVisible()
   const movers = page.getByRole("region", {
     name: "Top movers today",
     exact: true,
   })
-  await expect(movers.getByText(/Live prices as of/)).toBeVisible()
-  await expect(movers.getByText(/^Prices as of/)).toHaveCount(0)
+  await expect(movers.getByText(/^Prices as of/)).toBeVisible()
+  await expect(movers.getByText(/Live rankings|Live prices as of/)).toHaveCount(
+    0
+  )
   await selectMarketOption(page, "Stock group", "Bank Nifty")
   await expect(page).toHaveURL(/universe=banknifty/)
   await page
@@ -662,14 +741,128 @@ test("full-universe search, exchange distinction and a stock outside the old cat
     fullPage: true,
   })
 })
-test("discovery flags delayed snapshot rankings during an open session", async ({ page }) => {
+test("discovery flags delayed snapshot rankings during an open session", async ({
+  page,
+}) => {
   await page.goto("/")
   for (const name of ["Most active stocks", "Top movers today"]) {
     const section = page.getByRole("region", { name, exact: true })
-    await expect(section.getByText(/Snapshot rankings/)).toBeVisible()
+    await expect(section.getByText(/Updates every 30 seconds/)).toBeVisible()
     await expect(
       section.getByRole("status").filter({ hasText: "Rankings are delayed" })
     ).toBeVisible()
+  }
+})
+
+test("discovery advances all sections together and refetches rows only for a new generation", async ({
+  page,
+}) => {
+  const first = "00000000-0000-4000-8000-000000000101"
+  const second = "00000000-0000-4000-8000-000000000102"
+  let generation = first,
+    requests = 0
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route("**/api/market?type=ranking-status", (route) =>
+    route.fulfill({ json: rankingFixtureStatus(generation) })
+  )
+  await page.route("**/api/market?type=rankings&*", async (route) => {
+    requests++
+    const id = new URL(route.request().url()).searchParams.get("generationId")!
+    if (id === second) await held
+    await route.fulfill({
+      json: rankingFixtureBundle(undefined, id, id === second ? 200 : 100),
+    })
+  })
+  await page.goto("/")
+  const root = page.locator(".explore-page")
+  await expect(root).toHaveAttribute("data-ranking-generation", first)
+  await page.clock.install()
+  await page.clock.fastForward(10001)
+  expect(requests).toBe(1)
+  generation = second
+  await page.clock.fastForward(10001)
+  await expect.poll(() => requests).toBe(2)
+  await expect(root).toHaveAttribute("data-ranking-generation", first)
+  await expect(page.locator(".explore-movers tbody tr").first()).toContainText(
+    "₹100.00"
+  )
+  release()
+  await expect(root).toHaveAttribute("data-ranking-generation", second)
+  await expect(page.locator(".explore-movers tbody tr").first()).toContainText(
+    "₹200.00"
+  )
+  const active = page.getByRole("region", {
+    name: "Most active stocks",
+    exact: true,
+  })
+  await expect(active.locator(".explore-stock-card").first()).toContainText(
+    "₹200.00"
+  )
+})
+
+test("discovery rejects an obsolete group response and recovers an expired generation", async ({
+  page,
+}) => {
+  const first = "00000000-0000-4000-8000-000000000101"
+  const second = "00000000-0000-4000-8000-000000000102"
+  let generation = first,
+    expired = false
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route("**/api/market?type=ranking-status", (route) =>
+    route.fulfill({ json: rankingFixtureStatus(generation) })
+  )
+  await page.route("**/api/market?type=rankings&*", async (route) => {
+    const p = new URL(route.request().url()).searchParams
+    if (p.get("universe") === "nifty500") await held
+    if (expired && p.get("generationId") === first) {
+      generation = second
+      return route.fulfill({
+        status: 410,
+        json: { error: { code: "GENERATION_EXPIRED" } },
+      })
+    }
+    return route.fulfill({
+      json: rankingFixtureBundle(
+        undefined,
+        p.get("generationId")!,
+        p.get("universe") === "total" ? 300 : 100
+      ),
+    })
+  })
+  await page.goto("/")
+  await expect(page.locator(".explore-movers tbody tr").first()).toBeVisible()
+  await selectMarketOption(page, "Stock group", "Nifty 500")
+  await selectMarketOption(page, "Stock group", "Nifty Total Market")
+  await expect(page.locator(".explore-movers tbody tr").first()).toContainText(
+    "₹300.00"
+  )
+  release()
+  await expect(page.locator(".explore-movers tbody tr").first()).toContainText(
+    "₹300.00"
+  )
+  expired = true
+  await selectMarketOption(page, "Stock group", "All stocks")
+  await expect(page.locator(".explore-page")).toHaveAttribute(
+    "data-ranking-generation",
+    second
+  )
+})
+
+test("closed discovery retains one final refresh across the named stock groups", async ({ page }) => {
+  await page.route("**/api/market?type=ranking-status", (route) => route.fulfill({ json: { ...rankingFixtureStatus(), session: "closed", delayed: false } }))
+  await page.goto("/")
+  const movers = page.getByRole("region", { name: "Top movers today", exact: true })
+  for (const group of ["Nifty 50", "Nifty 100", "Nifty 500", "Nifty Total Market", "All stocks"]) {
+    await selectMarketOption(page, "Stock group", group)
+    await expect(movers.getByText(/Market closed · Latest session refresh/)).toBeVisible()
+    await expect(page.locator(".explore-page")).toHaveAttribute("data-ranking-generation", rankingFixtureStatus().generationId)
+    await expect(movers.getByText(/Live rankings|Updates every 30 seconds/)).toHaveCount(0)
   }
 })
 
@@ -701,7 +894,7 @@ test("stock groups persist in URLs and chart controls work", async ({
   await expect(
     page
       .getByRole("region", { name: "Top movers today", exact: true })
-      .getByText(/Snapshot rankings/)
+      .getByText(/Updates every 30 seconds/)
   ).toBeVisible()
   await page.getByRole("link", { name: "View all matching listings" }).click()
   await expect(page).toHaveURL(/universe=banknifty/)
@@ -1179,8 +1372,12 @@ test("index pages use points and a full-width research layout", async ({
     ).toBeVisible()
     await expect(page.getByLabel("Index quote")).toContainText("100.00")
     // This history fixture is from a prior session; today's quote cannot supply its baseline.
-    await expect(page.getByLabel("Index quote")).toContainText("Return unavailable")
-    await expect(page.getByTestId("chart-price-date")).toContainText("20 Oct 2026")
+    await expect(page.getByLabel("Index quote")).toContainText(
+      "Return unavailable"
+    )
+    await expect(page.getByTestId("chart-price-date")).toContainText(
+      "20 Oct 2026"
+    )
     await expect(detail).not.toContainText("₹")
     await expect(
       detail.getByRole("button", { name: "Paper buy", exact: true })
@@ -2066,7 +2263,7 @@ test("Explore watchlist actions, filter transitions and unavailable charts", asy
   await expect(movers.locator(".explore-sparkline svg")).toHaveCount(0)
 })
 
-test("Explore sparklines use daily colours and recolour without fetching history", async ({
+test("Explore ranking colours stay pinned while current quotes update", async ({
   page,
 }) => {
   const rows = listings.slice(0, 6).map((i, n) => ({
@@ -2076,17 +2273,15 @@ test("Explore sparklines use daily colours and recolour without fetching history
   }))
   let changed = false,
     historyCalls = 0
-  await page.route("**/api/market?type=screen*", (route) =>
-    route.fulfill({
-      json: {
-        data: rows,
-        total: 6,
-        page: 1,
-        pageSize: 20,
-        coverage: fixtureCoverage,
-      },
-    })
-  )
+  await page.route("**/api/market?type=rankings*", (route) => {
+    const bundle = rankingFixtureBundle(rows)
+    bundle.movers.data = bundle.movers.data.map((row, n) => ({
+      ...row,
+      change: [-2, 2, 0, -2, -3, null][n],
+      changePct: rows[n].changePct,
+    }))
+    return route.fulfill({ json: bundle })
+  })
   await page.route("**/api/market?keys=*", (route) => {
     const keys = new URL(route.request().url()).searchParams
       .get("keys")!
@@ -2160,7 +2355,7 @@ test("Explore sparklines use daily colours and recolour without fetching history
     document.dispatchEvent(new Event("visibilitychange"))
   )
   await expect(movers.locator(".explore-sparkline svg").first()).toHaveClass(
-    "positive"
+    "negative"
   )
   expect(historyCalls).toBe(before)
 })
@@ -2317,17 +2512,11 @@ test("Explore drops queued old-universe histories during filter changes", async 
   const pending = new Promise<void>((resolve) => {
     release = resolve
   })
-  await page.route("**/api/market?type=screen*", (route) => {
+  await page.route("**/api/market?type=rankings*", (route) => {
     const p = new URL(route.request().url()).searchParams
     const rows = p.get("universe") === "banknifty" ? next : old
     return route.fulfill({
-      json: {
-        data: rows.map((i) => ({ ...i, price: 100, changePct: -2 })),
-        total: 6,
-        page: 1,
-        pageSize: 20,
-        coverage: fixtureCoverage,
-      },
+      json: rankingFixtureBundle(rows),
     })
   })
   await page.route("**/api/market?type=history*", async (route) => {
@@ -2553,7 +2742,10 @@ test("stock research matches the flat performance and fundamentals layout", asyn
     await page.screenshot({
       path: info.outputPath(`header-chart-${theme}.png`),
     })
-    await page.screenshot({path:info.outputPath(`full-page-${theme}.png`),fullPage:true})
+    await page.screenshot({
+      path: info.outputPath(`full-page-${theme}.png`),
+      fullPage: true,
+    })
     if (info.project.name === "desktop") {
       await page.setViewportSize({ width: 820, height: 1180 })
       await performance.scrollIntoViewIfNeeded()

@@ -1,5 +1,5 @@
 "use client"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 export function useRemote<T>(url: string | null, delay = 0, interval = 0) {
   const [resource, setResource] = useState<{
     url: string | null
@@ -8,6 +8,7 @@ export function useRemote<T>(url: string | null, delay = 0, interval = 0) {
     loading: boolean
   }>({ url: null, data: null, error: "", loading: false })
   const [retry, setRetry] = useState(0)
+  const retryResource = useCallback(() => setRetry((value) => value + 1), [])
   useEffect(() => {
     if (!url) return
     const abort = new AbortController()
@@ -63,6 +64,6 @@ export function useRemote<T>(url: string | null, delay = 0, interval = 0) {
     data: resource.url === url ? resource.data : null,
     loading: !!url && (resource.url !== url || resource.loading),
     error: resource.url === url ? resource.error : "",
-    retry: () => setRetry((value) => value + 1),
+    retry: retryResource,
   }
 }

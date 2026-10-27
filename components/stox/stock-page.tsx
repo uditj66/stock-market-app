@@ -547,7 +547,7 @@ export function StockPage({ instrument: i }: { instrument: Instrument }) {
           )}
           <ListingDetails instrument={i} />
         </div>
-        {!isIndex && <OrderEntry instrument={i} />}
+        {!isIndex && i.kind !== "reit" && <OrderEntry instrument={i} />}
       </div>
     </div>
   )

@@ -43,7 +43,7 @@ vi.mock("../lib/stox/data-provider", async (importOriginal) => {
           or: () => builder,
           order: () => builder,
           limit: () => {
-            if (state.queryError)
+            if (state.queryError && table === "company_fundamentals")
               return Promise.resolve({ data: null, error: { code: "TEST" } })
             const field = columns.includes("ratios_at")
               ? "ratios_at"

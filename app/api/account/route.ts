@@ -319,6 +319,7 @@ export async function POST(request: Request) {
     if (
       !instrument ||
       instrument.kind === "index" ||
+      instrument.kind === "reit" ||
       instrument.lotSize !== 1 ||
       instrument.status === "suspended" ||
       (order.side === "buy" && instrument.status !== "active")

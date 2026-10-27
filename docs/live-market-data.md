@@ -2,6 +2,8 @@
 
 ## Reliability update
 
+Discovery rankings now use the Supabase Cron collector described in [Shared discovery rankings](shared-rankings.md). When enabled, it supersedes the browser-triggered snapshot recovery below and publishes one shared generation every 30 seconds during confirmed sessions. Stock charts and detail quotes retain this service's streaming path.
+
 Discovery snapshot recovery also runs in the feed service while an authenticated browser is connected. It checks publication age once a minute and starts the existing snapshot runner when the latest publication is at least 15 minutes old. Collection takes several minutes; this is not a live ranking of the whole market. The runner keeps provider session guards, shared API budgets and database leases, so GitHub and the service cannot collect concurrently. GitHub Actions remains the unattended fallback; its schedule can be delayed or dropped and must not be treated as a freshness guarantee. Idle/sleeping services do not refresh snapshots. Deploy the updated feed Docker image (which now includes `scripts/`) to activate recovery. `/health.snapshotRefresh` reports the last checked publication, running state and a sanitized failure code. Explore explicitly flags delayed snapshot rankings during open sessions and uses the live timestamp consistently for live movers.
 
 The browser now shares one authenticated socket across page components. The initial token handshake is unchanged; authenticated `type: "update"` messages replace keys/universe/sort without reconnecting. Deploy the compatible feed server before the browser code. `/health` reports `protocol: 2` when that server is ready.

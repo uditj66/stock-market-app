@@ -324,7 +324,7 @@ export function CoverageNote({
         <TooltipContent>
           {liveAt
             ? "Rankings and prices use the live feed for the selected stock group. Company ratios may be unavailable."
-            : "These are the latest available published snapshot prices. Individual prices or company ratios may be unavailable; a timestamp does not guarantee a live quote."}
+            : "These prices belong to the published market refresh shown above. Individual quote observation times can differ; prices or company ratios may be unavailable."}
         </TooltipContent>
       </Tooltip>
     </div>
@@ -356,6 +356,7 @@ export function StockTable({
   layout = "standard",
   emptyAction,
   sparkline,
+  quoteMode = "current",
 }: {
   list: (Instrument | ScreenRow)[]
   ratios?: boolean
@@ -365,6 +366,7 @@ export function StockTable({
     instrument: Instrument,
     direction: ReturnType<typeof changeDirection>
   ) => React.ReactNode
+  quoteMode?: "current" | "generation"
 }) {
   const { quotes, account, watch, notify } = useStox()
   const stacked = layout === "explore"
@@ -414,7 +416,7 @@ export function StockTable({
       <TableBody>
         {list.map((i) => {
           const row = i as ScreenRow,
-            q = quotes[i.key],
+            q = quoteMode === "generation" ? undefined : quotes[i.key],
             saved = account?.watchlist.includes(i.key)
           return (
             <TableRow key={i.key} className="relative">
@@ -447,7 +449,9 @@ export function StockTable({
                 <TableCell>
                   {sparkline(
                     i,
-                    changeDirection(q?.change ?? q?.changePct ?? row.changePct)
+                    changeDirection(
+                      q?.change ?? q?.changePct ?? row.change ?? row.changePct
+                    )
                   )}
                 </TableCell>
               )}
@@ -460,7 +464,7 @@ export function StockTable({
                 </span>
                 {stacked && (
                   <MarketChange
-                    amount={q?.change}
+                    amount={quoteMode === "generation" ? row.change : q?.change}
                     percentage={q?.changePct ?? row.changePct}
                     unit={i.kind === "index" ? "index" : "currency"}
                   />

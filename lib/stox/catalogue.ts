@@ -6,7 +6,7 @@ export interface Instrument {
   shortName: string | null
   exchange: "NSE" | "BSE"
   isin: string | null
-  kind: "equity" | "etf" | "index"
+  kind: "equity" | "etf" | "index" | "reit"
   classification: string
   lotSize: number
   status: "active" | "inactive" | "suspended"
@@ -28,6 +28,7 @@ export type Fundamentals = {
   profileStatus: string
 }
 export type ScreenRow = Instrument & {
+  change?: number | null
   price: number | null
   changePct: number | null
   volume: number | null
@@ -37,6 +38,25 @@ export type ScreenRow = Instrument & {
   roe: number | null
   roce: number | null
   ratiosAt: string | null
+}
+export type RankingStatus = {
+  enabled: boolean
+  serving: boolean
+  generationId: string | null
+  startedAt: string | null
+  collectedAt: string | null
+  publishedAt: string | null
+  session: "open" | "closed" | "unknown"
+  delayed: boolean
+  expected: number
+  priced: number
+  lastError: string | null
+  lastAttempt: string | null
+  durationMs: number | null
+  providerBytes: number | null
+  manifestBytes?: number | null
+  storageBytes: number
+  refreshSeconds: number
 }
 export type Coverage = {
   catalogueAt: string | null
@@ -57,6 +77,12 @@ export type PageResult<T> = {
     universe: string
     membershipAt: string | null
     source: string | null
+    coverage?: {
+      officialCount: number | null
+      resolvedCount: number
+      pricedCount: number
+      missingISINs: string[]
+    }
   }
   data: T[]
   total: number
@@ -66,6 +92,12 @@ export type PageResult<T> = {
 }
 export const stockUrl = (i: Pick<Instrument, "key">) =>
   `/stocks/${encodeURIComponent(i.key)}`
+export type RankingBundle = {
+  status: RankingStatus
+  active: PageResult<ScreenRow>
+  movers: PageResult<ScreenRow>
+  etfs: PageResult<ScreenRow>
+}
 export const INDEX_KEYS = [
   "NSE_INDEX|Nifty 50",
   "BSE_INDEX|SENSEX",

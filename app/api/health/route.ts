@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto"
 import { database } from "@/lib/stox/server"
 import { coverage } from "@/lib/stox/market-server"
+import { rankingStatus } from "@/lib/stox/ranking-server"
 
 export async function GET(request: Request) {
   const secret = process.env.HEALTH_CHECK_SECRET
@@ -29,10 +30,12 @@ export async function GET(request: Request) {
   const tokenExpired = tokenExpiry
     ? Date.parse(tokenExpiry) <= Date.now()
     : false
-  const healthy = databaseHealthy && tokenConfigured && !tokenExpired
+  const baseHealthy = databaseHealthy && tokenConfigured && !tokenExpired
+  let rankings = null
   let market = null
   let recentJobs = null
   try {
+    rankings = await rankingStatus()
     market = await coverage()
     const { data } = await database()
       .from("ingestion_runs")
@@ -45,7 +48,20 @@ export async function GET(request: Request) {
   }
   return Response.json(
     {
-      healthy,
+      healthy:
+        baseHealthy &&
+        !(rankings?.enabled && rankings.session === "open" && rankings.delayed),
+      rankings,
+      rankingQuotaEstimates: rankings
+        ? {
+            edgeInvocationsPer30DayMonth: 86400,
+            quoteRequestsPerMinute: Math.ceil(rankings.expected / 500) * 2,
+            manifestEgressPer22SessionMonthBytes:
+              (rankings.manifestBytes ?? 0) * 375 * 2 * 22,
+            databaseSoftLimitBytes: 400 * 1024 * 1024,
+            note: "Estimates exclude existing account usage and browser/API traffic; provider response bytes are incoming data.",
+          }
+        : null,
       databaseHealthy,
       tokenConfigured,
       tokenExpiry,
@@ -66,6 +82,13 @@ export async function GET(request: Request) {
       recentJobs,
       checkedAt: new Date().toISOString(),
     },
-    { status: healthy ? 200 : 503, headers: { "Cache-Control": "no-store" } }
+    {
+      status:
+        baseHealthy &&
+        !(rankings?.enabled && rankings.session === "open" && rankings.delayed)
+          ? 200
+          : 503,
+      headers: { "Cache-Control": "no-store" },
+    }
   )
 }

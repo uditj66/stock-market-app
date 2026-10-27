@@ -34,6 +34,7 @@ export function normalizeInstrument(
     isin = typeof row.isin === "string" ? row.isin : null
   let kind: Instrument["kind"]
   if (segment.endsWith("INDEX")) kind = "index"
+  else if (type === "RR" && isin?.startsWith("INE")) kind = "reit"
   else if (
     isin?.startsWith("INF") &&
     /ETF|BEES|EXCHANGE TRADED/i.test(
@@ -80,7 +81,14 @@ export function buildCatalogue(
     const item = normalizeInstrument(row, at)
     if (item) map.set(item.key, item)
   }
-  return [...map.values()].sort((a, b) => a.key.localeCompare(b.key))
+  const reitIsins = new Set(
+    [...map.values()].filter((i) => i.kind === "reit").map((i) => i.isin)
+  )
+  return [...map.values()]
+    .map((i) =>
+      i.isin && reitIsins.has(i.isin) ? { ...i, kind: "reit" as const } : i
+    )
+    .sort((a, b) => a.key.localeCompare(b.key))
 }
 export function ratioNumber(raw: unknown): number | null {
   if (typeof raw === "number") return Number.isFinite(raw) ? raw : null

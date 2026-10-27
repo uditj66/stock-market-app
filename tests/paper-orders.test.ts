@@ -85,7 +85,12 @@ beforeAll(async () => {
     `create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth, public to authenticated,service_role;`
   )
   for (const migration of readdirSync("supabase/migrations")
-    .filter((name) => name.endsWith(".sql"))
+    // pg_cron/pg_net are hosted extensions; the core generation migration is replayed here.
+    .filter(
+      (name) =>
+        name.endsWith(".sql") &&
+        !name.endsWith("_ranking_collector_schedule.sql")
+    )
     .sort())
     await db.exec(readFileSync(`supabase/migrations/${migration}`, "utf8"))
   await db.query(

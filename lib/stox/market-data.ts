@@ -106,13 +106,24 @@ export async function searchMarket(
 export async function screenMarket(
   filters: Record<string, string | number>,
   page: number,
-  size = 20
+  size = 20,
+  generationId?: string
 ): Promise<PageResult<ScreenRow>> {
-  const { data, error } = await database().rpc("screen_market", {
-    p_filters: filters,
-    p_page: page,
-    p_size: size,
-  })
+  const { data, error } = await database().rpc(
+    generationId ? "screen_market_generation" : "screen_market",
+    {
+      ...(generationId ? { p_snapshot: generationId } : {}),
+      p_filters: filters,
+      p_page: page,
+      p_size: size,
+    }
+  )
+  if (error?.code === "P0002")
+    throw new AppError(
+      "GENERATION_EXPIRED",
+      "This market refresh has expired. Loading the latest results.",
+      410
+    )
   if (error)
     throw new AppError(
       "SCREENER_ERROR",
@@ -140,6 +151,7 @@ export async function screenMarket(
   return {
     ...data,
     ranking: {
+      ...data.ranking,
       mode: "snapshot",
       asOf: data.coverage.snapshotAt,
       universe: String(filters.universe ?? "all"),

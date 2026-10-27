@@ -7,7 +7,7 @@ export const filterSchema = z
     companies: z.enum(["true"]).optional(),
     q: z.string().trim().max(100).optional(),
     exchange: z.enum(["", "NSE", "BSE", "both"]).optional(),
-    kind: z.enum(["", "equity", "etf"]).optional(),
+    kind: z.enum(["", "equity", "etf", "reit"]).optional(),
     sector: z.string().max(150).optional(),
     sort: z
       .enum([

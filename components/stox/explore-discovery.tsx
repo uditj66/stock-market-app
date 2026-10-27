@@ -38,13 +38,11 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useRemote } from "@/hooks/use-remote"
-import { useLiveFeed } from "@/hooks/use-live-feed"
-import { snapshotRankingsDelayed } from "@/lib/stox/ranking-freshness"
+import { useRankingDiscovery } from "@/hooks/use-ranking-discovery"
 import {
   INDEX_KEYS,
   stockUrl,
   type Instrument,
-  type PageResult,
   type ScreenRow,
 } from "@/lib/stox/catalogue"
 import type {
@@ -73,6 +71,7 @@ import {
   stamp,
 } from "./ui-patterns"
 import { ExploreSparkline } from "./explore-sparkline"
+import { useClock } from "@/hooks/use-clock"
 
 function NoData({ children }: { children: ReactNode }) {
   return (
@@ -159,12 +158,10 @@ function Freshness({
   )
 }
 function StockCards({ list }: { list: (Instrument | ScreenRow)[] }) {
-  const { quotes } = useStox()
   return (
     <div className="explore-card-grid">
       {list.map((i) => {
-        const row = i as ScreenRow,
-          quote = quotes[i.key]
+        const row = i as ScreenRow
         return (
           <Link
             key={i.key}
@@ -185,10 +182,8 @@ function StockCards({ list }: { list: (Instrument | ScreenRow)[] }) {
                 </p>
               </CardHeader>
               <CardContent>
-                <p className="font-semibold tabular-nums">
-                  {money(quote ? quote.price : row.price)}
-                </p>
-                <Change value={quote ? quote.changePct : row.changePct} />
+                <p className="font-semibold tabular-nums">{money(row.price)}</p>
+                <Change value={row.changePct} />
               </CardContent>
             </Card>
           </Link>
@@ -265,7 +260,7 @@ const tools = [
   { label: "Orders", href: "/activity", icon: ReceiptText },
 ]
 export function ExploreDiscovery({ holdings }: { holdings: ReactNode }) {
-  const { quotes, instruments, loading, sessions } = useStox(),
+  const { quotes, instruments, loading } = useStox(),
     params = useSearchParams(),
     router = useRouter()
   const [pending, startTransition] = useTransition(),
@@ -294,22 +289,10 @@ export function ExploreDiscovery({ holdings }: { holdings: ReactNode }) {
     next.set(key, value)
     startTransition(() => router.replace(`/?${next}`, { scroll: false }))
   }
-  const live = useLiveFeed([], universe, preset)
-  const screen = useRemote<PageResult<ScreenRow>>(
-    `/api/market?type=screen&companies=true&universe=${universe}&sort=${preset}${preset === "gainers" ? "&changeMin=0.01" : preset === "losers" ? "&changeMax=-0.01" : ""}`,
-    0,
-    MARKET.snapshotPollMs
-  )
-  const active = useRemote<PageResult<ScreenRow>>(
-    "/api/market?type=screen&companies=true&universe=all&sort=volume&volumeMin=0",
-    0,
-    MARKET.snapshotPollMs
-  )
-  const etfs = useRemote<PageResult<ScreenRow>>(
-    "/api/market?type=screen&kind=etf&sort=volume&volumeMin=0",
-    0,
-    MARKET.snapshotPollMs
-  )
+  const rankings = useRankingDiscovery(universe, preset)
+  const screen = { ...rankings, data: rankings.data?.movers ?? null }
+  const active = { ...rankings, data: rankings.data?.active ?? null }
+  const etfs = { ...rankings, data: rankings.data?.etfs ?? null }
   const news = useRemote<DiscoveryResult<NewsArticle>>(
     "/api/market?type=news",
     0,
@@ -325,11 +308,9 @@ export function ExploreDiscovery({ holdings }: { holdings: ReactNode }) {
     0,
     MARKET.snapshotPollMs
   )
-  const liveRankings =
-    live.state === "Live" && live.asOf ? live.rankings : undefined
-  const movers = (liveRankings ?? screen.data?.data ?? []).slice(0, 6)
+  const movers = (screen.data?.data ?? []).slice(0, 6)
   const stocks = (active.data?.data ?? [])
-    .filter((i) => i.kind === "equity")
+    .filter((i) => i.kind === "equity" || i.kind === "reit")
     .slice(0, 4)
   const funds = (etfs.data?.data ?? [])
     .filter((i) => i.kind === "etf")
@@ -339,13 +320,28 @@ export function ExploreDiscovery({ holdings }: { holdings: ReactNode }) {
     ...recent.map((i) => i.key),
     ...stocks.map((i) => i.key),
     ...funds.map((i) => i.key),
-    // Ranking updates must not change their own subscription and clear the feed.
-    ...(screen.data?.data.slice(0, 6).map((i) => i.key) ?? []),
   ])
+  const publication = rankings.data?.status
+  const now = useClock()
+  const delayed =
+    rankings.status?.session === "open" &&
+    (!publication?.publishedAt ||
+      now - Date.parse(publication.publishedAt) > 60000)
   const snapshot = (at: string | null | undefined) => (
     <p className="text-xs text-muted-foreground">
-      Snapshot rankings · As of {stamp(at)}
-      {snapshotRankingsDelayed(at, sessions) && (
+      {rankings.status?.session === "closed"
+        ? "Market closed · Latest session refresh"
+        : publication?.serving
+          ? "Updates every 30 seconds"
+          : "Snapshot rankings"}{" "}
+      · As of {stamp(at)}
+      {publication?.startedAt && publication.collectedAt && (
+        <span className="block">
+          Collected {stamp(publication.startedAt)}–
+          {stamp(publication.collectedAt)}
+        </span>
+      )}
+      {delayed && (
         <span className="block" role="status">
           Rankings are delayed. The latest market refresh has not been published
           yet.
@@ -354,7 +350,10 @@ export function ExploreDiscovery({ holdings }: { holdings: ReactNode }) {
     </p>
   )
   return (
-    <div className="explore-page flex min-w-0 flex-col gap-6">
+    <div
+      className="explore-page flex min-w-0 flex-col gap-6"
+      data-ranking-generation={publication?.generationId}
+    >
       <Heading title="Explore" />
       <nav className="explore-index-strip" aria-label="Market indices">
         {INDEX_KEYS.map((key) => {
@@ -456,23 +455,22 @@ export function ExploreDiscovery({ holdings }: { holdings: ReactNode }) {
                 ))}
               </MarketSelect>
             </div>
-            <p className="text-xs text-muted-foreground">
-              {liveRankings
-                ? `Live rankings as of ${stamp(live.asOf)}`
-                : `Snapshot rankings · As of ${stamp(screen.data?.coverage.snapshotAt)}`}
-            </p>
-            {!liveRankings &&
-              screen.data &&
-              snapshotRankingsDelayed(
-                screen.data?.coverage.snapshotAt,
-                sessions
-              ) && (
-                <p className="text-xs text-muted-foreground" role="status">
-                  Rankings are delayed. The latest market refresh has not been
-                  published yet.
-                </p>
-              )}
+            {snapshot(screen.data?.coverage.snapshotAt)}
+            {screen.data?.ranking?.coverage && (
+              <p className="text-xs text-muted-foreground">
+                {screen.data.ranking.coverage.resolvedCount} supported
+                {screen.data.ranking.coverage.officialCount != null
+                  ? ` of ${screen.data.ranking.coverage.officialCount} official members`
+                  : " companies"}{" "}
+                · {screen.data.ranking.coverage.pricedCount} priced
+                {!!screen.data.ranking.coverage.missingISINs.length &&
+                  ` · Unresolved: ${screen.data.ranking.coverage.missingISINs.join(", ")}`}
+              </p>
+            )}
             <ResourceState resource={screen} />
+            {rankings.status && !rankings.status.generationId && (
+              <NoData>No published market refresh is available yet.</NoData>
+            )}
             {!screen.loading && screen.data && (
               <>
                 <div
@@ -482,6 +480,7 @@ export function ExploreDiscovery({ holdings }: { holdings: ReactNode }) {
                   tabIndex={0}
                 >
                   <StockTable
+                    quoteMode="generation"
                     layout="explore"
                     list={movers}
                     sparkline={(i, direction) => (
@@ -505,12 +504,12 @@ export function ExploreDiscovery({ holdings }: { holdings: ReactNode }) {
                     }
                   />
                 </div>
-                <CoverageNote
-                  coverage={screen.data.coverage}
-                  liveAt={liveRankings ? live.asOf : undefined}
-                />
+                <CoverageNote coverage={screen.data.coverage} />
               </>
             )}
+            <p className="text-xs text-muted-foreground">
+              Intraday charts update separately from the ranking refresh.
+            </p>
             <SeeAll
               href={`/screener?sort=${preset}&universe=${universe}&companies=true`}
             >

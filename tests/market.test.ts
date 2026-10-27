@@ -20,6 +20,20 @@ const raw = (exchange = "NSE", symbol = "NEWCO", isin = "INE123A01010") => ({
   lot_size: 1,
 })
 describe("instrument normalization", () => {
+  it("keeps official RR constituents as research-only REIT instruments", () => {
+    const paired = buildCatalogue(
+      [{ ...raw(), instrument_type: "RR" }, raw("BSE")],
+      [],
+      at
+    )
+    expect(paired.map((i) => i.kind)).toEqual(["reit", "reit"])
+    expect(
+      normalizeInstrument({ ...raw(), instrument_type: "RR" }, at)?.kind
+    ).toBe("reit")
+    expect(
+      normalizeInstrument({ ...raw(), instrument_type: "N0" }, at)
+    ).toBeNull()
+  })
   it("excludes bonds and schemes, identifies ETFs and gives BOD precedence", () => {
     expect(
       normalizeInstrument({ ...raw(), instrument_type: "N0" }, at)

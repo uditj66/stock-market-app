@@ -32,7 +32,15 @@ async function file(name: string) {
 }
 async function createRun(kind: string) {
   const id = randomUUID()
-  checked(await db.from("ingestion_runs").insert({ id, job: kind }))
+  checked(
+    await db
+      .from("ingestion_runs")
+      .insert({
+        id,
+        job: kind,
+        ...(kind === "catalogue" ? { catalogue_contract: 2 } : {}),
+      })
+  )
   return id
 }
 async function catalogue() {
@@ -411,6 +419,42 @@ export async function fundamentalsJob() {
 export async function main(kind = job) {
   if (!["catalogue", "snapshot", "fundamentals"].includes(kind))
     throw new Error("UNKNOWN_JOB")
+  if (kind !== "catalogue") {
+    const control = await db
+      .from("ranking_control")
+      .select("enabled,sessions,session_checked_at")
+      .limit(1)
+    if (control.error && control.error.code !== "42P01") checked(control)
+    const settings = control.data?.[0]
+    if (settings?.enabled) {
+      if (kind === "snapshot" && !force) {
+        console.log(
+          "Shared ranking collector owns scheduled snapshots; legacy refresh skipped."
+        )
+        return
+      }
+      if (kind === "fundamentals") {
+        const windows = await Promise.all([
+          tradingSessions("NSE"),
+          tradingSessions("BSE"),
+        ])
+        if (
+          windows
+            .flat()
+            .some(
+              (window) =>
+                Date.now() >= Date.parse(window.start) &&
+                Date.now() <= Date.parse(window.end)
+            )
+        ) {
+          console.log(
+            "Fundamentals deferred until outside the provider trading session."
+          )
+          return
+        }
+      }
+    }
+  }
   if (
     !checked(
       await db.rpc("acquire_ingestion", {

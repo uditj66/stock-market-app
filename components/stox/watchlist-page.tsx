@@ -154,7 +154,10 @@ export function WatchlistPage() {
     const removal = {
       key,
       saved: false,
-      neighbors: [...sorted.slice(index + 1), ...sorted.slice(0, index).reverse()],
+      neighbors: [
+        ...sorted.slice(index + 1),
+        ...sorted.slice(0, index).reverse(),
+      ],
       origin: document.activeElement,
     }
     focusRequest.current = removal
@@ -379,6 +382,7 @@ export function WatchlistPage() {
                 const buyDisabled =
                   !i ||
                   i.kind === "index" ||
+                  i.kind === "reit" ||
                   i.status !== "active" ||
                   i.lotSize !== 1
                 return (

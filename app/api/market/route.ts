@@ -19,6 +19,8 @@ import {
   type ChartRange,
 } from "@/lib/stox/chart-history"
 import { after } from "next/server"
+import { rankingStatus, rankingBundle } from "@/lib/stox/ranking-server"
+import { isUniverse } from "@/lib/stox/universes"
 import {
   discoveryNews,
   discoveryMtf,
@@ -31,6 +33,34 @@ export async function GET(request: Request) {
     const p = new URL(request.url).searchParams,
       type = p.get("type") ?? "quotes",
       page = pageSchema.parse(p.get("page") ?? 1)
+    const generationId = p.get("generationId") ?? undefined
+    if (
+      generationId &&
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        generationId
+      )
+    )
+      throw new AppError("INVALID_INPUT", "Invalid market generation.")
+    if (type === "ranking-status")
+      return Response.json(await rankingStatus(), {
+        headers: { "Cache-Control": "no-store" },
+      })
+    if (type === "rankings") {
+      const universe = p.get("universe") ?? "nifty100",
+        sort = p.get("sort") ?? "gainers"
+      if (
+        !generationId ||
+        !isUniverse(universe) ||
+        !["gainers", "losers", "volume"].includes(sort)
+      )
+        throw new AppError(
+          "INVALID_INPUT",
+          "Choose a valid ranking generation and stock group."
+        )
+      return Response.json(await rankingBundle(generationId, universe, sort), {
+        headers: { "Cache-Control": "no-store" },
+      })
+    }
     if (["news", "mtf", "sectors"].includes(type)) {
       const result = await (type === "news"
         ? discoveryNews()
@@ -53,7 +83,10 @@ export async function GET(request: Request) {
     }
     if (type === "screen") {
       const { pageSize, ...filters } = queryFilters(p)
-      return Response.json(await screenMarket(filters, page, pageSize ?? 20))
+      return Response.json(
+        await screenMarket(filters, page, pageSize ?? 20, generationId),
+        { headers: { "Cache-Control": "no-store" } }
+      )
     }
     if (type === "coverage") return Response.json({ data: await coverage() })
     if (type === "instrument") {

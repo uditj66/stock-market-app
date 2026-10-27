@@ -58,7 +58,9 @@ export function OrderEntry({ instrument: i }: { instrument: Instrument }) {
         <Button
           variant="buy"
           data-side="buy"
-          disabled={i.status !== "active" || i.lotSize !== 1}
+          disabled={
+            i.kind === "reit" || i.status !== "active" || i.lotSize !== 1
+          }
           onClick={() => {
             setSide("buy")
             setOpen(true)
@@ -69,7 +71,9 @@ export function OrderEntry({ instrument: i }: { instrument: Instrument }) {
         <Button
           variant="sell"
           data-side="sell"
-          disabled={i.status === "suspended" || i.lotSize !== 1}
+          disabled={
+            i.kind === "reit" || i.status === "suspended" || i.lotSize !== 1
+          }
           onClick={() => {
             setSide("sell")
             setOpen(true)
@@ -157,7 +161,8 @@ export function OrderForm({
     ? "Enter a whole number between 1 and 1,00,000."
     : invalidPrice
       ? "Enter a limit price from ₹0.01 to ₹1,00,00,000, with at most two decimal places."
-      : i.lotSize !== 1 ||
+      : i.kind === "reit" ||
+          i.lotSize !== 1 ||
           i.status === "suspended" ||
           (side === "buy" && i.status !== "active")
         ? "This listing is unavailable for this paper order."
@@ -168,7 +173,8 @@ export function OrderForm({
               account &&
               estimate > availableCash
             ? "Not enough virtual cash. Reduce the quantity."
-            : orderType === "market" && sessions[i.exchange]?.status !== "NORMAL_OPEN"
+            : orderType === "market" &&
+                sessions[i.exchange]?.status !== "NORMAL_OPEN"
               ? `The regular ${i.exchange} session is closed or unavailable.`
               : orderType === "market" && !isCurrentQuote(q, now)
                 ? "Waiting for a current, verifiable quote."
@@ -325,7 +331,11 @@ export function OrderForm({
       >
         {reason ||
           (orderType === "limit"
-            ? sessions[i.exchange]?.status !== "NORMAL_OPEN" ? "Waiting for market session. Your limit order can be placed now; cash or shares will be reserved." : !isCurrentQuote(q,now) ? "Waiting for fresh market data. Your limit order can be placed now." : "Cash or shares are reserved while the limit order is open."
+            ? sessions[i.exchange]?.status !== "NORMAL_OPEN"
+              ? "Waiting for market session. Your limit order can be placed now; cash or shares will be reserved."
+              : !isCurrentQuote(q, now)
+                ? "Waiting for fresh market data. Your limit order can be placed now."
+                : "Cash or shares are reserved while the limit order is open."
             : "The execution price may change.")}
       </p>
       {error && (
@@ -342,7 +352,8 @@ export function OrderForm({
         {pending ? "Submitting…" : `Place ${side} order`}
       </Button>
       <p className="text-xs text-muted-foreground">
-        Paper trading · Limit orders can be placed anytime and execute during market hours
+        Paper trading · Limit orders can be placed anytime and execute during
+        market hours
       </p>
     </form>
   )
