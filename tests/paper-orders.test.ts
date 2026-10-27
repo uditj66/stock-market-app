@@ -183,7 +183,16 @@ describe.sequential("durable paper orders", () => {
     const user = await owner(),
       other = await owner(),
       order = await submit(user)
-    const oldTime = new Date().toISOString()
+    // Keep the observation after placement but strictly before the edit.
+    await db.query(
+      "update public.paper_orders set created_at=clock_timestamp() - interval '2 seconds',match_after_at=clock_timestamp() - interval '2 seconds' where id=$1",
+      [order.order.id]
+    )
+    const oldTime = (
+      await db.query<{ value: string }>(
+        "select (clock_timestamp() - interval '1 second')::text value"
+      )
+    ).rows[0].value
     await edit(user, order.order.id, 2, 8500)
     expect(
       (
