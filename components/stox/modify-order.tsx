@@ -29,7 +29,7 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { money, type PaperOrder } from "@/lib/stox/domain"
 import { useStox } from "./provider"
 
-function ModifyForm({
+export function ModifyForm({
   order,
   complete,
   onPending,
@@ -103,6 +103,8 @@ function ModifyForm({
           </FieldLabel>
           <Input
             id={`edit-quantity-${order.id}`}
+            name="quantity"
+            autoComplete="off"
             inputMode="numeric"
             value={quantity}
             disabled={pending}
@@ -121,6 +123,8 @@ function ModifyForm({
           </FieldLabel>
           <Input
             id={`edit-price-${order.id}`}
+            name="limitPrice"
+            autoComplete="off"
             inputMode="decimal"
             value={price}
             disabled={pending}

@@ -101,6 +101,131 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+describe("market conversion API", () => {
+  const edit = {
+    action: "convertToMarket",
+    id: order.id,
+    requestId: "00000000-0000-4000-8000-000000000777",
+    expectedVersion: 0,
+  }
+  it("returns an acknowledged retry before requesting quotes or session state", async () => {
+    const result = {
+      ok: true,
+      order: { id: order.id, status: "filled" },
+      data: emptyAccount(),
+    }
+    fixtures.rpc.mockResolvedValue({ data: result, error: null })
+    expect((await (await POST(request(edit))).json()).order.status).toBe(
+      "filled"
+    )
+    expect(fixtures.quotes).not.toHaveBeenCalled()
+    expect(fixtures.rpc).toHaveBeenCalledWith("replay_paper_conversion", {
+      p_user: "owner",
+      p_id: edit.id,
+      p_request_id: edit.requestId,
+      p_expected_version: 0,
+    })
+  })
+  it("replays the original limit placement after its order has become a market order", async () => {
+    fixtures.existing = {
+      instrument_key: key,
+      side: "buy",
+      quantity: 2,
+      order_type: "market",
+      submitted_order_type: "limit",
+      limit_price_paise: null,
+      submitted_quantity: 2,
+      submitted_limit_price_paise: 9000,
+    }
+    fixtures.rpc.mockResolvedValue({
+      data: {
+        ok: true,
+        order: { id: order.id, status: "filled" },
+        data: emptyAccount(),
+      },
+      error: null,
+    })
+    const response = await POST(
+      request({ ...order, orderType: "limit", limitPricePaise: 9000 })
+    )
+    expect(response.status).toBe(200)
+    expect((await response.json()).duplicate).toBe(true)
+    expect(fixtures.quotes).not.toHaveBeenCalled()
+  })
+  it("fails closed outside regular sessions and does not call the conversion RPC", async () => {
+    fixtures.existing = {
+      instrument_key: key,
+      side: "buy",
+      status: "open",
+      order_type: "limit",
+      order_version: 0,
+    }
+    fixtures.rpc.mockImplementation(async (name: string) => ({
+      data: name === "replay_paper_conversion" ? null : true,
+      error: null,
+    }))
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ data: { status: "NORMAL_CLOSE" } }))
+    )
+    expect((await POST(request(edit))).status).toBe(409)
+    expect(
+      fixtures.rpc.mock.calls.some(
+        (call) => call[0] === "convert_paper_order_to_market"
+      )
+    ).toBe(false)
+  })
+  it("uses the authenticated owner, server quote, and expected version", async () => {
+    fixtures.existing = {
+      instrument_key: key,
+      side: "buy",
+      status: "open",
+      order_type: "limit",
+      order_version: 0,
+    }
+    fixtures.rpc.mockImplementation(async (name: string) => ({
+      data:
+        name === "replay_paper_conversion"
+          ? null
+          : name === "convert_paper_order_to_market"
+            ? { ok: true, data: emptyAccount() }
+            : true,
+      error: null,
+    }))
+    expect(
+      (await POST(request({ ...edit, price: 1, user_id: "attacker" }))).status
+    ).toBe(200)
+    expect(
+      fixtures.rpc.mock.calls.find(
+        (call) => call[0] === "convert_paper_order_to_market"
+      )?.[1]
+    ).toMatchObject({
+      p_user: "owner",
+      p_expected_version: 0,
+      p_price_paise: 10000,
+    })
+  })
+  it("rejects stale quotes and invalid input", async () => {
+    expect((await POST(request({ ...edit, expectedVersion: -1 }))).status).toBe(
+      400
+    )
+    fixtures.existing = {
+      instrument_key: key,
+      side: "buy",
+      status: "open",
+      order_type: "limit",
+      order_version: 0,
+    }
+    fixtures.rpc.mockImplementation(async (name: string) => ({
+      data: name === "replay_paper_conversion" ? null : true,
+      error: null,
+    }))
+    fixtures.quotes.mockResolvedValue({
+      [key]: { ...fixtureQuote(key), asOf: "2000-01-01T00:00:00Z" },
+    })
+    expect((await POST(request(edit))).status).toBe(409)
+  })
+})
 describe("server-side paper execution", () => {
   it("queues limits when sessions are closed or market data is unavailable", async () => {
     const limit = { ...order, orderType: "limit", limitPricePaise: 9000 }

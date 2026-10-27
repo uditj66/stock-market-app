@@ -100,6 +100,137 @@ beforeAll(async () => {
 }, 60000)
 afterAll(() => db.close())
 
+async function convert(
+  user: string,
+  id: string,
+  price = 10000,
+  version = 0,
+  requestId = uuid(),
+  stale = false
+) {
+  return (
+    await db.query<{ value: Result }>(
+      "select public.convert_paper_order_to_market($1,$2,$3,$4,$5,clock_timestamp()-($6::int*interval '5 minutes'),clock_timestamp(),clock_timestamp()) value",
+      [user, id, requestId, version, price, stale ? 1 : 0]
+    )
+  ).rows[0].value
+}
+describe.sequential("market conversion", () => {
+  it("fills the same order once, releases its reservation, and preserves placement retries", async () => {
+    const user = await owner(),
+      id = uuid(),
+      requestId = uuid()
+    await submit(user, "buy", 2, "limit", 9000, 10000, id)
+    const result = await convert(user, id, 11000, 0, requestId)
+    expect(result.order).toMatchObject({
+      id,
+      orderType: "market",
+      status: "filled",
+      limitPricePaise: null,
+      pricePaise: 11000,
+      orderVersion: 1,
+    })
+    expect(result.data.reservedCashPaise).toBe(0)
+    expect(result.data.cashPaise).toBe(10000000 - 22000)
+    expect(result.data.trades).toHaveLength(1)
+    await convert(user, id, 50000, 0, requestId, true)
+    await submit(user, "buy", 2, "limit", 9000, 10000, id)
+    expect((await account(user)).trades).toHaveLength(1)
+    expect(
+      (await notifications(user)).data.map((event) => event.kind).sort()
+    ).toEqual(["executed", "modified", "placed"])
+    await expect(convert(user, id, 10000, 1, requestId)).rejects.toThrow(
+      "idempotency conflict"
+    )
+    const other = await owner()
+    await expect(convert(other, id, 10000, 0, requestId)).rejects.toThrow(
+      "order not found"
+    )
+  })
+  it("rolls back stale observations, version conflicts, and insufficient available cash", async () => {
+    const user = await owner()
+    const { order: pending } = await submit(user, "buy", 1000, "limit", 9000)
+    await expect(
+      convert(user, pending.id, 10000, 0, uuid(), true)
+    ).rejects.toThrow("stale quote or session")
+    await expect(convert(user, pending.id, 10000, 1)).rejects.toThrow(
+      "version changed"
+    )
+    await submit(user, "buy", 100, "limit", 9000)
+    await expect(convert(user, pending.id, 10000)).rejects.toThrow(
+      "insufficient cash"
+    )
+    const result = await account(user)
+    expect(
+      result.orders!.find((order) => order.id === pending.id)?.status
+    ).toBe("open")
+    expect(result.reservedCashPaise).toBe(9900000)
+    expect(result.trades).toHaveLength(0)
+  })
+  it("excludes the converted sell reservation while preserving other sell reservations", async () => {
+    const user = await owner()
+    await submit(user, "buy", 4, "market", null)
+    const first = await submit(user, "sell", 2, "limit", 12000)
+    const second = await submit(user, "sell", 2, "limit", 12000)
+    const result = await convert(user, first.order.id)
+    expect(result.data.holdings[0]).toMatchObject({
+      quantity: 2,
+      reservedQuantity: 2,
+    })
+    expect(
+      result.data.orders!.find((order) => order.id === second.order.id)?.status
+    ).toBe("open")
+  })
+  it("never executes twice when cancellation or matching races with conversion", async () => {
+    for (const action of ["cancel", "match"]) {
+      const user = await owner()
+      const pending = await submit(user, "buy", 2, "limit", 9000)
+      await Promise.allSettled([
+        convert(user, pending.order.id),
+        action === "cancel"
+          ? cancel(user, pending.order.id)
+          : match(pending.order.id, 8900),
+      ])
+      const result = await account(user)
+      expect(result.trades.length).toBeLessThanOrEqual(1)
+      expect(result.reservedCashPaise).toBe(0)
+      expect(result.orders![0].status).toMatch(/filled|cancelled/)
+    }
+  })
+  it("keeps conversion functions and receipts server-only", async () => {
+    const result = await db.query<{ allowed: boolean }>(
+      "select has_function_privilege('authenticated','public.convert_paper_order_to_market(uuid,uuid,uuid,integer,bigint,timestamptz,timestamptz,timestamptz)','execute') allowed"
+    )
+    expect(result.rows[0].allowed).toBe(false)
+    const read = await db.query<{ allowed: boolean }>(
+      "select has_table_privilege('authenticated','public.paper_order_conversions','select') allowed"
+    )
+    expect(read.rows[0].allowed).toBe(false)
+  })
+  it("leaves the limit open when session evidence or owned shares are unavailable", async () => {
+    const user = await owner()
+    await submit(user, "buy", 2, "market", null)
+    const pending = await submit(user, "sell", 2, "limit", 12000)
+    await expect(
+      db.query(
+        "select public.convert_paper_order_to_market($1,$2,$3,0,10000,clock_timestamp(),clock_timestamp(),null)",
+        [user, pending.order.id, uuid()]
+      )
+    ).rejects.toThrow("stale quote or session")
+    await db.query(
+      "update public.paper_holdings set quantity=1 where user_id=$1",
+      [user]
+    )
+    await expect(convert(user, pending.order.id)).rejects.toThrow(
+      "insufficient shares"
+    )
+    expect(
+      (await account(user)).orders!.find(
+        (order) => order.id === pending.order.id
+      )?.status
+    ).toBe("open")
+  })
+})
 describe.sequential("durable paper orders", () => {
   it("accepts off-hours limits without observations but keeps market orders fail-closed", async () => {
     const user = await owner(),

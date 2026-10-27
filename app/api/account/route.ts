@@ -88,6 +88,11 @@ const watchSchema = z.object({
   saved: z.boolean(),
 })
 const cancelSchema = z.object({ id: z.string().uuid() })
+const conversionSchema = z.object({
+  id: z.string().uuid(),
+  requestId: z.string().uuid(),
+  expectedVersion: z.number().int().min(0),
+})
 const modifySchema = z.object({
   id: z.string().uuid(),
   requestId: z.string().uuid(),
@@ -204,6 +209,75 @@ export async function POST(request: Request) {
       if (error) orderError(error.message)
       return response(data, started)
     }
+    if (body.action === "convertToMarket") {
+      const parsed = conversionSchema.safeParse(body)
+      if (!parsed.success)
+        throw new AppError("INVALID_INPUT", "Choose a valid order and version.")
+      const edit = parsed.data
+      const args = {
+        p_user: user.id,
+        p_id: edit.id,
+        p_request_id: edit.requestId,
+        p_expected_version: edit.expectedVersion,
+      }
+      // An acknowledged retry must work even after the exchange closes or quotes go stale.
+      const replay = await db.rpc("replay_paper_conversion", args)
+      if (replay.error) orderError(replay.error.message)
+      if (replay.data) return response(replay.data, started)
+      const { data: existing, error: lookupError } = await db
+        .from("paper_orders")
+        .select("instrument_key,side,status,order_type,order_version")
+        .eq("user_id", user.id)
+        .eq("id", edit.id)
+        .maybeSingle()
+      if (lookupError)
+        throw new AppError(
+          "DATABASE_ERROR",
+          "Could not check your order. Retry with the same request.",
+          503
+        )
+      if (!existing) orderError("order not found")
+      if (
+        existing.status !== "open" ||
+        existing.order_type !== "limit" ||
+        existing.order_version !== edit.expectedVersion
+      )
+        orderError("order version changed")
+      const { data: budget, error: budgetError } = await db.rpc(
+        "consume_request_budget",
+        { p_bucket: `order:${user.id}`, p_limit: 20 }
+      )
+      if (budgetError || !budget)
+        throw new AppError(
+          "RATE_LIMIT",
+          "Too many order changes. Please wait a minute.",
+          429
+        )
+      const instrument = await resolveInstrument(existing.instrument_key)
+      if (
+        !instrument ||
+        instrument.kind === "index" ||
+        instrument.kind === "reit" ||
+        instrument.lotSize !== 1 ||
+        instrument.status === "suspended" ||
+        (existing.side === "buy" && instrument.status !== "active")
+      )
+        throw new AppError(
+          "INVALID_INPUT",
+          "This listing is currently research-only."
+        )
+      const market = await observation(
+        instrument.exchange,
+        existing.instrument_key,
+        true
+      )
+      const { data, error } = await db.rpc("convert_paper_order_to_market", {
+        ...args,
+        ...market.fields,
+      })
+      if (error) orderError(error.message)
+      return response(data, started)
+    }
     if (body.action === "modify") {
       const parsed = modifySchema.safeParse(body)
       if (!parsed.success)
@@ -284,7 +358,7 @@ export async function POST(request: Request) {
     const { data: existing, error: lookupError } = await db
       .from("paper_orders")
       .select(
-        "id,instrument_key,side,quantity,order_type,limit_price_paise,submitted_quantity,submitted_limit_price_paise"
+        "id,instrument_key,side,quantity,order_type,limit_price_paise,submitted_quantity,submitted_limit_price_paise,submitted_order_type"
       )
       .eq("user_id", user.id)
       .eq("id", order.id)
@@ -300,7 +374,8 @@ export async function POST(request: Request) {
         existing.instrument_key !== order.key ||
         existing.side !== order.side ||
         (existing.submitted_quantity ?? existing.quantity) !== order.quantity ||
-        existing.order_type !== order.orderType ||
+        (existing.submitted_order_type ?? existing.order_type) !==
+          order.orderType ||
         (existing.submitted_limit_price_paise ?? existing.limit_price_paise) !==
           (order.limitPricePaise ?? null)
       )

@@ -1826,3 +1826,17 @@ button, a, [role="button"] { touch-action: manipulation; }
   .stock-research > a, .skip-link { min-height: var(--touch-target); display: inline-flex; align-items: center; }
   .orders-table-scroll a { min-height: var(--touch-target); display: flex; flex-direction: column; justify-content: center; }
 }
+.orders-grid-table { min-width: 0; overflow: hidden; }
+.orders-grid-table [data-slot="table-container"] { overflow-x: auto; overscroll-behavior-x: contain; }
+.orders-grid-table table { min-width: 720px; }
+.orders-grid-table th { height: 52px; color: var(--muted-foreground); font-weight: 500; }
+.orders-grid-table td { height: 72px; }
+.orders-grid-table th, .orders-grid-table td { padding-inline: 16px; }
+.orders-grid-table td:first-child { max-width: 280px; }
+.orders-grid-table td [data-variant="link"] { height: auto; min-height: 32px; padding: 0; white-space: normal; text-align: left; justify-content: start; }
+.order-facts dt { color: var(--muted-foreground); }
+.order-facts dd { text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.orders-workspace aside > [data-slot="card"] { min-height: 480px; }
+@media (pointer: coarse) {
+  .orders-workspace [data-slot="button"][data-size="icon-sm"] { min-width: 44px; min-height: 44px; }
+}

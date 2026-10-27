@@ -458,6 +458,29 @@ async function mockAccount(page: Page, account: Account = emptyAccount()) {
           order.status = "cancelled"
           add("cancelled", order)
         }
+      } else if (body.action === "convertToMarket") {
+        const order = account.orders?.find((o) => o.id === body.id)
+        if (order?.status === "open") {
+          const previous = structuredClone(order)
+          order.orderType = "market"
+          order.limitPricePaise = null
+          order.pricePaise = 10000
+          order.status = "filled"
+          order.orderVersion = (order.orderVersion ?? 0) + 1
+          order.updatedAt = new Date().toISOString()
+          order.quoteAt = order.updatedAt
+          account.trades.unshift({
+            id: order.id,
+            key: order.key,
+            side: order.side,
+            quantity: order.quantity,
+            pricePaise: 10000,
+            realisedPaise: 0,
+            createdAt: order.updatedAt,
+          })
+          add("modified", order, previous)
+          add("executed", order)
+        }
       } else if (body.action === "modify") {
         const order = account.orders?.find((o) => o.id === body.id)
         if (order?.status === "open") {
@@ -770,7 +793,9 @@ test("discovery advances all sections together and refetches rows only for a new
   )
   await page.route("**/api/market?type=rankings&*", async (route) => {
     requests++
-    const id = new URL(route.request().url()).searchParams.get("generationId") ?? generation
+    const id =
+      new URL(route.request().url()).searchParams.get("generationId") ??
+      generation
     if (id === second) await held
     await route.fulfill({
       json: rankingFixtureBundle(undefined, id, id === second ? 200 : 100),
@@ -854,15 +879,37 @@ test("discovery rejects an obsolete group response and recovers an expired gener
   )
 })
 
-test("closed discovery retains one final refresh across the named stock groups", async ({ page }) => {
-  await page.route("**/api/market?type=ranking-status", (route) => route.fulfill({ json: { ...rankingFixtureStatus(), session: "closed", delayed: false } }))
+test("closed discovery retains one final refresh across the named stock groups", async ({
+  page,
+}) => {
+  await page.route("**/api/market?type=ranking-status", (route) =>
+    route.fulfill({
+      json: { ...rankingFixtureStatus(), session: "closed", delayed: false },
+    })
+  )
   await page.goto("/")
-  const movers = page.getByRole("region", { name: "Top movers today", exact: true })
-  for (const group of ["Nifty 50", "Nifty 100", "Nifty 500", "Nifty Total Market", "All stocks"]) {
+  const movers = page.getByRole("region", {
+    name: "Top movers today",
+    exact: true,
+  })
+  for (const group of [
+    "Nifty 50",
+    "Nifty 100",
+    "Nifty 500",
+    "Nifty Total Market",
+    "All stocks",
+  ]) {
     await selectMarketOption(page, "Stock group", group)
-    await expect(movers.getByText(/Market closed · Latest session refresh/)).toBeVisible()
-    await expect(page.locator(".explore-page")).toHaveAttribute("data-ranking-generation", rankingFixtureStatus().generationId)
-    await expect(movers.getByText(/Live rankings|Updates every 30 seconds/)).toHaveCount(0)
+    await expect(
+      movers.getByText(/Market closed · Latest session refresh/)
+    ).toBeVisible()
+    await expect(page.locator(".explore-page")).toHaveAttribute(
+      "data-ranking-generation",
+      rankingFixtureStatus().generationId
+    )
+    await expect(
+      movers.getByText(/Live rankings|Updates every 30 seconds/)
+    ).toHaveCount(0)
   }
 })
 
@@ -1575,9 +1622,9 @@ test("new account is empty; saving and paper trading work outside the old catalo
   await expect(
     page.getByRole("link", { name: "Canara Bank CANBK NSE", exact: true })
   ).toBeVisible()
-  await page.goto("/activity")
-  await expect(page.getByText("Paper buy", { exact: true })).toBeVisible()
-  await expect(page.getByText("Paper sell", { exact: true })).toBeVisible()
+  await page.goto("/activity?view=all")
+  await expect(page.getByText("Buy", { exact: true })).toBeVisible()
+  await expect(page.getByText("Sell", { exact: true })).toBeVisible()
 })
 test("guest access protections and recovery UI", async ({ page, request }) => {
   await page.goto("/auth")
@@ -4828,7 +4875,7 @@ test("iteration 8 search links, empty recovery and Orders empty action", async (
   ).toBeFocused()
   await signIntoPortfolio(page, emptyAccount())
   await page.goto("/activity")
-  await expect(page.getByText("No trades yet", { exact: true })).toBeVisible()
+  await expect(page.getByText("No open orders", { exact: true })).toBeVisible()
   await expect(
     page.getByRole("link", { name: "Explore stocks", exact: true })
   ).toHaveAttribute("href", "/")
@@ -5458,8 +5505,8 @@ for (const side of ["buy", "sell"] as const) {
     else expect(account.holdings[0].reservedQuantity).toBe(1)
     await page.goto("/activity")
     await expect(
-      page.getByRole("region", { name: "Pending and closed limit orders" })
-    ).toContainText("open")
+      page.getByRole("region", { name: "Open paper orders" })
+    ).toContainText("Limit")
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth + 1
@@ -5470,7 +5517,13 @@ for (const side of ["buy", "sell"] as const) {
       fullPage: true,
     })
     await page
-      .getByRole("button", { name: `Cancel CANBK ${side} order`, exact: true })
+      .getByRole("button", { name: new RegExp(`Actions for .* ${side} order`) })
+      .click()
+    await page
+      .getByRole("menuitem", { name: "Cancel Order", exact: true })
+      .click()
+    await page
+      .getByRole("button", { name: "Confirm cancel", exact: true })
       .click()
     await expect(
       page.getByText("Order cancelled. Reservation released.", { exact: true })
@@ -5601,8 +5654,19 @@ test("notification bell keeps placed and cancelled events once across reloads", 
   await expect(
     page.getByRole("button", { name: "Notifications, 0 unread", exact: true })
   ).toBeVisible()
+  await page.getByRole("button", { name: "Cancel Order", exact: true }).click()
   await page
-    .getByRole("button", { name: "Cancel CANBK buy order", exact: true })
+    .getByRole("button", { name: "Confirm cancel", exact: true })
+    .click()
+  await expect(
+    page
+      .locator("[data-order-panel]")
+      .filter({ visible: true })
+      .getByText("Cancelled", { exact: true })
+      .first()
+  ).toBeVisible()
+  await page
+    .getByRole("button", { name: "Close order details", exact: true })
     .click()
   await expect(
     page.getByRole("button", { name: "Notifications, 1 unread", exact: true })
@@ -5649,12 +5713,12 @@ for (const side of ["buy", "sell"] as const) {
     await expect.poll(() => notificationSockets.get(page)?.size).toBe(1)
     const joinsBeforeEdit = notificationStats.get(page)!.joins
     await page
-      .getByRole("button", { name: `Modify CANBK ${side} order`, exact: true })
+      .getByRole("button", { name: new RegExp(`Actions for .* ${side} order`) })
       .click()
-    const dialog = page.getByRole("dialog", {
-      name: `Modify CANBK limit ${side}`,
-      exact: true,
-    })
+    await page
+      .getByRole("menuitem", { name: "Modify Order", exact: true })
+      .click()
+    const dialog = page.locator("[data-order-panel]").filter({ visible: true })
     await expect(dialog).toBeVisible()
     await dialog.getByLabel("Quantity", { exact: true }).fill("100000")
     await expect(
@@ -5670,7 +5734,7 @@ for (const side of ["buy", "sell"] as const) {
     await dialog
       .getByRole("button", { name: "Save changes", exact: true })
       .click()
-    await expect(dialog).toHaveCount(0)
+    await expect(dialog.getByLabel("Quantity", { exact: true })).toHaveCount(0)
     await expect(
       page.getByText("Limit order modified.", { exact: true })
     ).toBeVisible()
@@ -5680,6 +5744,9 @@ for (const side of ["buy", "sell"] as const) {
     )
     if (side === "buy") expect(account.reservedCashPaise).toBe(16000)
     else expect(account.holdings[0].reservedQuantity).toBe(2)
+    await page
+      .getByRole("button", { name: "Close order details", exact: true })
+      .click()
     await page
       .getByRole("button", { name: /Notifications, \d+ unread/ })
       .click()
@@ -6096,6 +6163,253 @@ test("Explore returns to saved selections without skeletons or another rankings 
     movers.getByRole("status", { name: /Loading discovery/ })
   ).toHaveCount(0)
   expect(requests).toBe(before)
+})
+
+test("Orders workspace filters, pagination, details, and URL restoration", async ({
+  page,
+}, info) => {
+  const account = emptyAccount()
+  account.orders = Array.from({ length: 55 }, (_, index): PaperOrder => ({
+    id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+    key: listing.key,
+    side: index % 2 ? "sell" : "buy",
+    orderType: "limit",
+    quantity: index + 1,
+    limitPricePaise: 9000,
+    status: index === 0 ? "open" : "filled",
+    pricePaise: index === 0 ? null : 8900,
+    createdAt: "2026-10-27T04:00:00Z",
+    updatedAt: "2026-10-27T05:00:00Z",
+    quoteAt: null,
+    reason: null,
+    orderVersion: 0,
+  }))
+  await signIntoPortfolio(page, account)
+  await page.goto("/activity")
+  await expect(
+    page.getByRole("heading", { name: "Open Orders (1)", exact: true })
+  ).toBeVisible()
+  await page.getByRole("button", { name: "All Orders", exact: true }).click()
+  await expect(page).toHaveURL(/view=all/)
+  await expect(page.locator("main tbody tr")).toHaveCount(50)
+  await page
+    .getByRole("button", { name: "Load more orders", exact: true })
+    .click()
+  await expect(page.locator("main tbody tr")).toHaveCount(55)
+  await page.getByRole("button", { name: "Filters", exact: true }).click()
+  const filters = page.getByRole("dialog", { name: "Filters", exact: true })
+  await filters.getByRole("tab", { name: "Status", exact: true }).click()
+  await filters.getByRole("checkbox", { name: "Open", exact: true }).check()
+  await filters.getByRole("button", { name: "Apply", exact: true }).click()
+  await expect(page).toHaveURL(/status=open/)
+  await expect(page.locator("main tbody tr")).toHaveCount(1)
+  await page.reload()
+  await expect(page.locator("main tbody tr")).toHaveCount(1)
+  await page.locator("main tbody tr").getByRole("button").click()
+  await expect(
+    page.getByRole("dialog", { name: "Order Details", exact: true })
+  ).toBeVisible()
+  await expect(page).toHaveURL(/order=/)
+  await page.keyboard.press("Escape")
+  await expect(page).not.toHaveURL(/order=/)
+  await expect(page.locator("main tbody tr").getByRole("button")).toBeFocused()
+  await page
+    .getByRole("button", { name: "Filters", exact: false })
+    .first()
+    .click()
+  await filters.getByRole("tab", { name: "Date", exact: true }).click()
+  await filters.getByRole("button", { name: "From date", exact: true }).click()
+  await expect(page.locator('[data-slot="calendar"]')).toBeVisible()
+  await page.screenshot({ path: info.outputPath("orders-date-filter.png") })
+})
+
+test("Orders workspace bulk cancellation keeps failed orders available for retry", async ({
+  page,
+}) => {
+  const account = emptyAccount()
+  account.orders = [1, 2].map((index): PaperOrder => ({
+    id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+    key: listing.key,
+    side: "buy",
+    orderType: "limit",
+    quantity: index,
+    limitPricePaise: 9000,
+    status: "open",
+    pricePaise: null,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    quoteAt: null,
+    reason: null,
+  }))
+  await signIntoPortfolio(page, account)
+  let failed = false
+  await page.route("**/api/account*", async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON()
+      if (
+        body.action === "cancel" &&
+        body.id === account.orders![1].id &&
+        !failed
+      ) {
+        failed = true
+        return route.fulfill({
+          status: 409,
+          json: { error: { message: "Cancellation failed. Retry." } },
+        })
+      }
+    }
+    return route.fallback()
+  })
+  await page.goto("/activity")
+  await page
+    .getByRole("checkbox", { name: "Select all open orders", exact: true })
+    .check()
+  await page
+    .getByRole("button", { name: "Cancel selected", exact: true })
+    .click()
+  const confirmation = page.getByRole("dialog", {
+    name: "Cancel selected orders",
+    exact: true,
+  })
+  await confirmation
+    .getByRole("button", { name: "Confirm cancel (2)", exact: true })
+    .click()
+  await expect(confirmation).toContainText(
+    "Failed — Cancellation failed. Retry."
+  )
+  await confirmation
+    .getByRole("button", { name: "Retry remaining cancellations", exact: true })
+    .click()
+  await expect
+    .poll(() => account.orders!.every((order) => order.status === "cancelled"))
+    .toBe(true)
+  await page.keyboard.press("Escape")
+  await expect(page.getByText("No open orders", { exact: true })).toBeVisible()
+})
+
+test("Orders workspace market confirmation preserves the order on failure and retries safely", async ({
+  page,
+}) => {
+  const account = emptyAccount()
+  const id = "00000000-0000-4000-8000-000000000001"
+  account.orders = [
+    {
+      id,
+      key: listing.key,
+      side: "buy",
+      orderType: "limit",
+      quantity: 2,
+      limitPricePaise: 9000,
+      status: "open",
+      pricePaise: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      quoteAt: null,
+      reason: null,
+      orderVersion: 0,
+    },
+  ]
+  await signIntoPortfolio(page, account)
+  const requests: string[] = []
+  await page.route("**/api/account*", async (route) => {
+    if (
+      route.request().method() === "POST" &&
+      route.request().postDataJSON().action === "convertToMarket"
+    ) {
+      requests.push(route.request().postDataJSON().requestId)
+      if (requests.length === 1)
+        return route.fulfill({
+          status: 409,
+          json: {
+            error: {
+              message:
+                "Exchange session closed. Your limit order remains open.",
+            },
+          },
+        })
+    }
+    return route.fallback()
+  })
+  await page.goto(`/activity?order=${id}`)
+  const panel = page.locator("[data-order-panel]").filter({ visible: true })
+  await panel
+    .getByRole("button", { name: "Buy at Market", exact: true })
+    .click()
+  await panel
+    .getByRole("button", { name: "Confirm buy at market", exact: true })
+    .click()
+  await expect(
+    panel.getByRole("alert").filter({ hasText: "Exchange session closed" })
+  ).toBeVisible()
+  expect(account.orders[0].status).toBe("open")
+  await panel
+    .getByRole("button", { name: "Confirm buy at market", exact: true })
+    .click()
+  await expect(
+    panel.getByText("Successful", { exact: true }).first()
+  ).toBeVisible()
+  expect(requests[0]).toBe(requests[1])
+  expect(account.orders[0]).toMatchObject({
+    id,
+    status: "filled",
+    orderType: "market",
+  })
+  expect(account.trades).toHaveLength(1)
+})
+
+test("Orders workspace responsive dark and light visual evidence", async ({
+  page,
+}, info) => {
+  test.setTimeout(180000)
+  const { auditContrast } = await import("./contrast")
+  const account = emptyAccount()
+  account.orders = Array.from({ length: 5 }, (_, index): PaperOrder => ({
+    id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+    key: listings[index % listings.length].key,
+    side: index % 2 ? "sell" : "buy",
+    orderType: "limit",
+    quantity: index + 1,
+    limitPricePaise: 9000,
+    status: index < 2 ? "open" : "filled",
+    pricePaise: index < 2 ? null : 8900,
+    createdAt: `2026-10-${27 - index}T04:00:00Z`,
+    updatedAt: `2026-10-${27 - index}T05:00:00Z`,
+    quoteAt: null,
+    reason: null,
+  }))
+  await signIntoPortfolio(page, account)
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((value) => localStorage.setItem("theme", value), theme)
+    for (const width of [360, 768, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 960 })
+      await page.goto("/activity")
+      await expect(
+        page.getByRole("heading", { name: "Open Orders (2)", exact: true })
+      ).toBeVisible()
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1
+        )
+      ).toBe(true)
+      await page.screenshot({
+        path: info.outputPath(`orders-open-${theme}-${width}.png`),
+        fullPage: true,
+      })
+      expect((await auditContrast(page)).failures).toEqual([])
+      await page.goto("/activity?view=all")
+      await expect(page.locator("main tbody tr")).toHaveCount(5)
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1
+        )
+      ).toBe(true)
+      await page.screenshot({
+        path: info.outputPath(`orders-history-${theme}-${width}.png`),
+        fullPage: true,
+      })
+      expect((await auditContrast(page)).failures).toEqual([])
+    }
+  }
 })
 
 test("Explore settles to an empty state when no ranking generation is published", async ({

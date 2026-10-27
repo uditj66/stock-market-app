@@ -55,6 +55,11 @@ type Store = NotificationStore & {
     options?: { orderType: "market" | "limit"; limitPricePaise?: number }
   ) => Promise<void>
   cancelOrder: (id: string) => Promise<void>
+  convertToMarket: (input: {
+    id: string
+    requestId: string
+    expectedVersion: number
+  }) => Promise<void>
   modifyOrder: (
     id: string,
     quantity: number,
@@ -535,6 +540,19 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
       )
     else notify("Limit order modified.")
   }
+  async function convertToMarket(input: {
+    id: string
+    requestId: string
+    expectedVersion: number
+  }) {
+    const result = await accountRequest({ action: "convertToMarket", ...input })
+    setAccount((prev) =>
+      reconcileAccount(prev, result.data, watchChanges.current)
+    )
+    if (result.notifications)
+      inbox.applyOrderNotifications(result.notifications, true)
+    else notify("Paper order executed at market.")
+  }
   async function signOut() {
     const result = await browserDatabase()?.auth.signOut()
     if (result?.error) throw new Error("Could not sign out. Please retry.")
@@ -570,6 +588,7 @@ export function StoxProvider({ children }: { children: React.ReactNode }) {
         watch,
         trade,
         cancelOrder,
+        convertToMarket,
         modifyOrder,
         notify,
         signOut,
