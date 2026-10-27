@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/table"
 import { useRemote } from "@/hooks/use-remote"
 import { useLiveFeed } from "@/hooks/use-live-feed"
+import { snapshotRankingsDelayed } from "@/lib/stox/ranking-freshness"
 import {
   INDEX_KEYS,
   stockUrl,
@@ -264,7 +265,7 @@ const tools = [
   { label: "Orders", href: "/activity", icon: ReceiptText },
 ]
 export function ExploreDiscovery({ holdings }: { holdings: ReactNode }) {
-  const { quotes, instruments, loading } = useStox(),
+  const { quotes, instruments, loading, sessions } = useStox(),
     params = useSearchParams(),
     router = useRouter()
   const [pending, startTransition] = useTransition(),
@@ -324,11 +325,9 @@ export function ExploreDiscovery({ holdings }: { holdings: ReactNode }) {
     0,
     MARKET.snapshotPollMs
   )
-  const movers = (
-    live.state === "Live" && live.rankings
-      ? live.rankings
-      : (screen.data?.data ?? [])
-  ).slice(0, 6)
+  const liveRankings =
+    live.state === "Live" && live.asOf ? live.rankings : undefined
+  const movers = (liveRankings ?? screen.data?.data ?? []).slice(0, 6)
   const stocks = (active.data?.data ?? [])
     .filter((i) => i.kind === "equity")
     .slice(0, 4)
@@ -346,6 +345,12 @@ export function ExploreDiscovery({ holdings }: { holdings: ReactNode }) {
   const snapshot = (at: string | null | undefined) => (
     <p className="text-xs text-muted-foreground">
       Snapshot rankings · As of {stamp(at)}
+      {snapshotRankingsDelayed(at, sessions) && (
+        <span className="block" role="status">
+          Rankings are delayed. The latest market refresh has not been published
+          yet.
+        </span>
+      )}
     </p>
   )
   return (
@@ -452,10 +457,21 @@ export function ExploreDiscovery({ holdings }: { holdings: ReactNode }) {
               </MarketSelect>
             </div>
             <p className="text-xs text-muted-foreground">
-              {live.state === "Live"
+              {liveRankings
                 ? `Live rankings as of ${stamp(live.asOf)}`
                 : `Snapshot rankings · As of ${stamp(screen.data?.coverage.snapshotAt)}`}
             </p>
+            {!liveRankings &&
+              screen.data &&
+              snapshotRankingsDelayed(
+                screen.data?.coverage.snapshotAt,
+                sessions
+              ) && (
+                <p className="text-xs text-muted-foreground" role="status">
+                  Rankings are delayed. The latest market refresh has not been
+                  published yet.
+                </p>
+              )}
             <ResourceState resource={screen} />
             {!screen.loading && screen.data && (
               <>
@@ -489,7 +505,10 @@ export function ExploreDiscovery({ holdings }: { holdings: ReactNode }) {
                     }
                   />
                 </div>
-                <CoverageNote coverage={screen.data.coverage} />
+                <CoverageNote
+                  coverage={screen.data.coverage}
+                  liveAt={liveRankings ? live.asOf : undefined}
+                />
               </>
             )}
             <SeeAll

@@ -293,13 +293,21 @@ export function Pagination({
   )
 }
 
-export function CoverageNote({ coverage: c }: { coverage: Coverage }) {
+export function CoverageNote({
+  coverage: c,
+  liveAt,
+}: {
+  coverage: Coverage
+  liveAt?: string
+}) {
   return (
     <div className="flex items-center gap-1 text-xs leading-relaxed text-muted-foreground">
       <p>
-        {c.snapshotAt
-          ? `Prices as of ${stamp(c.snapshotAt)}`
-          : "Prices not available"}
+        {liveAt
+          ? `Live prices as of ${stamp(liveAt)}`
+          : c.snapshotAt
+            ? `Prices as of ${stamp(c.snapshotAt)}`
+            : "Prices not available"}
       </p>
       <Tooltip>
         <TooltipTrigger
@@ -314,9 +322,9 @@ export function CoverageNote({ coverage: c }: { coverage: Coverage }) {
           <Info aria-hidden="true" />
         </TooltipTrigger>
         <TooltipContent>
-          These are the latest available published snapshot prices. Individual
-          prices or company ratios may be unavailable; a timestamp does not
-          guarantee a live quote.
+          {liveAt
+            ? "Rankings and prices use the live feed for the selected stock group. Company ratios may be unavailable."
+            : "These are the latest available published snapshot prices. Individual prices or company ratios may be unavailable; a timestamp does not guarantee a live quote."}
         </TooltipContent>
       </Tooltip>
     </div>

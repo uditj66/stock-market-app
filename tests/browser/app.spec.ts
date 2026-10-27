@@ -581,6 +581,12 @@ test("shared feed uses one socket through navigation and subscription changes", 
   await expect.poll(() => stats.connections).toBe(1)
   await navigateMain(page, "Explore")
   await expect(page.getByText(/Live rankings/)).toBeVisible()
+  const movers = page.getByRole("region", {
+    name: "Top movers today",
+    exact: true,
+  })
+  await expect(movers.getByText(/Live prices as of/)).toBeVisible()
+  await expect(movers.getByText(/^Prices as of/)).toHaveCount(0)
   await selectMarketOption(page, "Stock group", "Bank Nifty")
   await expect(page).toHaveURL(/universe=banknifty/)
   await page
@@ -656,6 +662,17 @@ test("full-universe search, exchange distinction and a stock outside the old cat
     fullPage: true,
   })
 })
+test("discovery flags delayed snapshot rankings during an open session", async ({ page }) => {
+  await page.goto("/")
+  for (const name of ["Most active stocks", "Top movers today"]) {
+    const section = page.getByRole("region", { name, exact: true })
+    await expect(section.getByText(/Snapshot rankings/)).toBeVisible()
+    await expect(
+      section.getByRole("status").filter({ hasText: "Rankings are delayed" })
+    ).toBeVisible()
+  }
+})
+
 test("stock groups persist in URLs and chart controls work", async ({
   page,
 }) => {

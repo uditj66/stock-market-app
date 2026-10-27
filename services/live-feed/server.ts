@@ -25,6 +25,8 @@ import {
 } from "../../lib/stox/live-protocol"
 import { z } from "zod"
 import { OrderMatcher } from "./order-matcher"
+import { SnapshotRefresh } from "./snapshot-refresh"
+import { main as refreshMarket } from "../../scripts/market-sync"
 const requestSchema = z
   .object({
     keys: z.array(z.string()).max(MARKET.visibleLimit),
@@ -89,6 +91,22 @@ const metrics = {
   rankingCalculations: 0,
 }
 const matcher = new OrderMatcher(db, () => sync())
+const snapshotRefresh = new SnapshotRefresh({
+  active: () => !shuttingDown && clients.size > 0,
+  latest: async () => {
+    const { data, error } = await db
+      .from("market_snapshots")
+      .select("completed_at")
+      .eq("published", true)
+      .order("completed_at", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (error) throw new Error("SNAPSHOT_LOOKUP_FAILED")
+    return data?.completed_at ?? null
+  },
+  refresh: () => refreshMarket("snapshot"),
+})
+const snapshotTimer = setInterval(() => void snapshotRefresh.tick(), 10000)
 let quoteWrites: Record<string, Quote> = {},
   publishingQuotes = false,
   publishingHealth = false,
@@ -109,6 +127,7 @@ const server = createServer((req, res) => {
       subscribers: clients.size,
       metrics,
       execution: matcher.health,
+      snapshotRefresh: snapshotRefresh.health,
     })
   )
 })
@@ -693,6 +712,7 @@ process.on("SIGTERM", () => {
   shuttingDown = true
   matcher.stop()
   clearInterval(orderTimer)
+  clearInterval(snapshotTimer)
   socketEpoch++
   clearTimeout(retryTimer)
   clearInterval(tickTimer)

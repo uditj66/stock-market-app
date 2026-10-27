@@ -69,6 +69,12 @@ it("boots with no upstream or subscribers and exposes only nonsensitive health",
     service: "stox-live-feed",
     connected: false,
     lastMessage: 0,
+    snapshotRefresh: {
+      running: false,
+      checkedAt: null,
+      snapshotAt: null,
+      error: null,
+    },
   })
 })
 it("rejects foreign origins before any authentication or subscription", async () => {
