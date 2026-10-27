@@ -8,6 +8,7 @@ import {
 import { fixtureQuote } from "./fixtures"
 import { isCurrentQuote } from "../lib/stox/quote-freshness"
 import { mergeQuotes } from "../lib/stox/quote-state"
+import { taskQueue } from "../lib/stox/task-queue"
 const request: ChartRequest = {
   instrument: "NSE_INDEX|Nifty 50",
   range: "1Y",
@@ -33,6 +34,144 @@ const storage = {
 }
 afterEach(() => vi.useRealTimers())
 describe("chart resources", () => {
+  it("hydrates once without network work and never overwrites a newer response", async () => {
+    let restore!: (value: unknown) => void
+    const read = vi.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          restore = resolve
+        })
+    )
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(Response.json({ ...payload(), data: [] }))
+    const resource = new ChartResources({ ...storage, read, fetcher })
+    const hydrated = resource.hydrate(request)
+    expect(resource.hydrate(request)).toBe(hydrated)
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(fetcher).not.toHaveBeenCalled()
+    await resource.load(request)
+    restore({ payload: payload(), receivedAt: Date.now() })
+    await hydrated
+    expect(resource.get(request).data?.data).toEqual([])
+  })
+  it("publishes hydrated candles to subscribers before a queued network request starts", async () => {
+    const fetcher = vi.fn()
+    const resource = new ChartResources({
+      ...storage,
+      read: vi
+        .fn()
+        .mockResolvedValue({ payload: payload(), receivedAt: Date.now() }),
+      fetcher,
+    })
+    const listener = vi.fn()
+    const stop = resource.subscribe(request, listener)
+    await resource.hydrate(request)
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(resource.get(request).cached).toBe(true)
+    expect(resource.get(request).data?.data).toHaveLength(1)
+    expect(fetcher).not.toHaveBeenCalled()
+    stop()
+  })
+  it("keeps storage failures optional", async () => {
+    const resource = new ChartResources({
+      ...storage,
+      read: vi.fn().mockRejectedValue(new Error("Storage blocked")),
+      fetcher: vi.fn().mockResolvedValue(Response.json(payload())),
+    })
+    await resource.hydrate(request)
+    await resource.load(request)
+    expect(resource.get(request).data?.data).toHaveLength(1)
+    expect(resource.get(request).error).toBe("")
+  })
+  it("refreshes a restored cache even when its original response TTL has not expired", async () => {
+    const fetcher = vi.fn().mockResolvedValue(Response.json(payload()))
+    const resource = new ChartResources({
+      ...storage,
+      read: vi
+        .fn()
+        .mockResolvedValue({ payload: payload(), receivedAt: Date.now() }),
+      fetcher,
+    })
+    await resource.hydrate(request)
+    expect(resource.get(request).cached).toBe(true)
+    await resource.load(request)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(resource.get(request).cached).toBe(false)
+    await resource.load(request)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+  it("bounds response parsing to three requests and lets all six first responses precede retries", async () => {
+    vi.useFakeTimers()
+    const schedule = taskQueue(3)
+    const release: (() => void)[] = []
+    let active = 0,
+      maximum = 0,
+      calls = 0
+    const fetcher = vi.fn().mockImplementation(async () => {
+      active++
+      maximum = Math.max(maximum, active)
+      const first = ++calls <= 6
+      return {
+        ok: true,
+        json: async () => {
+          if (first) await new Promise<void>((resolve) => release.push(resolve))
+          active--
+          return { ...payload(), cacheState: "stale", retryAfterMs: 10000 }
+        },
+      } as Response
+    })
+    const resource = new ChartResources({ ...storage, fetcher })
+    const requests = Array.from({ length: 6 }, (_, n) => ({
+      ...request,
+      instrument: `NSE_EQ|test${n}`,
+    }))
+    const tasks = requests.map((r) =>
+      resource.load(r, false, false, { schedule })
+    )
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetcher).toHaveBeenCalledTimes(3)
+    release.splice(0).forEach((resolve) => resolve())
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetcher).toHaveBeenCalledTimes(6)
+    release.splice(0).forEach((resolve) => resolve())
+    await vi.advanceTimersByTimeAsync(0)
+    for (const r of requests) {
+      expect(resource.get(r).data?.data).toHaveLength(1)
+      expect(resource.get(r).refreshing).toBe(true)
+    }
+    expect(maximum).toBe(3)
+    await vi.runAllTimersAsync()
+    await Promise.all(tasks)
+    expect(fetcher).toHaveBeenCalledTimes(24)
+  })
+  it("skips abandoned queued work but preserves work joined by another subscriber", async () => {
+    for (const shared of [false, true]) {
+      const schedule = taskQueue(1)
+      let release!: () => void
+      const blocker = schedule(
+        () =>
+          new Promise<void>((resolve) => {
+            release = resolve
+          })
+      )
+      const fetcher = vi.fn().mockResolvedValue(Response.json(payload()))
+      const resource = new ChartResources({ ...storage, fetcher })
+      const controller = new AbortController()
+      const task = resource.load(request, false, false, {
+        schedule,
+        signal: controller.signal,
+      })
+      const stop = shared ? resource.subscribe(request, () => {}) : () => {}
+      controller.abort()
+      release()
+      await Promise.all([blocker, task])
+      expect(fetcher).toHaveBeenCalledTimes(shared ? 1 : 0)
+      expect(resource.get(request).error).toBe("")
+      expect(resource.get(request).refreshing).toBe(false)
+      stop()
+    }
+  })
   it("deduplicates requests and returns a fresh cached range without another fetch", async () => {
     const fetcher = vi
       .fn()

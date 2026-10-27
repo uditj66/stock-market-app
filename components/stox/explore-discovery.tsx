@@ -468,7 +468,12 @@ export function ExploreDiscovery({ holdings }: { holdings: ReactNode }) {
                   <StockTable
                     layout="explore"
                     list={movers}
-                    sparkline={(i) => <ExploreSparkline instrument={i.key} />}
+                    sparkline={(i, direction) => (
+                      <ExploreSparkline
+                        instrument={i.key}
+                        direction={direction}
+                      />
+                    )}
                     emptyAction={
                       <Button
                         onClick={() =>

@@ -353,7 +353,10 @@ export function StockTable({
   ratios?: boolean
   layout?: "standard" | "explore"
   emptyAction?: React.ReactNode
-  sparkline?: (instrument: Instrument) => React.ReactNode
+  sparkline?: (
+    instrument: Instrument,
+    direction: ReturnType<typeof changeDirection>
+  ) => React.ReactNode
 }) {
   const { quotes, account, watch, notify } = useStox()
   const stacked = layout === "explore"
@@ -432,7 +435,14 @@ export function StockTable({
                   </span>
                 </Link>
               </TableCell>
-              {sparkline && <TableCell>{sparkline(i)}</TableCell>}
+              {sparkline && (
+                <TableCell>
+                  {sparkline(
+                    i,
+                    changeDirection(q?.change ?? q?.changePct ?? row.changePct)
+                  )}
+                </TableCell>
+              )}
               <TableCell className="text-right font-medium tabular-nums">
                 <span className={stacked ? "explore-price" : undefined}>
                   {formatInstrumentValue(

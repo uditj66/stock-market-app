@@ -2049,6 +2049,308 @@ test("Explore watchlist actions, filter transitions and unavailable charts", asy
   await expect(movers.locator(".explore-sparkline svg")).toHaveCount(0)
 })
 
+test("Explore sparklines use daily colours and recolour without fetching history", async ({
+  page,
+}) => {
+  const rows = listings.slice(0, 6).map((i, n) => ({
+    ...i,
+    price: 100,
+    changePct: n === 4 ? -3 : n === 5 ? null : 2,
+  }))
+  let changed = false,
+    historyCalls = 0
+  await page.route("**/api/market?type=screen*", (route) =>
+    route.fulfill({
+      json: {
+        data: rows,
+        total: 6,
+        page: 1,
+        pageSize: 20,
+        coverage: fixtureCoverage,
+      },
+    })
+  )
+  await page.route("**/api/market?keys=*", (route) => {
+    const keys = new URL(route.request().url()).searchParams
+      .get("keys")!
+      .split(",")
+    const changes = [changed ? 2 : -2, 2, 0, null, null, null]
+    const percentages = [changed ? 2 : -2, 2, 2, -2, null, null]
+    return route.fulfill({
+      json: {
+        data: Object.fromEntries(
+          keys.map((key) => {
+            const n = rows.findIndex((i) => i.key === key)
+            return [
+              key,
+              n < 0
+                ? fixtureQuote(key)
+                : {
+                    ...fixtureQuote(key),
+                    change: changes[n],
+                    changePct: percentages[n],
+                  },
+            ]
+          })
+        ),
+        instruments: listings.filter((i) => keys.includes(i.key)),
+      },
+    })
+  })
+  await page.route("**/api/market?type=history*", (route) => {
+    historyCalls++
+    const key = new URL(route.request().url()).searchParams.get("key")
+    return route.fulfill({
+      json: {
+        data: (key === rows[1].key ? [105, 100] : [100, 105]).map(
+          (close, n) => ({
+            time: `2026-10-26T03:${n ? "50" : "45"}:00Z`,
+            open: close,
+            high: close + 1,
+            low: close - 1,
+            close,
+            volume: null,
+          })
+        ),
+        cacheUpdatedAt: new Date().toISOString(),
+        cacheState: "fresh",
+      },
+    })
+  })
+  await page.goto("/")
+  const movers = page.locator(".explore-movers")
+  await movers.scrollIntoViewIfNeeded()
+  await expect(movers.locator("svg[role=img]")).toHaveCount(6)
+  const colours = [
+    "negative",
+    "positive",
+    "neutral",
+    "negative",
+    "negative",
+    "neutral",
+  ]
+  for (const [n, colour] of colours.entries()) {
+    const row = movers.locator("tbody tr").nth(n)
+    await expect(row.locator(".explore-sparkline svg")).toHaveClass(colour)
+    await expect(row.locator(".market-change")).toHaveClass(new RegExp(colour))
+  }
+  await expect(
+    movers.locator(".explore-sparkline path").first()
+  ).toHaveAttribute("d", "M2.00,26.00 L98.00,2.00")
+  const before = historyCalls
+  changed = true
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange"))
+  )
+  await expect(movers.locator(".explore-sparkline svg").first()).toHaveClass(
+    "positive"
+  )
+  expect(historyCalls).toBe(before)
+})
+
+test("Explore renders six stale first responses while refresh retries are pending", async ({
+  page,
+}) => {
+  const calls = new Map<string, number>()
+  let release!: () => void,
+    active = 0,
+    maximum = 0
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route("**/api/market?type=history*", async (route) => {
+    const key = new URL(route.request().url()).searchParams.get("key")!
+    const count = (calls.get(key) ?? 0) + 1
+    calls.set(key, count)
+    active++
+    maximum = Math.max(maximum, active)
+    try {
+      if (count > 1) await pending
+      else await new Promise((resolve) => setTimeout(resolve, 100))
+      await route.fulfill({
+        json: {
+          data: [100, 102].map((close, n) => ({
+            time: `2026-10-26T03:${n ? "50" : "45"}:00Z`,
+            open: close,
+            high: close + 1,
+            low: close - 1,
+            close,
+            volume: null,
+          })),
+          sessionDate: "2026-10-26",
+          cacheUpdatedAt: new Date().toISOString(),
+          cacheState: count === 1 ? "stale" : "fresh",
+          retryAfterMs: 10000,
+        },
+      })
+    } finally {
+      active--
+    }
+  })
+  try {
+    await page.goto("/")
+    const movers = page.locator(".explore-movers")
+    await movers.scrollIntoViewIfNeeded()
+    await expect(movers.locator(".explore-sparkline svg")).toHaveCount(6)
+    await expect(movers.getByText(/Cached ·/)).toHaveCount(6)
+    expect(calls.size).toBe(6)
+    expect(maximum).toBeLessThanOrEqual(3)
+    expect([...calls.values()]).toEqual(Array(6).fill(1))
+  } finally {
+    release()
+  }
+})
+
+test("Explore restores all six persisted sparklines while the network is held", async ({
+  page,
+}, info) => {
+  let held = false,
+    release!: () => void,
+    failed = 0
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route("**/api/market?type=history*", async (route) => {
+    if (held) {
+      await pending
+      failed++
+      return route.fulfill({
+        status: 401,
+        json: {
+          error: { code: "TOKEN_EXPIRED", message: "Refresh unavailable" },
+        },
+      })
+    }
+    await route.fulfill({
+      json: {
+        data: [100, 102].map((close, n) => ({
+          time: `2026-10-26T03:${n ? "50" : "45"}:00Z`,
+          open: close,
+          high: close + 1,
+          low: close - 1,
+          close,
+          volume: null,
+        })),
+        sessionDate: "2026-10-26",
+        cacheUpdatedAt: new Date().toISOString(),
+        cacheState: "fresh",
+      },
+    })
+  })
+  await page.goto("/")
+  const movers = page.locator(".explore-movers")
+  await movers.scrollIntoViewIfNeeded()
+  await expect(movers.locator(".explore-sparkline svg")).toHaveCount(6)
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<number>((resolve, reject) => {
+            const open = indexedDB.open("stox-public-market-v1")
+            open.onerror = () => reject(open.error)
+            open.onsuccess = () => {
+              const db = open.result
+              const read = db
+                .transaction("entries")
+                .objectStore("entries")
+                .getAllKeys()
+              read.onsuccess = () => {
+                resolve(
+                  read.result.filter((key) =>
+                    String(key).startsWith("history:v6:")
+                  ).length
+                )
+                db.close()
+              }
+              read.onerror = () => {
+                db.close()
+                reject(read.error)
+              }
+            }
+          })
+      )
+    )
+    .toBe(6)
+  held = true
+  try {
+    await page.reload()
+    await movers.scrollIntoViewIfNeeded()
+    await expect(movers.locator(".explore-sparkline svg")).toHaveCount(6)
+    await expect(movers.getByText(/Cached ·/)).toHaveCount(6)
+    await expect(
+      movers.getByRole("status", { name: "Loading chart" })
+    ).toHaveCount(0)
+    await movers.screenshot({ path: info.outputPath("cached-sparklines.png") })
+  } finally {
+    release()
+  }
+  await expect.poll(() => failed).toBe(6)
+  await expect(movers.locator(".explore-sparkline svg")).toHaveCount(6)
+  await expect(movers.getByText(/Cached ·/)).toHaveCount(6)
+})
+
+test("Explore drops queued old-universe histories during filter changes", async ({
+  page,
+}) => {
+  const old = listings.slice(0, 6),
+    next = listings.slice(6, 12)
+  const oldKeys = new Set(old.map((i) => i.key))
+  const requested: string[] = []
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route("**/api/market?type=screen*", (route) => {
+    const p = new URL(route.request().url()).searchParams
+    const rows = p.get("universe") === "banknifty" ? next : old
+    return route.fulfill({
+      json: {
+        data: rows.map((i) => ({ ...i, price: 100, changePct: -2 })),
+        total: 6,
+        page: 1,
+        pageSize: 20,
+        coverage: fixtureCoverage,
+      },
+    })
+  })
+  await page.route("**/api/market?type=history*", async (route) => {
+    const key = new URL(route.request().url()).searchParams.get("key")!
+    requested.push(key)
+    if (oldKeys.has(key)) await pending
+    await route.fulfill({
+      json: {
+        data: oldKeys.has(key)
+          ? []
+          : [100, 102].map((close, n) => ({
+              time: `2026-10-26T03:${n ? "50" : "45"}:00Z`,
+              open: close,
+              high: close + 1,
+              low: close - 1,
+              close,
+              volume: null,
+            })),
+        cacheUpdatedAt: new Date().toISOString(),
+        cacheState: "fresh",
+      },
+    })
+  })
+  try {
+    await page.goto("/")
+    const movers = page.locator(".explore-movers")
+    await movers.scrollIntoViewIfNeeded()
+    await expect.poll(() => requested.length).toBe(3)
+    await selectMarketOption(page, "Stock group", "Bank Nifty")
+    await expect(
+      movers.locator("tbody tr").first().getByRole("link")
+    ).toHaveAttribute("href", `/stocks/${encodeURIComponent(next[0].key)}`)
+    release()
+    await expect(movers.locator(".explore-sparkline svg")).toHaveCount(6)
+    expect(requested.filter((key) => oldKeys.has(key))).toHaveLength(3)
+  } finally {
+    release()
+  }
+})
+
 test("Explore tolerates blocked recently viewed storage", async ({ page }) => {
   await page.addInitScript(() => {
     const original = Storage.prototype.setItem
@@ -5401,6 +5703,7 @@ test("notification inbox retries a failed history request", async ({
       new URL(route.request().url()).searchParams.get("limit") === "20" &&
       fail
     ) {
+      fail = false
       return route.fulfill({
         status: 503,
         json: { error: { message: "Inbox temporarily unavailable." } },
@@ -5414,7 +5717,6 @@ test("notification inbox retries a failed history request", async ({
       .getByRole("alert")
       .filter({ hasText: "Inbox temporarily unavailable." })
   ).toBeVisible()
-  fail = false
   await page.getByRole("button", { name: "Retry", exact: true }).click()
   await expect(
     page.getByText("Inbox temporarily unavailable.", { exact: true })

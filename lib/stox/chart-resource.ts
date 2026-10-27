@@ -65,13 +65,17 @@ type Entry = {
   listeners: Set<() => void>
   inflight?: Promise<void>
   controller?: AbortController
-  hydrated: boolean
+  hydration?: Promise<void>
   foreground: boolean
 }
 type Options = {
   fetcher?: typeof fetch
   read?: typeof readMarketCache
   write?: typeof writeMarketCache
+}
+export type ChartLoadOptions = {
+  schedule?: <T>(task: () => Promise<T>) => Promise<T>
+  signal?: AbortSignal
 }
 export class ChartResources {
   private entries = new Map<string, Entry>()
@@ -90,7 +94,6 @@ export class ChartResources {
           receivedAt: 0,
         },
         listeners: new Set(),
-        hydrated: false,
         foreground: false,
       }
       this.entries.set(key, e)
@@ -121,10 +124,40 @@ export class ChartResources {
     e.snapshot = { ...e.snapshot, ...value }
     e.listeners.forEach((l) => l())
   }
+  hydrate = (request: ChartRequest): Promise<void> => {
+    const e = this.entry(request)
+    return (e.hydration ??= (async () => {
+      try {
+        const stored = await (this.options.read ?? readMarketCache)(
+          chartKey(request)
+        )
+        const row = stored as
+          { payload?: unknown; receivedAt?: number } | undefined
+        if (
+          !e.snapshot.data &&
+          row?.payload &&
+          validChart(row.payload) &&
+          Number.isFinite(row.receivedAt) &&
+          Date.now() -
+            (Date.parse(row.payload.cacheUpdatedAt ?? "") || row.receivedAt!) <=
+            MARKET_CACHE_MAX_AGE
+        ) {
+          this.publish(e, {
+            data: row.payload,
+            cached: true,
+            receivedAt: row.receivedAt,
+          })
+        }
+      } catch {
+        // Storage is optional; the network path remains available.
+      }
+    })())
+  }
   async load(
     request: ChartRequest,
     force = false,
-    speculative = false
+    speculative = false,
+    options: ChartLoadOptions = {}
   ): Promise<void> {
     const e = this.entry(request),
       key = chartKey(request)
@@ -149,56 +182,43 @@ export class ChartResources {
     if (
       !force &&
       e.snapshot.data &&
+      !e.snapshot.cached &&
       Date.now() - at < ttl &&
       e.snapshot.data.cacheState !== "stale"
     ) {
       e.foreground = false
       return
     }
-    if (!e.hydrated) {
-      e.hydrated = true
-      void (this.options.read ?? readMarketCache)(key)
-        .then((stored) => {
-          const row = stored as
-            { payload?: unknown; receivedAt?: number } | undefined
-          if (
-            !e.snapshot.data &&
-            row?.payload &&
-            validChart(row.payload) &&
-            Number.isFinite(row.receivedAt) &&
-            Date.now() -
-              (Date.parse(row.payload.cacheUpdatedAt ?? "") ||
-                row.receivedAt!) <=
-              MARKET_CACHE_MAX_AGE
-          ) {
-            this.publish(e, {
-              data: row.payload,
-              cached: true,
-              receivedAt: row.receivedAt,
-            })
-          }
-        })
-        .catch(() => {})
-    }
+    void this.hydrate(request)
     const controller = new AbortController()
     e.controller = controller
     if (speculative) this.speculative = e
     this.publish(e, { refreshing: true, error: "" })
     const start =
       typeof performance === "undefined" ? Date.now() : performance.now()
+    // A cancelled optional consumer must not cancel another subscriber's work.
+    const abandoned = () => options.signal?.aborted && !e.listeners.size
     e.inflight = (async () => {
       for (let attempt = 0; attempt < 4; attempt++) {
         try {
-          const response = await (this.options.fetcher ?? fetch)(
-            chartUrl(request) + (speculative ? "&prefetch=true" : ""),
-            {
-              signal: AbortSignal.any([
-                controller.signal,
-                AbortSignal.timeout(40000),
-              ]),
-            }
-          )
-          const body = await response.json()
+          const fetchAttempt = async () => {
+            if (controller.signal.aborted || abandoned())
+              throw new DOMException("Chart request cancelled", "AbortError")
+            const response = await (this.options.fetcher ?? fetch)(
+              chartUrl(request) + (speculative ? "&prefetch=true" : ""),
+              {
+                signal: AbortSignal.any([
+                  controller.signal,
+                  AbortSignal.timeout(40000),
+                ]),
+              }
+            )
+            const body = await response.json()
+            return { response, body }
+          }
+          const { response, body } = await (options.schedule
+            ? options.schedule(fetchAttempt)
+            : fetchAttempt())
           if (!response.ok) {
             const transient =
               response.status === 429 ||
@@ -260,7 +280,7 @@ export class ChartResources {
           }
           return
         } catch (error) {
-          if (!controller.signal.aborted)
+          if (!controller.signal.aborted && !abandoned())
             this.publish(e, {
               error:
                 error instanceof Error
