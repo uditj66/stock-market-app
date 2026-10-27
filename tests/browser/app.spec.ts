@@ -5703,7 +5703,6 @@ test("notification inbox retries a failed history request", async ({
       new URL(route.request().url()).searchParams.get("limit") === "20" &&
       fail
     ) {
-      fail = false
       return route.fulfill({
         status: 503,
         json: { error: { message: "Inbox temporarily unavailable." } },
@@ -5717,6 +5716,7 @@ test("notification inbox retries a failed history request", async ({
       .getByRole("alert")
       .filter({ hasText: "Inbox temporarily unavailable." })
   ).toBeVisible()
+  fail = false
   await page.getByRole("button", { name: "Retry", exact: true }).click()
   await expect(
     page.getByText("Inbox temporarily unavailable.", { exact: true })
